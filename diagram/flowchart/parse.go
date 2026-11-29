@@ -22,9 +22,11 @@ import (
 //	             글: -->|글|  -- 글 -->  -. 글 .->  == 글 ==>
 //	잇기         A --> B --> C,  A & B --> C & D
 //	subgraph     subgraph id [제목] … end, subgraph 제목 … end (안에 또 subgraph 는 미지원)
+//	묶음 잇기    id 가 subgraph 이름이면 화살표 끝이 그 묶음 상자다(묶음 밖에서만 — resolveClusters)
 //	접근성       accTitle: 글, accDescr: 글, accDescr { … }
 //	쓰지 않음    style classDef class linkStyle click direction :::클래스 (Issue — 그림은 그린다)
-//	미지원(Error) 다른 그림 종류, subgraph 중첩·subgraph 로 잇기, (((글))) >글] @{…} "`마크다운`", --o --x 화살표
+//	미지원(Error) 다른 그림 종류, subgraph 중첩, 묶음과 그 안의 노드·자기 묶음을 잇기·묶음 안에서 묶음으로 잇기,
+//	             (((글))) >글] @{…} "`마크다운`", --o --x 화살표
 
 // 다른 mermaid 그림 종류(머리 낱말). 이 판은 그리지 않는다 — 원문 그대로 두고 경고에 이름을 적는다.
 // gantt 는 diagram/gantt(itda-hyve#409 ①), timeline 은 diagram/timeline(itda-hyve#409 ②), sequenceDiagram 은 diagram/sequence
@@ -179,10 +181,8 @@ func (p *parser) parse(src string) error {
 		c := p.g.Clusters[p.cur]
 		return &Error{Line: c.Line, Msg: fmt.Sprintf("subgraph %s 가 end 로 닫히지 않음", quote(c.ID))}
 	}
-	for _, n := range p.g.Nodes {
-		if _, ok := p.clusters[n.ID]; ok {
-			return &Error{Line: n.Line, Msg: fmt.Sprintf("subgraph %s 를 노드로 쓰는 것(subgraph 로 잇는 화살표)은 아직 그리지 않음", quote(n.ID))}
-		}
+	if err := p.resolveClusters(); err != nil {
+		return err
 	}
 	if len(p.g.Nodes) == 0 {
 		return p.fail("그릴 노드가 없음")
@@ -196,6 +196,114 @@ func (p *parser) parse(src string) error {
 	for i, c := range p.g.Clusters {
 		if !used[i] {
 			p.issues = append(p.issues, Issue{Line: c.Line, Msg: fmt.Sprintf("빈 subgraph %s 는 그리지 않음", quote(c.Title))})
+		}
+	}
+	return nil
+}
+
+// resolveClusters 는 subgraph 를 끝으로 쓴 화살표를 정리한다(itda-hyve#1120). 묶음은 상자 하나처럼 잇는다 — Mermaid 가
+// 밖과 이어지지 않은 묶음을 노드 하나로 배치하는 것과 같은 뜻이다.
+//
+//  1. 묶음을 선언하기 전에 그 이름을 화살표 끝으로 쓴 노드(모양·글 없이, 묶음 밖에서만 쓴 것)는 묶음 끝으로 바꾸고 노드에서 뺀다.
+//     모양·글을 붙였거나 다른 묶음 안에 든 노드면 *Error 다(묶음 이름과 노드가 갈린다).
+//  2. 빈 묶음·자기 묶음으로 가는 화살표·묶음과 그 안의 노드를 잇는 화살표는 *Error 다.
+//  3. 대표 노드: 들어오는 끝은 묶음 안에서 들어오는 화살표가 없는 첫 구성원, 나가는 끝은 묶음 안으로 나가는 화살표가 없는
+//     첫 구성원(없으면 첫 구성원) — From·To 에 둔다. 배치는 숨은 간선으로 묶음 전체를 앞·뒤 계층에 둔다(layout).
+func (p *parser) resolveClusters() error {
+	g := p.g
+	conv := make([]int, len(g.Nodes)) // 묶음 끝으로 바꿀 노드 → 묶음, 아니면 -1
+	renamed := false
+	for i, n := range g.Nodes {
+		conv[i] = -1
+		c, ok := p.clusters[n.ID]
+		if !ok {
+			continue
+		}
+		if n.shaped || n.Cluster >= 0 {
+			return &Error{Line: n.Line, Msg: fmt.Sprintf("subgraph %s 와 같은 이름의 노드(모양·글을 붙였거나 묶음 안에 둔 것)는 그리지 않음 — 묶음으로 잇는 화살표는 묶음 이름만 쓴다", quote(n.ID))}
+		}
+		conv[i], renamed = c, true
+	}
+	if renamed {
+		idx := make([]int, len(g.Nodes))
+		var nodes []*Node
+		for i, n := range g.Nodes {
+			idx[i] = -1
+			if conv[i] < 0 {
+				idx[i] = len(nodes)
+				nodes = append(nodes, n)
+			}
+		}
+		g.Nodes = nodes
+		g.byID = make(map[string]int, len(nodes))
+		for i, n := range nodes {
+			g.byID[n.ID] = i
+		}
+		for _, e := range g.Edges {
+			if e.From >= 0 {
+				if c := conv[e.From]; c >= 0 {
+					e.FromCluster = c
+				}
+				e.From = idx[e.From]
+			}
+			if e.To >= 0 {
+				if c := conv[e.To]; c >= 0 {
+					e.ToCluster = c
+				}
+				e.To = idx[e.To]
+			}
+		}
+	}
+	members := make([][]int, len(g.Clusters))
+	for i, n := range g.Nodes {
+		if n.Cluster >= 0 {
+			members[n.Cluster] = append(members[n.Cluster], i)
+		}
+	}
+	// 묶음 안의 화살표가 있는 노드(들어옴·나감) — 대표 노드 고르기
+	inner := func(e *Edge) bool {
+		return e.FromCluster < 0 && e.ToCluster < 0 && e.From != e.To && g.Nodes[e.From].Cluster >= 0 && g.Nodes[e.From].Cluster == g.Nodes[e.To].Cluster
+	}
+	hasIn := make([]bool, len(g.Nodes))
+	hasOut := make([]bool, len(g.Nodes))
+	for _, e := range g.Edges {
+		if inner(e) {
+			hasOut[e.From], hasIn[e.To] = true, true
+		}
+	}
+	pick := func(c int, skip []bool) int {
+		for _, v := range members[c] {
+			if !skip[v] {
+				return v
+			}
+		}
+		return members[c][0]
+	}
+	for _, e := range g.Edges {
+		if e.FromCluster < 0 && e.ToCluster < 0 {
+			continue
+		}
+		for _, c := range []int{e.FromCluster, e.ToCluster} {
+			if c >= 0 && len(members[c]) == 0 {
+				return &Error{Line: e.Line, Msg: fmt.Sprintf("빈 subgraph %s 로 잇는 화살표는 그리지 않음", quote(g.Clusters[c].ID))}
+			}
+		}
+		if e.FromCluster >= 0 && e.FromCluster == e.ToCluster {
+			return &Error{Line: e.Line, Msg: fmt.Sprintf("subgraph %s 에서 자기 자신으로 가는 화살표는 아직 그리지 않음", quote(g.Clusters[e.FromCluster].ID))}
+		}
+		if e.FromCluster >= 0 && e.ToCluster < 0 && g.Nodes[e.To].Cluster == e.FromCluster ||
+			e.ToCluster >= 0 && e.FromCluster < 0 && g.Nodes[e.From].Cluster == e.ToCluster {
+			c, v := e.FromCluster, e.To
+			if c < 0 {
+				c, v = e.ToCluster, e.From
+			}
+			return &Error{Line: e.Line, Msg: fmt.Sprintf("subgraph %s 와 그 안의 노드 %s 를 잇는 화살표는 아직 그리지 않음", quote(g.Clusters[c].ID), quote(g.Nodes[v].ID))}
+		}
+		if e.FromCluster >= 0 {
+			e.From = pick(e.FromCluster, hasOut)
+		}
+		if e.ToCluster >= 0 {
+			e.To = pick(e.ToCluster, hasIn)
 		}
 	}
 	return nil
@@ -400,9 +508,7 @@ func (p *parser) subgraph(rest string) error {
 	if _, dup := p.clusters[id]; dup {
 		return p.fail("subgraph id %s 가 겹침", quote(clip(id)))
 	}
-	if _, isNode := p.g.byID[id]; isNode {
-		return p.fail("subgraph %s 를 노드로 쓰는 것(subgraph 로 잇는 화살표)은 아직 그리지 않음", quote(clip(id)))
-	}
+	// 이미 노드로 적은 이름이면 다 읽은 뒤 묶음 끝으로 바꾼다(resolveClusters — 모양·글을 붙였거나 묶음 안에 든 노드면 *Error)
 	p.clusters[id] = len(p.g.Clusters)
 	p.cur = len(p.g.Clusters)
 	one, msg := diagram.OneLine(t, "라벨") // subgraph 제목은 한 줄(<br> 은 빈칸 하나)
@@ -441,7 +547,7 @@ func (p *parser) chain(s string) error {
 					return p.fail("화살표가 %d 개를 넘음", MaxEdges)
 				}
 				e := lk
-				e.From, e.To, e.Line = a, b, p.line
+				e.From, e.To, e.FromCluster, e.ToCluster, e.Line = a.node, b.node, a.cl, b.cl, p.line
 				p.g.Edges = append(p.g.Edges, &e)
 			}
 		}
@@ -456,9 +562,12 @@ func skipSpace(s string, i int) int {
 	return i
 }
 
-// group 은 노드 하나 또는 & 로 묶은 노드들이다.
-func (p *parser) group(s string, pos *int) ([]int, error) {
-	var out []int
+// endpoint 는 화살표 끝 하나다 — 노드(node, cl = -1) 또는 subgraph(cl, node = -1 — 대표 노드는 resolveClusters 가 정한다).
+type endpoint struct{ node, cl int }
+
+// group 은 노드(또는 묶음) 하나 또는 & 로 묶은 것들이다.
+func (p *parser) group(s string, pos *int) ([]endpoint, error) {
+	var out []endpoint
 	for {
 		*pos = skipSpace(s, *pos)
 		n, err := p.nodeRef(s, pos)
@@ -518,32 +627,41 @@ var shapes = []shapeSyn{
 	{">", "]", 0, "깃발 노드(>글])는 아직 그리지 않음"},
 }
 
-func (p *parser) nodeRef(s string, pos *int) (int, error) {
+func (p *parser) nodeRef(s string, pos *int) (endpoint, error) {
 	start := *pos
-	end := readID(s, start)
-	if end == start {
-		return 0, p.fail("노드 이름이 와야 할 자리(%s)", quote(clip(s[start:])))
+	stop := readID(s, start)
+	if stop == start {
+		return endpoint{}, p.fail("노드 이름이 와야 할 자리(%s)", quote(clip(s[start:])))
 	}
-	id := s[start:end]
+	id := s[start:stop]
 	if id == "end" || id == "subgraph" {
-		return 0, p.fail("%s 는 노드 이름으로 쓸 수 없음", id)
+		return endpoint{}, p.fail("%s 는 노드 이름으로 쓸 수 없음", id)
 	}
-	*pos = end
+	*pos = stop
+	if c, ok := p.clusters[id]; ok { // 묶음 이름 — 화살표 끝이 묶음 상자다
+		if p.cur >= 0 {
+			return endpoint{}, p.fail("subgraph 안에서 subgraph %s 를 쓰는 것(묶음 중첩·묶음 안에서 묶음으로 잇기)은 아직 그리지 않음", quote(clip(id)))
+		}
+		if rest := s[stop:]; rest != "" && strings.ContainsRune("[({>@:", rune(rest[0])) {
+			return endpoint{}, p.fail("subgraph 이름 %s 에 노드 모양·글·클래스를 붙인 것은 그리지 않음", quote(clip(id)))
+		}
+		return endpoint{node: -1, cl: c}, nil
+	}
 	label, shape, has := "", ShapeRect, false
-	if strings.HasPrefix(s[end:], "@{") {
-		return 0, p.fail("노드 모양 문법 @{…}는 아직 그리지 않음")
+	if strings.HasPrefix(s[stop:], "@{") {
+		return endpoint{}, p.fail("노드 모양 문법 @{…}는 아직 그리지 않음")
 	}
 	for _, sy := range shapes {
-		if !strings.HasPrefix(s[end:], sy.open) {
+		if !strings.HasPrefix(s[stop:], sy.open) {
 			continue
 		}
 		if sy.bad != "" {
-			return 0, p.fail("%s", sy.bad)
+			return endpoint{}, p.fail("%s", sy.bad)
 		}
 		var err error
 		label, shape, err = p.shapeText(s, pos, sy)
 		if err != nil {
-			return 0, err
+			return endpoint{}, err
 		}
 		has = true
 		break
@@ -553,7 +671,8 @@ func (p *parser) nodeRef(s string, pos *int) (int, error) {
 		*pos = j
 		p.note(":::", "노드 클래스(:::…)는 쓰지 않음 — 색·선은 테마가 정한다")
 	}
-	return p.node(id, label, shape, has)
+	i, err := p.node(id, label, shape, has)
+	return endpoint{node: i, cl: -1}, err
 }
 
 // shapeText 는 여는 표지 뒤의 글과 닫는 표지를 읽는다.
@@ -639,7 +758,7 @@ func (p *parser) node(id, label string, shape Shape, has bool) (int, error) {
 	}
 	n := p.g.Nodes[i]
 	if has {
-		n.Label, n.Shape, n.LabelLine = label, shape, p.line
+		n.Label, n.Shape, n.LabelLine, n.shaped = label, shape, p.line, true
 	}
 	if p.cur >= 0 && n.Cluster < 0 {
 		n.Cluster = p.cur // 처음 들어간 subgraph 가 이긴다

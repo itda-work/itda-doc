@@ -95,11 +95,13 @@ func TestDiagramGuide(t *testing.T) {
 				}
 			case c == "줄바꿈 또는 ;" || c == ";":
 				src = "graph TD\nA --> B; B --> C"
+			case strings.Contains(c, "묶음"): // 묶음 잇기(itda-hyve#1120) — 묶음 이름이 노드로 그려지지 않는지도 본다
+				src = "graph TD\nsubgraph 묶음id [가]\nX\nend\nsubgraph 묶음1 [나]\nY\nend\nsubgraph 묶음2 [다]\nZ\nend\n" + c
 			default:
 				src = "graph TD\n" + c + "\nA --> B"
 			}
 			r := render(t, block(src))
-			if len(r.Warnings) > 0 || !strings.Contains(r.HTML, "<svg") {
+			if len(r.Warnings) > 0 || !strings.Contains(r.HTML, "<svg") || strings.Contains(c, "묶음") && strings.Contains(r.HTML, ">묶음") {
 				t.Errorf("지원 문법 %q 를 그리지 못함: %+v", c, r.Warnings)
 			}
 			n++
@@ -139,8 +141,8 @@ func TestDiagramGuide(t *testing.T) {
 				src = c
 			case strings.HasPrefix(c, "subgraph"):
 				src = "graph TD\nsubgraph a\nsubgraph b\nX\nend\nend"
-			case c == "A --> 묶음id":
-				src = "graph TD\nsubgraph 묶음id\nX\nend\nA --> 묶음id"
+			case c == "묶음id --> X":
+				src = "graph TD\nsubgraph 묶음id\nX\nend\n묶음id --> X"
 			case c == "…":
 				continue
 			case strings.HasPrefix(c, "acc"): // 접근성 값 — 그릴 노드를 두어 그 줄만 원문인지 본다

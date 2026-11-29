@@ -221,8 +221,17 @@ func TestUnsupported(t *testing.T) {
 		{"graph TD\nsubgraph a\nsubgraph b\nX\nend\nend", 3, "subgraph 안의 subgraph"},
 		{"graph TD\nA\nsubgraph a\nX", 3, "end 로 닫히지 않음"},
 		{"graph TD\nA\nend", 3, "닫을 subgraph 가 없는"},
-		{"graph TD\nsubgraph s1\nX\nend\nA --> s1", 5, "subgraph “s1” 를 노드로"},
-		{"graph TD\nA --> s1\nsubgraph s1\nX\nend", 3, "subgraph “s1” 를 노드로"},
+		// 묶음으로 잇기(itda-hyve#1120) 가운데 그리지 않는 꼴
+		{"graph TD\nsubgraph s1\nX\nend\ns1 --> X", 5, "subgraph “s1” 와 그 안의 노드 “X”"},
+		{"graph TD\nsubgraph s1\nX\nend\nX --> s1", 5, "subgraph “s1” 와 그 안의 노드 “X”"},
+		{"graph TD\nsubgraph s1\nX\nend\ns1 --> s1", 5, "자기 자신으로"},
+		{"graph TD\nsubgraph s1\nend\nA --> s1", 4, "빈 subgraph “s1” 로 잇는"},
+		{"graph TD\nsubgraph s1\nX\nend\nsubgraph s2\ns1 --> Y\nend", 6, "subgraph 안에서 subgraph “s1”"},
+		{"graph TD\nsubgraph s1\nX\nend\nsubgraph s1b\nY\ns1\nend", 7, "subgraph 안에서 subgraph “s1”"},
+		{"graph TD\nsubgraph s1\nX\nend\nA --> s1[글]", 5, "모양·글·클래스"},
+		{"graph TD\nsubgraph s1\nX\nend\nA --> s1:::c", 5, "모양·글·클래스"},
+		{"graph TD\ns1[글] --> A\nsubgraph s1\nX\nend", 2, "같은 이름의 노드"},
+		{"graph TD\nsubgraph s2\ns1\nend\nsubgraph s1\nX\nend\nA --> s1", 3, "같은 이름의 노드"},
 		{"graph TD\nsubgraph s\nA\nend\nsubgraph s\nB\nend", 5, "id “s” 가 겹침"},
 		{"graph TD\nA(((겹원)))", 2, "겹원"},
 		{"graph TD\nA>깃발]", 2, "깃발"},
@@ -263,6 +272,130 @@ func TestUnsupported(t *testing.T) {
 		if _, err := Render(c.src); err == nil {
 			t.Errorf("%q: Render 가 그림", c.src)
 		}
+	}
+}
+
+// 묶음(subgraph)을 화살표 끝으로 쓰기(itda-hyve#1120): 읽은 끝·대표 노드, 그린 경로가 묶음 상자 테두리에서 끝나는지,
+// 묶음 전체가 화살표의 앞·뒤에 놓이는지.
+func TestClusterEdges(t *testing.T) {
+	issue := `flowchart LR
+  subgraph before [출항 전]
+    a[pclass, sex, age]
+  end
+  subgraph after [침몰한 뒤]
+    b[boat]
+    c[survived]
+  end
+  before --> sink((침몰)) --> after`
+	type want struct{ from, to int } // 묶음 차례, 노드 끝이면 -1
+	cases := []struct {
+		name, src string
+		edges     []want
+		reps      string // 대표 노드로 적은 간선(edges)
+	}{
+		{"이슈 예시", issue, []want{{0, -1}, {-1, 1}}, "a->sink sink->b"},
+		{"묶음 → 노드", "graph TD\nsubgraph s [묶음]\nx\ny\nend\ns --> z", []want{{0, -1}}, "x->z"},
+		{"노드 → 묶음", "graph TD\nsubgraph s [묶음]\nx\ny\nend\nz --> s", []want{{-1, 0}}, "z->x"},
+		{"묶음 → 묶음", "graph LR\nsubgraph s1\nx --> y\nend\nsubgraph s2\nz --> w\nend\ns1 --> s2", []want{{-1, -1}, {-1, -1}, {0, 1}}, "x->y z->w y->z"},
+		{"화살표 글", "graph TD\nsubgraph s1\nx\nend\nsubgraph s2\ny\nend\ns1 -->|글| s2\nz -- 둘 --> s1\ns2 -.->|셋| w", []want{{0, 1}, {-1, 0}, {1, -1}}, "x->y|글 z->x|둘 y.>w|셋"},
+		{"선언 앞에 쓴 이름", "graph TD\nA --> s1\nsubgraph s1\nX\nend", []want{{-1, 0}}, "A->X"},
+		{"& 로 여럿", "graph TD\nsubgraph s1\nX\nend\nA & s1 --> B", []want{{-1, -1}, {0, -1}}, "A->B X->B"},
+		// 대표 노드: 들어오는 끝은 묶음 안에서 들어오는 화살표가 없는 첫 구성원(z 는 y 에서 들어온다)
+		{"대표 노드", "graph TD\nsubgraph s\nz\ny --> z\nend\nA --> s\ns --> B", []want{{-1, -1}, {-1, 0}, {0, -1}}, "y->z A->y z->B"},
+	}
+	for _, c := range cases {
+		g, is := mustParse(t, c.src)
+		if len(is) != 0 {
+			t.Errorf("%s: 경고 %v", c.name, is)
+		}
+		var got []want
+		for _, e := range g.Edges {
+			got = append(got, want{e.FromCluster, e.ToCluster})
+		}
+		if !reflect.DeepEqual(got, c.edges) || edges(g) != c.reps {
+			t.Errorf("%s: 끝 %v·%q, 기대 %v·%q", c.name, got, edges(g), c.edges, c.reps)
+		}
+		for _, n := range g.Nodes {
+			for _, cl := range g.Clusters {
+				if n.ID == cl.ID {
+					t.Errorf("%s: 묶음 이름 %s 가 노드로 남음", c.name, n.ID)
+				}
+			}
+		}
+		r, err := Render(c.src)
+		if err != nil || len(r.Issues) != 0 || !strings.Contains(r.SVG, "<svg") {
+			t.Fatalf("%s: 그리지 못함 %v %v", c.name, err, r.Issues)
+		}
+		l, err := layout(g)
+		if err != nil {
+			t.Fatal(err)
+		}
+		vert := g.Dir == TB || g.Dir == BT
+		along := func(p pt) float64 { // 흐름 축의 자리(TB·LR 은 커지는 쪽이 뒤)
+			if vert {
+				return p.Y
+			}
+			return p.X
+		}
+		onBorder := func(p pt, b clusterBox) bool {
+			in := p.X >= b.x-0.5 && p.X <= b.x+b.w+0.5 && p.Y >= b.y-0.5 && p.Y <= b.y+b.h+0.5
+			edge := math.Abs(p.X-b.x) < 0.5 || math.Abs(p.X-b.x-b.w) < 0.5 || math.Abs(p.Y-b.y) < 0.5 || math.Abs(p.Y-b.y-b.h) < 0.5
+			return in && edge
+		}
+		strictlyIn := func(p pt, b clusterBox) bool {
+			return p.X > b.x+0.5 && p.X < b.x+b.w-0.5 && p.Y > b.y+0.5 && p.Y < b.y+b.h-0.5
+		}
+		for k, e := range g.Edges {
+			pts := l.edges[k].pts
+			if e.FromCluster >= 0 && !onBorder(pts[0], l.clusters[e.FromCluster]) {
+				t.Errorf("%s: 간선 %d 의 시작 %v 가 묶음 상자 테두리가 아님 %+v", c.name, k, pts[0], l.clusters[e.FromCluster])
+			}
+			if e.ToCluster >= 0 && !onBorder(pts[len(pts)-1], l.clusters[e.ToCluster]) {
+				t.Errorf("%s: 간선 %d 의 끝 %v 가 묶음 상자 테두리가 아님 %+v", c.name, k, pts[len(pts)-1], l.clusters[e.ToCluster])
+			}
+			for _, cl := range []int{e.FromCluster, e.ToCluster} {
+				if cl < 0 {
+					continue
+				}
+				for _, p := range pts {
+					if strictlyIn(p, l.clusters[cl]) {
+						t.Errorf("%s: 간선 %d 의 점 %v 가 묶음 %d 상자 안", c.name, k, p, cl)
+					}
+				}
+			}
+			// 묶음 끝의 구성원은 모두 화살표의 앞(나가는 묶음)·뒤(들어오는 묶음)에 놓인다
+			if e.Stroke == StrokeInvisible || e.FromCluster >= 0 && e.ToCluster < 0 && g.Nodes[e.To].Cluster >= 0 {
+				continue
+			}
+			for i, n := range g.Nodes {
+				if e.ToCluster >= 0 && n.Cluster == e.ToCluster && e.FromCluster < 0 && along(l.nodes[i].c) <= along(l.nodes[e.From].c) {
+					t.Errorf("%s: 들어오는 묶음의 %s 가 %s 보다 앞", c.name, n.ID, g.Nodes[e.From].ID)
+				}
+				if e.FromCluster >= 0 && n.Cluster == e.FromCluster && e.ToCluster < 0 && along(l.nodes[i].c) >= along(l.nodes[e.To].c) {
+					t.Errorf("%s: 나가는 묶음의 %s 가 %s 보다 뒤", c.name, n.ID, g.Nodes[e.To].ID)
+				}
+			}
+		}
+		for ci, cb := range l.clusters {
+			box := rect{cb.x, cb.y, cb.x + cb.w, cb.y + cb.h}
+			for i, n := range l.nodes {
+				if g.Nodes[i].Cluster != ci && box.overlaps(nodeRect(n), 0.5) {
+					t.Errorf("%s: 묶음 %d 상자가 밖의 노드 %s 와 겹침", c.name, ci, g.Nodes[i].ID)
+				}
+			}
+		}
+	}
+	// 같은 입력은 같은 출력
+	a, _ := Render(issue)
+	for i := 0; i < 5; i++ {
+		if b, _ := Render(issue); b.SVG != a.SVG {
+			t.Fatal("이슈 예시의 출력이 매번 다름")
+		}
+	}
+	// 묶음 끝 화살표에도 화살표 글이 그려진다
+	r, _ := Render("graph TD\nsubgraph s1\nx\nend\nsubgraph s2\ny\nend\ns1 -->|묶음 글| s2")
+	if !strings.Contains(r.SVG, ">묶음 글</text>") {
+		t.Errorf("화살표 글이 없음\n%s", r.SVG)
 	}
 }
 

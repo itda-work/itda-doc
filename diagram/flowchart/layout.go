@@ -79,6 +79,7 @@ func layout(g *Graph) (*laid, error) {
 	for i, c := range g.Clusters {
 		in.Clusters[i] = layered.Cluster{Title: c.Title}
 	}
+	in.Edges = append(in.Edges, clusterLinks(g)...)
 	in.Clip = func(i int, b layered.Box, to layered.Pt) layered.Pt {
 		return layered.Pt(clipShape(nodeBox{c: pt(b.C), w: b.W, h: b.H}, g.Nodes[i].Shape, pt(to)))
 	}
@@ -86,11 +87,11 @@ func layout(g *Graph) (*laid, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &laid{W: r.W, H: r.H, nodes: make([]nodeBox, len(r.Nodes)), edges: make([]edgePath, len(r.Edges)), clusters: make([]clusterBox, len(r.Clusters))}
+	out := &laid{W: r.W, H: r.H, nodes: make([]nodeBox, len(r.Nodes)), edges: make([]edgePath, len(g.Edges)), clusters: make([]clusterBox, len(r.Clusters))}
 	for i, n := range r.Nodes {
 		out.nodes[i] = nodeBox{c: pt(n.C), w: n.W, h: n.H, lines: lines[i]}
 	}
-	for i, e := range r.Edges {
+	for i, e := range r.Edges[:len(g.Edges)] { // 뒤는 묶음 잇기의 숨은 간선(clusterLinks)
 		var pts []pt
 		for _, p := range e.Pts {
 			pts = append(pts, pt(p))
@@ -100,7 +101,110 @@ func layout(g *Graph) (*laid, error) {
 	for i, c := range r.Clusters {
 		out.clusters[i] = clusterBox{x: c.X, y: c.Y, w: c.W, h: c.H, title: c.Title, show: c.Show}
 	}
+	for i, e := range g.Edges {
+		if e.FromCluster >= 0 || e.ToCluster >= 0 {
+			out.edges[i].pts = clusterEnds(g, out, e, out.edges[i].pts)
+		}
+	}
 	return out, nil
+}
+
+// clusterLinks 는 subgraph 를 끝으로 쓴 화살표마다 배치에만 쓰는 숨은 간선이다(itda-hyve#1120). 그리는 화살표는 대표 노드
+// 끼리(resolveClusters)라, 나가는 묶음의 다른 구성원 → 들어오는 대표, 나가는 대표 → 들어오는 묶음의 다른 구성원을 더해 묶음
+// 전체가 화살표의 앞·뒤 계층에 놓이게 한다(같은 간선은 한 번). 묶음을 끝으로 쓴 화살표가 없으면 비어 있다 — 그때 배치 입력은
+// 전과 같다.
+func clusterLinks(g *Graph) []layered.Edge {
+	var members [][]int
+	var out []layered.Edge
+	seen := map[[2]int]bool{}
+	for _, e := range g.Edges {
+		if e.FromCluster < 0 && e.ToCluster < 0 {
+			continue
+		}
+		if members == nil {
+			members = make([][]int, len(g.Clusters))
+			for i, n := range g.Nodes {
+				if n.Cluster >= 0 {
+					members[n.Cluster] = append(members[n.Cluster], i)
+				}
+			}
+		}
+		side := func(c, v int) []int {
+			if c < 0 {
+				return []int{v}
+			}
+			return members[c]
+		}
+		add := func(a, b int) {
+			if a == b || a == e.From && b == e.To || seen[[2]int{a, b}] {
+				return
+			}
+			seen[[2]int{a, b}] = true
+			out = append(out, layered.Edge{From: a, To: b, Length: e.Length, Hidden: true})
+		}
+		for _, a := range side(e.FromCluster, e.From) {
+			add(a, e.To)
+		}
+		for _, b := range side(e.ToCluster, e.To) {
+			add(e.From, b)
+		}
+	}
+	return out
+}
+
+// clusterEnds 는 묶음을 끝으로 쓴 화살표의 경로를 묶음 상자의 테두리에서 끝낸다. 상자 안의 지나는 점을 빼고, 끝을 상자
+// 가운데에서 이웃 점 쪽으로 간 선이 테두리와 만나는 점에 둔다. 이웃 점이 바뀐 노드 끝은 그 쪽으로 모양 테두리에서 다시 자른다.
+func clusterEnds(g *Graph, l *laid, e *Edge, pts []pt) []pt {
+	if len(pts) < 2 {
+		return pts
+	}
+	type anchor struct {
+		c   pt
+		box *clusterBox
+	}
+	at := func(cl, v int) anchor {
+		if cl >= 0 {
+			b := &l.clusters[cl]
+			return anchor{c: pt{b.x + b.w/2, b.y + b.h/2}, box: b}
+		}
+		return anchor{c: l.nodes[v].c}
+	}
+	from, to := at(e.FromCluster, e.From), at(e.ToCluster, e.To)
+	inside := func(p pt) bool {
+		for _, a := range []anchor{from, to} {
+			if b := a.box; b != nil && p.X > b.x && p.X < b.x+b.w && p.Y > b.y && p.Y < b.y+b.h {
+				return true
+			}
+		}
+		return false
+	}
+	var mid []pt
+	for _, p := range pts[1 : len(pts)-1] {
+		if !inside(p) {
+			mid = append(mid, p)
+		}
+	}
+	first, last := to.c, from.c // 끝마다 이웃 점
+	if len(mid) > 0 {
+		first, last = mid[0], mid[len(mid)-1]
+	}
+	cut := func(a anchor, v int, toward, old, oldNext pt) pt {
+		if a.box != nil {
+			b := a.box
+			t := layered.RectT(b.w/2, b.h/2, toward.X-a.c.X, toward.Y-a.c.Y)
+			if math.IsInf(t, 1) {
+				return a.c
+			}
+			return pt{a.c.X + float64((toward.X-a.c.X)*t), a.c.Y + float64((toward.Y-a.c.Y)*t)}
+		}
+		if toward == oldNext {
+			return old // 이웃 점이 그대로면 배치가 자른 점 그대로
+		}
+		return clipShape(l.nodes[v], g.Nodes[v].Shape, toward)
+	}
+	out := []pt{cut(from, e.From, first, pts[0], pts[1])}
+	out = append(out, mid...)
+	return append(out, cut(to, e.To, last, pts[len(pts)-1], pts[len(pts)-2]))
 }
 
 func clipShape(n nodeBox, sh Shape, to pt) pt {
