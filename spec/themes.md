@@ -205,6 +205,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 | `--alert-warning` | 알림 `[!WARNING]` 색 | `#b7791f` |
 | `--alert-caution` | 알림 `[!CAUTION]` 색 | `#c53030` |
 | `--alert-todo` | 알림 `[!TODO]`·할 일 모음(`:::todos`) 막대 색 | `#57677a` |
+| `--alert-question` | 알림 `[!QUESTION]` 색 | `#0f7b8a` |
 | `--alert-bg-alpha` | 알림 바탕의 진하기 | `8%` |
 | `--chart-1` | 차트 계열 1의 색(막대·선·조각) — 기본은 강조색. 차트 쓰는 법은 [차트 안내서](charts.md) | `var(--accent)` |
 | `--chart-2` | 차트 계열 2 | `#eb6834` |

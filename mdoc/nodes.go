@@ -38,7 +38,7 @@ func (n *Container) Dump(src []byte, level int) {
 // Alert 는 GFM 알림 > [!NOTE] 이다(1.6). 원래 blockquote 의 자식을 그대로 가진다.
 type Alert struct {
 	ast.BaseBlock
-	AlertType string // note · tip · important · warning · caution · todo
+	AlertType string // note · tip · important · warning · caution · todo · question
 }
 
 var KindAlert = ast.NewNodeKind("Alert")

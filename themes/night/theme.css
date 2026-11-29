@@ -29,7 +29,7 @@
   --quote-bar: #38c6de; --quote-ink: #e4eaf3; --quote-bg: #1a2534; --quote-border: #2d3b50;
   --box-border: 0.75pt solid #2d3b50; --box-bg: #1a2534; --lead-bg: #1a2534; --lead-bar: 3pt solid #38c6de;
   --img-border: 0.75pt solid #2d3b50;
-  --alert-note: #6ea6ff; --alert-tip: #43d08a; --alert-important: #c596f0; --alert-warning: #f3b74a; --alert-caution: #ff6f6f; --alert-todo: #9eabbe; --alert-bg-alpha: 12%;
+  --alert-note: #6ea6ff; --alert-tip: #43d08a; --alert-important: #c596f0; --alert-warning: #f3b74a; --alert-caution: #ff6f6f; --alert-todo: #9eabbe; --alert-question: #4fd1d9; --alert-bg-alpha: 12%;
   --chart-1: #38c6de; --chart-2: #f29e4c; --chart-3: #7dd87f; --chart-4: #c596f0; --chart-5: #f4889a; --chart-6: #f2d35b; --chart-7: #6ea6ff; --chart-8: #a9b6c6;
   --chart-text: #e4eaf3; --chart-muted: #9eabbe; --chart-grid: #26344a; --chart-axis: #6f7f96; --chart-on: #0f1622;
   --diagram-node-bg: #15303f; --diagram-node-border: #38c6de; --diagram-edge: #9eabbe; --diagram-text: #e4eaf3; --diagram-muted: #9eabbe;

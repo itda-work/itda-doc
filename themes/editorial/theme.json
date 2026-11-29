@@ -49,6 +49,7 @@
     "--alert-warning": "#8a5a00",
     "--alert-caution": "#a4161a",
     "--alert-todo": "#4e5966",
+    "--alert-question": "#2c6e73",
     "--alert-bg-alpha": "6%",
     "--link": "#3d5a80",
     "--link-hover-ink": "#3d5a80",

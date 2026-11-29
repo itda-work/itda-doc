@@ -305,6 +305,8 @@ func TestAlerts(t *testing.T) {
 				`<p class="markdown-alert-title">경고</p>`,
 			}, not: []string{"[!", "<blockquote"}},
 		{name: "소문자 표시", src: "> [!note]\n> a", want: []string{"markdown-alert-note"}},
+		{name: "질문", src: "> [!QUESTION]\n> 왜 그럴까?", want: []string{"<div class=\"markdown-alert markdown-alert-question\" data-line=\"1\">\n<p class=\"markdown-alert-title\">질문</p>\n<p>왜 그럴까?</p>\n</div>"}, not: []string{"[!", "<blockquote"}},
+		{name: "질문 소문자", src: "> [!question]\n> a", want: []string{"markdown-alert-question"}},
 		{name: "본문 여러 블록", src: "> [!WARNING]\n> 첫 문단\n>\n> - 목록",
 			want: []string{"<p>첫 문단</p>\n<ul>\n<li>목록</li>\n</ul>\n</div>"}},
 		{name: "표시만 있는 알림", src: "> [!TIP]", want: []string{"<p class=\"markdown-alert-title\">팁</p>\n</div>"}},
@@ -315,6 +317,7 @@ func TestAlerts(t *testing.T) {
 	t.Run("영어 lang", func(t *testing.T) {
 		r := render(t, "---\nlang: en-US\n---\n\n> [!CAUTION]\n> a")
 		contains(t, r.HTML, `<p class="markdown-alert-title">Caution</p>`)
+		contains(t, render(t, "---\nlang: en\n---\n\n> [!QUESTION]\n> a").HTML, `<p class="markdown-alert-title">Question</p>`)
 	})
 }
 

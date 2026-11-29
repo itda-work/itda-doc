@@ -24,6 +24,7 @@
 {"kind":"alert","name":"WARNING","detail":"주의 — 바로 주의해야 할 내용","topic":"core","section":"7. 알림·그림·표 캡션·목차·각주·정의 목록"},
 {"kind":"alert","name":"CAUTION","detail":"경고 — 하면 위험하거나 되돌리기 어려운 일","topic":"core","section":"7. 알림·그림·표 캡션·목차·각주·정의 목록"},
 {"kind":"alert","name":"TODO","detail":"할 일 — 아직 남은 일(독자가 아니라 작성자에게 남기는 메모)","topic":"core","section":"7. 알림·그림·표 캡션·목차·각주·정의 목록"},
+{"kind":"alert","name":"QUESTION","detail":"질문 — 독자에게 던지는 물음(생각해 볼 거리·확인 질문)","topic":"core","section":"7. 알림·그림·표 캡션·목차·각주·정의 목록"},
 {"kind":"fm-key","name":"title","detail":"문서 제목(표지·머리글)","example":"값: 글자 · 기본: 없음","topic":"core","section":"2. frontmatter — 문서 정보"},
 {"kind":"fm-key","name":"subtitle","detail":"부제","example":"값: 글자 · 기본: 없음","topic":"core","section":"2. frontmatter — 문서 정보"},
 {"kind":"fm-key","name":"author","detail":"쓴 사람","example":"값: 글자 또는 글자 목록(- name: … 꼴도) · 기본: 없음","topic":"core","section":"2. frontmatter — 문서 정보"},

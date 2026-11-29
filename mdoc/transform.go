@@ -446,7 +446,7 @@ func hasChild[T ast.Node](n ast.Node) bool {
 
 // ---- 알림 (1.6)
 
-var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo)\]$`)
+var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo|question)\]$`)
 
 // alert 는 첫 줄이 [!NOTE] 뿐인 인용을 알림으로 바꾼다. 표시 줄은 지운다.
 func (st *state) alert(q *ast.Blockquote) {

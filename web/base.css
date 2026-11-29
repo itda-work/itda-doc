@@ -100,6 +100,7 @@
 
   --alert-note: #2f6fdb; --alert-tip: #1f8a4c; --alert-important: #7c4dcc; --alert-warning: #b7791f; --alert-caution: #c53030;
   --alert-todo: #57677a; /* 할 일(작성자 메모) — 다섯 알림과 구별되는 청회색, itda-doc#74 */
+  --alert-question: #0f7b8a; /* 질문(독자에게 던지는 물음) — 청록, itda-hyve#1128 */
   --alert-bg-alpha: 8%;
 
   --chart-1: var(--accent);
@@ -421,7 +422,7 @@ h1 > .header-section-number::after { content: "."; }
 .markdown-alert-title { font-weight: 700; color: var(--c); margin: 0 0 2pt !important; font-size: 0.95em; }
 .markdown-alert-tip { --c: var(--alert-tip); } .markdown-alert-important { --c: var(--alert-important); }
 .markdown-alert-warning { --c: var(--alert-warning); } .markdown-alert-caution { --c: var(--alert-caution); }
-.markdown-alert-todo { --c: var(--alert-todo); }
+.markdown-alert-todo { --c: var(--alert-todo); } .markdown-alert-question { --c: var(--alert-question); }
 /* 남은 할 일 모음(:::todos, itda-doc#74 — mdoc/todos.go). 할 일 알림과 같은 색 막대, 항목마다 제목 경로(흐린 글자)와 첫 줄 글 */
 nav.todos { margin: 9pt 0; padding: 4pt 11pt; border-left: 3pt solid var(--alert-todo); }
 nav.todos ul { list-style: none; padding: 0; margin: 0; }
