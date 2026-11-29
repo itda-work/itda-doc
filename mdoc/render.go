@@ -520,6 +520,7 @@ var alertTitles = map[string][2]string{
 	"warning":   {"주의", "Warning"},
 	"caution":   {"경고", "Caution"},
 	"todo":      {"할 일", "Todo"},
+	"question":  {"질문", "Question"},
 }
 
 func (r *htmlRenderer) alertTitle(typ string) string {

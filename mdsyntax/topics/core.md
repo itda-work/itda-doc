@@ -175,7 +175,7 @@ organization: 잇다
 
 ## 7. 알림·그림·표 캡션·목차·각주·정의 목록
 
-**알림**(GFM): `> [!NOTE]`·`[!TIP]`·`[!IMPORTANT]`·`[!WARNING]`·`[!CAUTION]` 다섯 가지와 할 일 `[!TODO]`(Obsidian 의 `[!todo]` 와 같은 표시 — GitHub 은 몰라 글자 그대로의 인용으로 보인다). 표시가 첫 줄에 혼자 있어야 한다(대소문자 무시). 제목 글자는 `lang` 을 따른다.
+**알림**(GFM): `> [!NOTE]`·`[!TIP]`·`[!IMPORTANT]`·`[!WARNING]`·`[!CAUTION]` 다섯 가지와 할 일 `[!TODO]`·질문 `[!QUESTION]`(Obsidian 의 `[!todo]`·`[!question]` 과 같은 표시 — GitHub 은 몰라 글자 그대로의 인용으로 보인다). 표시가 첫 줄에 혼자 있어야 한다(대소문자 무시). 제목 글자는 `lang` 을 따른다.
 
 | 표시 | 제목(한국어) | 제목(그 밖) | 쓰임 |
 |---|---|---|---|
@@ -185,6 +185,7 @@ organization: 잇다
 | `WARNING` | 주의 | Warning | 바로 주의해야 할 내용 |
 | `CAUTION` | 경고 | Caution | 하면 위험하거나 되돌리기 어려운 일 |
 | `TODO` | 할 일 | Todo | 아직 남은 일(독자가 아니라 작성자에게 남기는 메모) |
+| `QUESTION` | 질문 | Question | 독자에게 던지는 물음(생각해 볼 거리·확인 질문) |
 
 ```markdown
 > [!WARNING]
