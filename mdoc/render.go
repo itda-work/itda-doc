@@ -230,8 +230,12 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 	if info.noNumber {
 		attr(w, "data-ln", "off") // 이 블록만 줄 번호 끄기(itda-hyve#1024) — 화면(codelines.js)이 번호 없이 감싼다(codenonumber.go)
 	}
-	if hl := r.codeHL(node, info, nLines); hl != "" {
+	hl := r.codeHL(node, info, nLines)
+	if hl != "" {
 		attr(w, "data-hl", hl) // 줄 강조(itda-hyve#479) — 화면(codelines.js)이 줄 span 에 hl 클래스를 단다
+	}
+	if dim := r.codeDim(node, info, nLines, hl); dim != "" {
+		attr(w, "data-dim", dim) // 줄 흐리기(itda-hyve#1130) — 화면(codelines.js)이 줄 span 에 dim 클래스를 단다(codedim.go)
 	}
 	_, _ = w.WriteString("><code")
 	if lang != "" {

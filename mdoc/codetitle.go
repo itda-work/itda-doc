@@ -42,6 +42,9 @@ type codeInfo struct {
 	noNumber bool
 	// fit 은 코드 맞춤 낱말 fit 이 있었는지다(itda-hyve#1116 — slidescale.go).
 	fit bool
+	// dim 은 줄 흐리기 낱말 dim= 의 값(감싼 {} 를 벗긴 것 — 정규화 전), hasDim 은 낱말이 있었는지다(itda-hyve#1130 — codedim.go).
+	dim    string
+	hasDim bool
 }
 
 // guessLang 은 언어 낱말이 없을 때 짐작한 언어다 — src 파일 이름(itda-hyve#880)을 먼저, 못 하면 머리 띠 파일명으로(guessCodeLang).
@@ -99,6 +102,7 @@ func sanitizeTitle(s string) string {
 //   - src= 낱말(itda-hyve#880 — srcWord)은 언어·파일명 가르기와 따로 찾는다. title 이 없으면 src 의 마지막 이름이 파일명이다.
 //   - nonumber 낱말(itda-hyve#1024 — hasCodeNoNumber)도 따로 찾는다. 첫 낱말이 정확히 nonumber 면 언어가 아니다(언어 없음).
 //   - fit 낱말(itda-hyve#1116 — slidescale.go)도 nonumber 와 같은 규칙이다(첫 낱말이 정확히 fit 이면 언어 없음).
+//   - dim= 낱말(itda-hyve#1130 — codedim.go codeDimWord)도 따로 찾는다. 첫 낱말이면 = 가 있어 언어가 없다.
 //
 // 기존 출력 불변: 언어만 적힌 info string(`go`·`math`·`mermaid`)은 lang 이 그 첫 낱말 그대로다. {…} 가 없으면
 // 언어·파일명 결과는 줄 강조 이전과 같다.
@@ -120,6 +124,7 @@ func parseCodeInfo(info []byte) codeInfo {
 			ci.lang = ""
 		}
 	}
+	ci.dim, ci.hasDim = codeDimWord(rest)
 	if v, _, found := srcWord(rest); found {
 		ci.src, ci.hasSrc = v, true
 		// 파일명을 적지 않은 src 블록은 src 의 마지막 이름을 머리 띠에 그린다 — 내려받기 단추가 그 띠에 붙는다(itda-hyve#880)
