@@ -10,7 +10,8 @@
 // 잠시 풀리지 않았으면 보기 꼴을 슬라이드로 바꾸고 그 슬라이드를 가운데로 굴린다(follower). 보는 사람이 직접 움직이면(휠·터치·키·
 // 굴림 막대·문서 안 #제목 링크) 이 화면에서만 잠시 풀리고 「발표자 위치로」 단추로 다시 맞춘다. 크기가 바뀌면(폰 회전·창 너비) 따라가는
 // 중이면 새 배율로 다시 맞춘다. 원래 슬라이드 문서가 아니면 발표가 끝나거나 따라가기가 꺼진 뒤 쪽 | 이어보기 단추를 다시 보인다. 풀림은 이 화면의 메모리에만 있다(새로 고치면 다시 따라감).
-// ④ 목차: view.json 의 toc(제목 트리)를 왼쪽 사이드바에 그린다(문서 창과 같은 꼴 — 번호·글자). 화면 폭이 1024px 보다 넓으면 펼치고
+// ④ 목차: view.json 의 toc(제목 트리)를 왼쪽 사이드바에 그린다(문서 창과 같은 꼴 — 번호·글자·쪽 번호). 제목 번호가 없는 슬라이드 구역 장은 그 장의 .ss-num 을,
+// 쪽 번호는 제목이 든 .page 의 data-page 를 본문을 그린 뒤 단다(tocDecorate — 이어보기·보드·0쪽 표지는 없음, itda-hyve#1125). 화면 폭이 1024px 보다 넓으면 펼치고
 // 아니면 접어 두며 목차 단추로 여는 서랍(본문 위에 겹치고 바깥을 누르면 닫힘)이 된다. 폭이 경계를 넘나들면 그 쪽의 기본값으로 되돌리고,
 // 같은 쪽 안에서는 사람이 열고 닫은 대로 둔다(tocPanel — 메모리에만). 항목을 누르면 문서 안 #제목 링크와 같은 길(tocJumper →
 // hashJump → followLink)로 가 따라가기 중이면 이 화면만 풀린다. 제목은 그린 본문(#pages) 안에서만 찾는다(headingFinder — UI 와 같은
@@ -806,6 +807,45 @@
   function tocToggleHTML(id, open) {
     const label = open ? "하위 항목 접기" : "하위 항목 펼치기";
     return '<button type="button" class="toc-tg" data-fold="' + esc(id) + '" aria-expanded="' + open + '" aria-label="' + label + '" title="' + label + '">' + (open ? "▾" : "▸") + "</button>";
+  }
+
+  // tocMark 는 목차 항목 하나에 덧붙일 번호·쪽 번호다(itda-hyve#1125 — 문서 창 app.js tocList 의 규칙). hasNumber 는 그 항목에 제목 번호(view.toc 의
+  // Number — tocHTML 이 이미 그렸다)가 있는지, target 은 그린 본문(#pages) 안 그 제목 요소(없으면 null), look 은 보기 꼴이다.
+  // num: 제목 번호가 없을 때만 제목이 든 .slide-section 의 .ss-num 글자(trim — slides.js sectionHead 가 붙인 구역 차례), 없으면 "".
+  // pno: 제목이 든 .page 가 있고 꼴이 flow·dashboard 가 아니고 data-page 가 비지 않고 "0"(표지)이 아니면 그 값, 아니면 "".
+  // 보드(dashboard.js)는 한 판 전체가 data-page="1" 이라 쪽 번호가 뜻이 없어 뺀다(문서 창 tocList 는 빼지 않는다 — 다른 점).
+  function tocMark(hasNumber, target, look) {
+    const up = sel => (target && typeof target.closest === "function" ? target.closest(sel) : null);
+    const ss = hasNumber ? null : up(".slide-section");
+    const sn = ss && ss.querySelector(".ss-num");
+    const pg = look === "flow" || look === "dashboard" ? null : up(".page");
+    const page = pg ? pg.getAttribute("data-page") : null;
+    return { num: sn ? String(sn.textContent || "").trim() : "", pno: page && page !== "0" ? page : "" };
+  }
+  // tocDecorate 는 그린 목차(root — #side-toc) 의 항목 a[data-id] 마다 tocMark 대로 구역 번호(span.num[data-ss] — a 맨 앞)와 쪽 번호(span.pno — a 끝)를
+  // 단다. find(id) 는 그린 본문 안 제목 요소다. 앞서 단 span.pno·span.num[data-ss] 를 먼저 지우므로 다시 불러도 겹치지 않는다(tocHTML 이 그린
+  // 제목 번호 span.num 은 그대로). 본문을 바꿔 끼운 뒤(render) 부른다 — 쪽 나눔·구역 장이 있어야 번호가 정해진다.
+  function tocDecorate(root, find, look) {
+    if (!root) return;
+    for (const a of root.querySelectorAll("a[data-id]")) {
+      for (const x of a.querySelectorAll(".pno, .num[data-ss]")) x.remove();
+      const id = a.getAttribute("data-id");
+      const m = tocMark(!!a.querySelector(".num"), id ? find(id) : null, look);
+      const doc = a.ownerDocument;
+      if (m.num) {
+        const n = doc.createElement("span");
+        n.className = "num";
+        n.setAttribute("data-ss", "");
+        n.textContent = m.num;
+        a.insertBefore(n, a.firstChild);
+      }
+      if (m.pno) {
+        const p = doc.createElement("span");
+        p.className = "pno";
+        p.textContent = m.pno;
+        a.appendChild(p);
+      }
+    }
   }
 
   // ---- 목차 접기(itda-hyve#985). 아래 순수 함수와 tocFold 는 문서 창 app.js 의 같은 이름 함수와 규칙이 같다(hyve 시험 toc_fold.cjs 가 둘을 같은
@@ -1839,7 +1879,7 @@
   window.ItdaShare = window.HyveShare = { lookFor, slideZoom, slideFit, SHORT_VIEW_H, backoff, connect, reloadGate, themeKey, themeApplier, fontGate, syncer, follower, backLabel, followAction, pickBlock, fragAt,
     restoreOwnLook, setBoardOK, pauseBackoff, slideGlider,
     lookSwitchHidden, afterResize, followLink, notesLayout, notesRightFits, notesSwitchState, paintNotesButtons, notePrefs, noteWidth, noteWidthCap, noteResizer, noteGripDrag, slideAnchor, anchorDelta, followSpot, ytFollowGate, initialLook, docLink, LINK_OFF_MSG, linkTo, markLinks, fileTreeHTML, mountFiles, docMissing, viewState,
-    hashJump, hashId, headingFinder, tocJumper, tocHTML, tocIDs,
+    hashJump, hashId, headingFinder, tocJumper, tocHTML, tocIDs, tocMark, tocDecorate,
     tocTree, tocAncestors, tocFoldIsOpen, tocFoldFollow, tocFoldShown, tocFoldBulk, tocFoldClean, tocFoldList, tocFoldGet, tocFoldPut, tocFoldKey, tocFoldPrefs, tocFold, paintTocFold, tocBulkHead, paintTocBulk, TOC_FOLD_DOCS, TOC_FOLD_IDS, currentHeading, tocPanel, tocLayout, TOC_REVEAL_PAD, tocCover, tocRevealTop, tocScroller, tocReveal, tocRevealer, tocDocKey, TOC_TOUCH, keyHandler, notesPop, tableMenu, tableCopyClick, appName, docTitle, pick,
     hostSource, pickSource, figArea, figTarget, figClip, figText, figLinked, figFocus, figTipPlace, figTips };
   if (typeof document === "undefined" || !document.body) return;
@@ -2176,7 +2216,8 @@
 
     if (boardZoom && state.look === "dashboard") boardZoom.arm(); // 크게 보기 단추 — 새 보드의 타일마다(옛 보드는 떨어져 열린 상태도 버려진다)
     state.tableSort = sorted;
-    findHeading.refresh(); // 본문이 바뀌었다 — 강조가 쓰는 id Map 을 새 본문으로(⑦)
+    const headIx = findHeading.refresh(); // 본문이 바뀌었다 — 강조가 쓰는 id Map 을 새 본문으로(⑦)
+    tocDecorate($("side-toc"), id => headIx.get(id) || null, state.look); // 목차 구역 번호·쪽 번호(itda-hyve#1125) — 새 본문의 쪽·구역 장으로 다시 단다
     target.remove();
     applyZoom();
     if (fol.active()) scrollToFollow(fol.index, fol.kind, fol.frac); // 따라가는 중이면 읽던 자리 대신 발표자의 슬라이드·내용 위치로

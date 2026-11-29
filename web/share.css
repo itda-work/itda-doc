@@ -64,6 +64,8 @@ body.share-view.dragging-note { -webkit-user-select: none; user-select: none; }
 .share-view #btn-toc[hidden], .share-view .sidebar[hidden], .toc-back[hidden] { display: none; }
 .share-view .main { position: relative; }
 .share-view #side-toc a.on, .share-view #side-toc a.on-within { font-weight: 600; }
+/* 목차 쪽 번호(itda-hyve#1125 — share.js tocDecorate 가 a 끝에 단다): 문서 창 app.css 의 #side-toc .pno 와 같은 모양. a 는 틀 CSS 에서 flex 라 오른쪽 끝에 붙는다 */
+.share-view #side-toc .pno { margin-left: auto; color: var(--ui-muted); font-size: 11px; font-variant-numeric: tabular-nums; padding-left: 6px; }
 body.toc-drawer .sidebar { position: absolute; top: 0; bottom: 0; left: 0; z-index: 16; width: min(300px, 84vw); box-shadow: 4px 0 18px rgba(0, 0, 0, .22); }
 /* 폴더 공유의 파일 목록(itda-hyve#673): share.js mountFiles 가 사이드바 맨 위에 만든다 — 단일 파일·문서 창에는 없다 */
 #side-files { margin-bottom: 14px; }
