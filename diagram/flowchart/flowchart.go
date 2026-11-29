@@ -106,6 +106,7 @@ type Node struct {
 	Line    int
 	// LabelLine 은 Label 을 정한 줄이다(나중 정의가 이긴다 — 출력 관문의 줄 번호).
 	LabelLine int
+	shaped    bool // 모양·글을 적은 적이 있다(묶음 이름과 같은 노드를 묶음 끝으로 바꿀 수 있는지 — resolveClusters)
 }
 
 // Edge 는 화살표 하나다.
@@ -117,6 +118,9 @@ type Edge struct {
 	Both     bool // 양쪽 화살촉(<-->)
 	Length   int  // 1 + 덧붙인 - 수(MaxLength 까지)
 	Line     int
+	// FromCluster·ToCluster 는 끝이 subgraph 일 때 그 차례(Graph.Clusters), 아니면 -1 이다. 그때 From·To 는 그 묶음의
+	// 대표 노드(배치가 화살표를 잇는 구성원 — resolveClusters)이고, 화살표는 묶음 상자의 테두리에서 끝난다(layout).
+	FromCluster, ToCluster int
 }
 
 // Cluster 는 subgraph 하나다.
