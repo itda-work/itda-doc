@@ -82,6 +82,7 @@
   --code-title-size: 0.8em;
   --code-hl-bg: #fdf0c4;
   --code-hl-bar: #d4a017;
+  --code-dim-opacity: 0.45;
   --ln-w: 2ch;
   --quote-bar: var(--rule);
   --quote-ink: var(--ink);
@@ -820,6 +821,11 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page-body pre.has-cols.has-ln.has-hl[data-cols] .ln, .page-body pre.has-cols.has-ln.has-hl[data-cols] .ln.hl {
   padding-left: calc(var(--ln-w) + 1.5ch + 4pt); }
 .page-body pre.has-cols.has-ln.has-hl[data-cols] .ln::before { left: 4pt; }
+
+/* 코드 줄 흐리기(itda-hyve#1130 — codelines.js): mdoc 이 pre 에 data-dim 을 달면 codelines.js 가 그 줄 span.ln 에 dim 클래스를, pre 에
+   has-dim 을 단다(줄 강조와 같은 감싸기 규칙). 줄 span 전체(번호 ::before 포함)의 불투명도만 낮춘다 — 글자 자리·띠·단 규칙은
+   건드리지 않는다. 인쇄·PDF 에서도 같다. 토큰 --code-dim-opacity. */
+:where(.page-body, .sn-body, .pr-notes-body) pre.has-dim .ln.dim { opacity: var(--code-dim-opacity); }
 
 /* 코드 파일명 머리 띠(itda-hyve#441 — mdoc render.go): 펜스 info string 에 파일명을 적은(```yaml:docker-compose.yml ·
    ```yaml title="…") 코드 블록의 위 한 줄. mdoc 이 pre 에 data-title 속성만 달고 띠 글자는 ::before(content:

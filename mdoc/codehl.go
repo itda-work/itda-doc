@@ -69,6 +69,8 @@ func hlProtected(s string) [][2]int {
 	if _, rng, found := srcWord(s); found {
 		out = append(out, rng)
 	}
+	// dim= 낱말(itda-hyve#1130)은 낱말 전체가 흐리기 값이다 — 그 안의 {…}(dim=1{2})를 강조로 떼면 흐리기 검사가 틀린 값을 못 본다
+	out = append(out, codeDimRanges(s)...)
 	first := codeInfoFirst(text)
 	if !strings.ContainsRune(first, '=') {
 		if c := strings.IndexByte(first, ':'); c >= 0 {
