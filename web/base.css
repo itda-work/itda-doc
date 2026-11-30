@@ -773,10 +773,12 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
    덮어도(예: .page-body pre:not(.x) { padding: 6pt 8pt }) 번호는 pre 의 내용 상자 왼쪽, 코드 글자는 그 뒤에 붙어 겹치지
    않는다(pre 에 두면 번호 위치 10pt 가 테마 padding 과 어긋나 겹쳤다 — itda-hyve#435 공유·테마 확인). 노트 칸(.sn-body·
    .pr-notes-body)은 감싸지 않아 이 규칙에 걸리지 않는다.
-   번호는 코드와 같은 글자 크기다 — 작게 하면 줄 상자 위쪽에 붙어 기준선이 어긋나고 ch(번호 칸 너비)가 코드와 달라진다. */
+   번호는 코드와 같은 글자 크기다 — 작게 하면 줄 상자 위쪽에 붙어 기준선이 어긋나고 ch(번호 칸 너비)가 코드와 달라진다.
+   번호 색은 --muted 를 코드 바탕(--code-bg)에 70% 로 섞은 값이다(itda-hyve#1143 — 코드보다 물러나 보이게, opacity 가 아니라
+   섞은 색이라 어두운 테마도 토큰을 따라간다). */
 .page-body pre.has-ln > code { display: block; position: relative; padding-left: calc(var(--ln-w) + 1.5ch); }
 .page-body pre.has-ln .ln::before { content: attr(data-n); position: absolute; left: 0; width: var(--ln-w);
-  text-align: right; color: var(--muted); -webkit-user-select: none; user-select: none; }
+  text-align: right; color: color-mix(in srgb, var(--muted) 70%, var(--code-bg)); -webkit-user-select: none; user-select: none; }
 .page-body pre[data-ln-digits="1"] { --ln-w: 1ch; }
 .page-body pre[data-ln-digits="3"] { --ln-w: 3ch; }
 .page-body pre[data-ln-digits="4"] { --ln-w: 4ch; }
@@ -855,6 +857,8 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 :where(.page-body, .sn-body, .pr-notes-body) pre [class^="hl-k"] { color: var(--code-kw); font-weight: 600; }
 :where(.page-body, .sn-body, .pr-notes-body) pre [class^="hl-s"] { color: var(--code-str); }
 :where(.page-body, .sn-body, .pr-notes-body) pre [class^="hl-c"] { color: var(--code-com); font-style: italic; }
+/* console 프롬프트($ · > — Chroma GenericPrompt hl-gp): 입력할 글자가 아니라 주석색으로 물린다, 기울이지는 않는다(itda-hyve#1143) */
+:where(.page-body, .sn-body, .pr-notes-body) pre .hl-gp { color: var(--code-com); }
 :where(.page-body, .sn-body, .pr-notes-body) pre [class^="hl-m"] { color: var(--code-num); }
 :where(.page-body, .sn-body, .pr-notes-body) pre .hl-nf,
 :where(.page-body, .sn-body, .pr-notes-body) pre .hl-fm { color: var(--code-fn); }
