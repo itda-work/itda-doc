@@ -137,13 +137,13 @@ func TestTypoWithKnownKeyPresent(t *testing.T) {
 func TestTypoGroupHint(t *testing.T) {
 	for _, c := range []struct{ src, key, msg string }{
 		{"---\nslides:\n  ratoi: \"4:3\"\n---\n\n# a\n", "slides.ratoi",
-			"frontmatter slides.ratoi 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale — ratio 의 오타?)"},
+			"frontmatter slides.ratoi 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size — ratio 의 오타?)"},
 		{"---\nslides:\n  fontscal: 1.1\n---\n\n# a\n", "slides.fontscal",
-			"frontmatter slides.fontscal 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale — font-scale 의 오타?)"},
+			"frontmatter slides.fontscal 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size — font-scale 의 오타?)"},
 		{"---\nslides:\n  Slide_Level: 2\n---\n\n# a\n", "slides.Slide_Level",
-			"frontmatter slides.Slide_Level 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale — level 의 오타?)"},
+			"frontmatter slides.Slide_Level 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size — level 의 오타?)"},
 		{"---\nslides:\n  speed: 2\n---\n\n# a\n", "slides.speed",
-			"frontmatter slides.speed 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale)"},
+			"frontmatter slides.speed 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size)"},
 		{"---\ncode:\n  linenumber: false\n---\n\n# a\n", "code.linenumber",
 			"frontmatter code.linenumber 는 모르는 키라 무시함(line-numbers — line-numbers 의 오타?)"},
 		{"---\ncode:\n  wrap: true\n---\n\n# a\n", "code.wrap",

@@ -240,7 +240,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 | `--slide-pad-top` | 슬라이드 위 여백 | `22pt` |
 | `--slide-pad-bottom` | 슬라이드 아래 여백(번호 자리 포함) | `26pt` |
 | `--slide-scale` | 슬라이드 글자 배율 — 아래 `--slide-*-size` 에 곱한다. frontmatter `slides.font-scale`(0.6~1.5)이 문서마다 바꾼다 | `0.9` |
-| `--slide-text-size` | 슬라이드 본문 글자 크기(문서의 `--text-size` 대신) | `17pt` |
+| `--slide-text-size` | 슬라이드 본문 글자 크기(문서의 `--text-size` 대신). frontmatter `slides.text-size`(10~32pt)가 문서마다 바꾼다 | `17pt` |
 | `--slide-line-height` | 슬라이드 줄 간격 | `1.45` |
 | `--slide-title-size` | 슬라이드 제목 크기 | `33pt` |
 | `--slide-title-color` | 슬라이드 제목 색 | `var(--ink)` |

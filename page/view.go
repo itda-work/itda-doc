@@ -103,6 +103,8 @@ type SlideView struct {
 	Incremental bool   `json:"incremental"` // 모든 목록을 차례로
 	// FontScale 은 slides.font-scale 이다. 0 이면 화면이 base.css 의 기본(--slide-scale 0.9)을 쓴다
 	FontScale float64 `json:"font_scale,omitempty"`
+	// TextSize 는 slides.text-size(pt)다. 0 이면 화면이 테마의 --slide-text-size 를 쓴다(itda-hyve#1140)
+	TextSize float64 `json:"text_size,omitempty"`
 }
 
 // CodeView 는 화면이 코드 블록을 어떻게 보이는지다(itda-hyve#435). LineNumbers 는 줄 번호다(기본 켬 — code.line-numbers: false 면 끔).
@@ -126,6 +128,7 @@ func slideView(r mdoc.Result) SlideView {
 		}
 		sv.Incremental = m.Incremental
 		sv.FontScale = m.FontScale
+		sv.TextSize = m.TextSize
 	}
 	return sv
 }

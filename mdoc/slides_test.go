@@ -114,7 +114,7 @@ func TestSlidesFontScaleWarning(t *testing.T) {
 	if w.Code != WarnFrontmatterValue || w.Line != 4 || !strings.Contains(w.Message, "slides.font-scale") || !strings.Contains(w.Message, "0.6~1.5") {
 		t.Errorf("범위 밖 경고 %+v", w)
 	}
-	if w := r.Warnings[1]; w.Code != WarnFrontmatterValue || !strings.Contains(w.Message, "incremental·font-scale)") {
+	if w := r.Warnings[1]; w.Code != WarnFrontmatterValue || !strings.Contains(w.Message, "incremental·font-scale·text-size)") {
 		t.Errorf("모르는 키 경고 %+v", w)
 	}
 }
@@ -290,4 +290,43 @@ func TestDropNotes(t *testing.T) {
 		t.Errorf("노트 각주 목록이 남음\n%s", r.HTML)
 	}
 	sameStructure(t, only)
+}
+
+// slides.text-size(itda-hyve#1140): pt 숫자 또는 「18pt」, 10~32. 범위 밖·다른 단위·글은 값 경고 뒤 무시, 별칭도 받는다. 폴더 값은 문서가 이긴다.
+func TestSlidesTextSize(t *testing.T) {
+	cases := []struct {
+		val  string
+		want float64
+		warn bool
+	}{
+		{"18", 18, false}, {"18pt", 18, false}, {"\"16.5pt\"", 16.5, false}, {"10", 10, false}, {"32", 32, false},
+		{"9", 0, true}, {"33", 0, true}, {"18px", 0, true}, {"big", 0, true}, {"[18]", 0, true},
+	}
+	for _, c := range cases {
+		r := render(t, "---\ntitle: t\nslides:\n  text-size: "+c.val+"\n---\n\n본문\n")
+		if r.Meta.Slides == nil || r.Meta.Slides.TextSize != c.want || (len(r.Warnings) != 0) != c.warn {
+			t.Errorf("text-size %s → %+v %+v", c.val, r.Meta.Slides, r.Warnings)
+			continue
+		}
+		if c.warn {
+			w := r.Warnings[0]
+			if w.Code != WarnFrontmatterValue || w.Line != 4 || !strings.Contains(w.Message, "slides.text-size") || !strings.Contains(w.Message, "10~32") {
+				t.Errorf("text-size %s 경고 %+v", c.val, w)
+			}
+		}
+	}
+	for _, k := range []string{"textsize", "text_size"} {
+		r := render(t, "---\nslides:\n  "+k+": 20\n---\n\n본문\n")
+		if r.Meta.Slides == nil || r.Meta.Slides.TextSize != 20 || len(r.Warnings) != 0 {
+			t.Errorf("별칭 %s → %+v %+v", k, r.Meta.Slides, r.Warnings)
+		}
+	}
+	r := renderFM(t, "---\nslides:\n  text-size: 20\n---\n\n# a\n", fm("_metadata.yml", "slides:\n  text-size: 15\n  font-scale: 0.8\n"))
+	if r.Meta.Slides == nil || r.Meta.Slides.TextSize != 20 || r.Meta.Slides.FontScale != 0.8 {
+		t.Errorf("폴더 합치기 %+v", r.Meta.Slides)
+	}
+	r = renderFM(t, "---\nslides: true\n---\n\n# a\n", fm("_metadata.yml", "slides:\n  text-size: 15\n"))
+	if r.Meta.Slides == nil || r.Meta.Slides.TextSize != 15 {
+		t.Errorf("폴더 값 채우기 %+v", r.Meta.Slides)
+	}
 }
