@@ -459,3 +459,45 @@ func TestClassicSectionPanelWidth(t *testing.T) {
 		}
 	}
 }
+
+// hyrule 슬라이드는 코드 바탕이 어둡다(theme.css 슬라이드 토큰 블록의 --code-bg) — 구문 색·파일명 띠·줄 강조·diff 바탕도 그 블록에서
+// 어두운 바탕용 값을 받는다(itda-hyve#1143·#1144). 보는 조합: 글자·구문 색 on --code-bg, 글자·구문 색 on --code-hl-bg(강조 줄),
+// --ink on diff 바탕 — 4.5:1 이상. --code-title-line·--code-hl-bar(선·막대)는 있는지만 본다. 실제 계산값은 보지 않는다(미검증).
+func TestHyruleSlideCodeContrast(t *testing.T) {
+	th, ok := builtin(t).Get("hyrule")
+	if !ok {
+		t.Fatal("hyrule 없음")
+	}
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(th.CSS, "")
+	block := regexp.MustCompile(`(?s)\n\.slide-head, \.slide-foot, \.page-body:is\(\.k-title[^{]*\{([^}]*)\}`).FindStringSubmatch(css)
+	if block == nil {
+		t.Fatal("hyrule theme.css 에서 슬라이드 토큰 블록을 찾지 못함")
+	}
+	vals := map[string]string{}
+	for _, m := range regexp.MustCompile(`(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6});`).FindAllStringSubmatch(block[1], -1) {
+		vals[m[1]] = strings.ToLower(m[2])
+	}
+	for _, p := range [][2]string{
+		{"--ink", "--code-bg"}, {"--muted", "--code-bg"}, {"--code-kw", "--code-bg"}, {"--code-str", "--code-bg"}, {"--code-com", "--code-bg"},
+		{"--code-num", "--code-bg"}, {"--code-fn", "--code-bg"}, {"--code-type", "--code-bg"}, {"--code-op", "--code-bg"}, {"--code-title-fg", "--code-bg"},
+		{"--ink", "--code-hl-bg"}, {"--code-kw", "--code-hl-bg"}, {"--code-str", "--code-hl-bg"}, {"--code-com", "--code-hl-bg"},
+		{"--code-num", "--code-hl-bg"}, {"--code-fn", "--code-hl-bg"}, {"--code-type", "--code-hl-bg"}, {"--code-op", "--code-hl-bg"},
+		{"--ink", "--code-diff-add"}, {"--ink", "--code-diff-del"},
+		{"--code-title-line", ""}, {"--code-hl-bar", ""}, // 있는지만
+	} {
+		fg, bg := vals[p[0]], vals[p[1]]
+		if p[1] == "" {
+			if fg == "" {
+				t.Errorf("hyrule 슬라이드 블록에 %s 가 없음", p[0])
+			}
+			continue
+		}
+		if fg == "" || bg == "" {
+			t.Errorf("hyrule 슬라이드 블록에 %s 또는 %s 가 없음", p[0], p[1])
+			continue
+		}
+		if r := contrastRatio(fg, bg); r < 4.5 {
+			t.Errorf("hyrule 슬라이드 %s on %s = %.2f:1 — 4.5:1 이상이어야 함", p[0], p[1], r)
+		}
+	}
+}
