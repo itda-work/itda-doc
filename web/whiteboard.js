@@ -28,7 +28,7 @@
 //   ItdaWhiteboard.memoryStore()  메모리 저장소(아래 store 계약을 그대로 따른다 — 시험·데모용, 페이지를 닫으면 사라진다).
 //   ItdaWhiteboard.debug()  열린 동안의 엔진 손잡이(시험·진단용 — 계약 아님). 닫혀 있으면 null.
 //
-// 저장 계약(정본) — 호스트는 window.ItdaWhiteboardHost = { store, mount?, onOpen?, onClose? } 를 준다.
+// 저장 계약(정본) — 호스트는 window.ItdaWhiteboardHost = { store, mount?, onOpen?, onClose?, format? } 를 준다(format 은 아래 「호스트 서식 함수」).
 //   store 의 함수는 모두 Promise 를 돌려준다(값을 바로 돌려줘도 Promise.resolve 로 받는다). 던지거나 거부하면 실패로 본다.
 //     list()            → [{ id, name, modified(ms), bytes }]   차례는 상관없다 — 표면이 고친 때 내림차순으로 정렬한다.
 //     load(id)          → 파일 본문 문자열(wbcore.js 「파일 형식 v1」). 빈 문자열이면 빈 새 판으로 연다(create 가 빈 파일을 만드는 호스트를 위해).
@@ -77,13 +77,14 @@
 //   숨겨져 멈춘 페이지·막힌 메인 스레드에서 8초 기한이 벽시계대로 지켜진다고 보장하지 않는다.
 // 잠금: 판을 바꾸는 동안(떠나기 시작부터 새 판이 다 뜰 때까지 — 전환·새 판·지금 판 삭제·처음 열기), 지금 판의 관리 작업 동안, 닫는 동안,
 // 지금 판이 삭제된 뒤(다음 판이 뜰 때까지 — 다음 판 열기가 기한을 넘기면 목록에서 고를 때까지) 표면은
-// 「여는 중」·「닫는 중」 등을 보이고 그리기·지우기·되돌리기·배경 바꾸기·그림 넣기·옮기기·지우기를 받지 않는다(이동·확대는 된다 — 펜·마우스 끌기도 이동.
+// 「여는 중」·「닫는 중」 등을 보이고 그리기·지우기·되돌리기·배경 바꾸기·그림·글상자 넣기·옮기기·지우기를 받지 않는다(이동·확대는 된다 — 펜·마우스 끌기도 이동.
 // 잠글 때 진행 중 그림 조작은 확정하고 고르기를 푼다).
 //
 // 저장 때(save): 판이 바뀐 뒤 SAVE_QUIET(2초) 조용하면, 그리고 판 전환·새 판·복제·닫기·visibilitychange(hidden)·pagehide 때(숨김은 처리기 안에서
 // 곧바로 commit·put 한다). 저장이 확인됐을 때 자동 저장을 기다리는 변경이 있으면 2초를 기다리지 않고 곧바로 한 번 더 한다.
 // 자동 저장(2초 타이머)과 그 「곧바로 한 번 더」 는 포인터를 쥔 그리기·지우기·그림 조작 중(엔진 busy)이면 부르지 않고 미룬다 — 쓰는 중 획을
-// 끊지 않는다(뗀 뒤의 변경이 타이머를 새로 건다). 떠나는 길·숨김은 미루지 않고 그 자리에서 진행 중 획을 확정한다. 실패하면 표면 위 한 줄 안내(.itda-wb-note)를 보이고 판은 화면과 기록기에 그대로 두며, 다음 변경 때 다시 한다.
+// 끊지 않는다(뗀 뒤의 변경이 타이머를 새로 건다). 글상자 입력 중(입력 칸이 열림)에도 같이 미룬다 — 입력 칸을 닫지 않는다(입력을 끝내면 그 변경이
+// 타이머를 새로 걸고, 바뀐 것이 없어도 미룬 타이머가 2초마다 다시 본다). 떠나는 길·숨김은 미루지 않고 그 자리에서 진행 중 획을 확정한다. 실패하면 표면 위 한 줄 안내(.itda-wb-note)를 보이고 판은 화면과 기록기에 그대로 두며, 다음 변경 때 다시 한다.
 // 판에 좌표 범위 밖 점이 있어 본문을 만들지 못하면(wbcore serialize — 내부 불변식이 깨졌을 때) 저장을 멈추고 판은 엔진에 둔 채 안내한다.
 // 저장소 구분: 기록기·마지막 판·미리보기 캐시는 store 객체마다 따로다 — 같은 id 를 쓰는 두 store 가 섞이지 않는다.
 // 미리보기: 다른 판은 본문을 읽어 작은 canvas 에 그리고 그 canvas 만 캐시한다(store 마다 최대 40개, 오래 쓰지 않은 것부터 버림, 같은 판 요청은 하나로).
@@ -93,7 +94,7 @@
 //   까지다(파일에서 읽은 큰 그림도 디코드할 때 줄여 든다 — 줄이지 못하면 원래 크기). 화면 밖 그림의 bitmap 도 놓지 않는다.
 // CSP: style 속성 문자열·HTML 문자열을 쓰지 않는다(CSSOM 대입 el.style.x = … 과 클래스만 — style-src 'self' 에서 된다).
 //   그림은 data URL 을 fetch·<img src> 로 읽지 않고 blob URL 도 만들지 않는다 — base64 를 바이트로 풀어 Blob → createImageBitmap(아래 「그림」).
-// 「바뀜」 은 획·배경·이름·그림(넣기·옮기기·크기·지우기)이다. 보기(이동·확대)만 바뀐 것은 저장을 부르지 않고 다음 저장·전환·닫기 때 함께 싣는다.
+// 「바뀜」 은 획·배경·이름·그림(넣기·옮기기·크기·지우기)·글상자(넣기·고치기·옮기기·폭·테마·지우기·호스트 format 이 칠한 조각)다. 보기(이동·확대)만 바뀐 것은 저장을 부르지 않고 다음 저장·전환·닫기 때 함께 싣는다.
 // 읽기 전용 — 파일의 v 가 이 판보다 크거나, 본문을 읽지 못했으면(형식·검증 실패, load 실패) 보기만 하고 그리기·배경 바꾸기·그림 넣기·옮기기·저장을 하지 않는다.
 //
 // 입력(엔진 — 화이트보드 기획 ⓪ 스파이크 시제품 wb.js 그대로): Apple Pencil(pen) = 그리기(필압 굵기), 손가락 하나 = 이동, 둘 = 오므려 확대·이동,
@@ -104,7 +105,7 @@
 // 좌표 범위: 보기는 화면 전체가 ±COORD_MAX 안이도록 묶는다(wbcore boundView — 이동·확대·크기 바꾸기·판 읽기). 그래도 범위 밖 점(화면 밖으로 붙잡은
 // 포인터 등)이 오면 — 쓴 점·coalesced·뗀 자리 어느 길이든 — 그 획을 거기서 끝내고 안내한다(다시 들어와도 잇지 않는다). 첫 점부터 밖이면 획을 만들지 않는다.
 // 범위 밖 예측 꼬리는 그리지 않는다.
-// 그림: 판에 그림을 넣는다 — ⌘V(paste 사건 — 입력 칸에 초점이 없을 때 클립보드의 첫 image/* 하나, 그림이 없으면 아무 일도 하지 않는다)와
+// 그림: 판에 그림을 넣는다 — ⌘V(paste 사건 — 입력 칸에 초점이 없을 때 클립보드의 첫 image/* 하나, 그림이 없으면 글상자 — 아래 「붙여넣기」)와
 //   도구 막대 「그림」(<input type="file" accept="image/*"> — iPad 에는 ⌘V 가 없다). 넣을 때 디코드(createImageBitmap) → 긴 변이 IMG_SIDE(2000px)를
 //   넘으면 줄임 → 다시 인코드(투명 화소가 있으면 PNG, 없으면 JPEG 0.85) → 바이트가 IMG_BYTES(1.5MB)를 넘으면 긴 변을 0.75 배씩 줄여 다시(4번까지 —
 //   그래도 넘으면 넣지 않고 안내). 판 하나의 그림 수·바이트 합 상한(wbcore LIMIT.images 200·imageBytes 24MB)을 넘으면 넣지 않고 안내한다.
@@ -119,7 +120,38 @@
 //   그림 조작은 펜·마우스다 — 손가락 하나는 고르기 도구에서도 이동이고, 고르기 도구일 때에 한해 그림(손잡이) 위에서 시작한 손가락 하나만 그림 조작이다
 //   (펜이 없는 기기를 위해 — 빈 곳을 톡 치면 고르기를 푼다). 두 손가락은 확대(하던 그림 조작은 제자리로). 지우개는 그림을 지우지 않는다.
 //   넣기·옮기기·크기·지우기는 저마다 되돌리기 한 단계다. 끌기 동안은 저장하지 않는다(뗀 뒤 자동 저장 타이머로).
-// 키(열린 동안 — 창 붙잡기 단계에서 표면이 먼저 받고 아래 화면으로 보내지 않는다): P 펜 · H 형광펜 · E 지우개 · V 고르기 · Delete·Backspace 고른 그림 지우기 ·
+// 글상자(화이트보드 글상자 기획): 판에 글을 놓는다 — 파일 형식은 wbcore 「texts」(kind plain·code·md·rich, 원문 src 와 서식 조각 spans).
+//   · 글 도구(T·도구 막대 「글」): 펜·마우스로 누른 자리(손가락은 톡 친 자리)에 입력 칸(textarea .itda-wb-edit)을 띄운다 — 글상자 위면 그것을 고친다.
+//     글상자 위에서 누른 채 TEXT_DRAG_PX(포인터 종류마다 화면 px) 넘게 움직이면 고치지 않고 옮긴다(고르기 도구의 몸통 끌기와 같은 옮기기 — 손가락도 같다).
+//     그 안에서 떼면 고친다. 글 도구에서 글상자 위의 커서는 옮기기 꼴(.over-text)이다.
+//     입력 칸 밖을 누르거나(그 누름은 판에 넘기지 않는다) Esc·⌘Enter 로 끝낸다. 비었거나 공백뿐인 새 글은 넣지 않고, 고친 글을 다 비우면 그 글상자를 지운다.
+//     입력 중의 키는 단축키가 아니다(글자·Enter 줄 바꿈·⌘Z 는 칸의 기본 동작) — 한글 조합 중(isComposing·keyCode 229)의 Esc·Enter 는 조합이 받는다.
+//     새 글의 처음 크기는 화면 px 로 글자 TEXT_FS_PX(20)·폭 TEXT_W_PX(420)이고, 판을 바꾸거나 잠그거나 저장할 때 입력 중인 글은 그 자리에서 넣는다(끝낸다).
+//   · 고르기 도구(V)에서 글상자를 누르면 고르고(테두리 + 좌우 폭 손잡이), 몸통 끌기 = 옮기기(왼쪽 위가 격자에 붙는다), 손잡이 끌기 = 폭(맞은편 가장자리 고정,
+//     글자 두 개 이상), 두 번 누르기 = 고치기, 「지우기」·Delete·Backspace = 지우기. 글상자는 그림 위에 그리므로 그림보다 먼저 잡힌다(고른 그림의 귀 손잡이는 그보다 먼저).
+//   · 고치기: code·md 는 종류를 지키고 조각을 비운 뒤 호스트 format 으로 다시 칠한다. rich·plain 은 원문을 바꾸면 서식 없는 plain 이 된다(rich 의 서식 조각은
+//     원문 자리에 묶여 있어 고친 뒤에는 맞지 않는다 — 원문을 바꾸지 않고 끝내면 서식 그대로).
+//   · 넣기·고치기·옮기기·폭·테마·지우기는 저마다 되돌리기 한 단계다(호스트 format 이 칠한 것은 단계를 만들지 않고 그 원문의 되돌리기 값에도 채운다).
+//   · 그리기 층: 그림 층 canvas 에 그림 다음으로 그린다 — 그림 위·획 아래. 배치(줄 바꿈)는 폭 w 에서 공백으로 끊고 넓은 글자(한글·한자 등)는 글자마다 끊을 수 있다.
+//     code·글상자별 테마가 있는 글상자는 테마 바탕(panel)을 깐다. 글상자 수·글자 합 상한(wbcore LIMIT.texts·textChars)을 넘으면 넣지 않고 안내한다.
+// 붙여넣기(그림이 없는 클립보드): text/plain·text/html·vscode-editor-data 를 읽어 차례대로 판정한다(clipText) — ① VS Code → code(그 언어)
+//   ② 코드로 보이는 HTML(<pre> 또는 고정폭 글꼴 + white-space: pre 인 글자가 보이는 글자의 80% 이상) → code ③ ``` 펜스 하나뿐 → code(펜스 언어, 펜스 줄은 뺀다)
+//   ④ md 표지 점수 2 이상(wbcore mdScore — 제목·펜스·표 2점, 목록·인용·굵게·링크 1점) → md ⑤ 서식 있는 HTML → rich ⑥ 그 밖 → plain(코드처럼 보이면 — wbcore looksCode — code).
+//   HTML 은 DOMParser 로 읽고 만든 문서를 화면에 붙이지 않는다(스크립트가 돌지 않는다). 옮기는 서식은 태그 b·strong·i·em·u·ins·s·strike·del·code·kbd·tt·font·h1~h6
+//   와 inline style 의 color·background-color·font-family·font-size·font-weight·font-style·text-decoration 뿐이다(흰 바탕은 버린다). 넣는 자리는 화면 가운데이고
+//   (처음 폭은 가장 긴 줄이 들 만큼 — 화면 px TEXT_W_PX~PASTE_W_MAX_PX(900)), 넣은 뒤 고르기 도구로 바꾸고 그 글상자를 고른다. 읽기 전용·잠금이면 넣지 않고,
+//   한 상자 TEXT_MAX(2만 글자)를 넘으면 넣지 않고 안내한다. 입력 칸(글상자 입력·이름 고치기)에 붙이면 칸의 기본 동작이다.
+// 테마: 내장 THEMES 여섯(GitHub·One·Solarized 의 Light·Dark — 이름만 빌린 자체 색표). 색은 테마 × 토큰 종류(조각 k — code 는 hl-*, md 는 md-*)로 그릴 때 정한다
+//   (파일에는 종류만 — 배경·테마를 바꾸면 다시 칠한다). 테마를 정하지 않은 글상자는 판 배경의 기본(어두운 판 테마·밝은 판 테마 — 격자 판은 밝은 판)을 따르고,
+//   plain·md 글도 그 테마의 본문 색이다. 도구 막대 「테마」 팝오버에서 두 기본(이 기기의 브라우저 저장소에 기억 — 쓰지 못하면 이 페이지 동안만)과 고른 글상자의
+//   테마(「기본」 = 판을 따름)를 고른다. rich 의 글자 색은 조각 색 그대로 쓰되 뒤 바탕(조각 바탕, 없으면 판·panel 바탕)과의 대비가 CONTRAST_MIN(3) 아래면
+//   흰색·검정 쪽으로 섞어 그린다(wbcore fixContrast — 파일의 색은 바꾸지 않는다).
+// 글꼴: 조각의 f 는 글꼴 이름 문자열이다 — 그릴 때 CSS 목록(f, 그 뒤 본문 FONT_BODY 또는 고정폭 FONT_MONO)으로 쓰므로 그 기기에 없는 글꼴은 다음 것으로 그린다.
+//   본문 목록은 Pretendard(itda-doc web/fonts — 그 @font-face 를 실은 화면에서)가 먼저다.
+// 호스트 서식 함수(선택): ItdaWhiteboardHost.format({ kind: "code"|"md", lang, src }) → { lang?, spans: [{ n, k }] } (값이나 Promise). code·md 글상자를 넣거나
+//   고칠 때 부른다 — 원문 말고 경로·판 id 를 넘기지 않는다. 받은 조각은 wbcore checkSpans 로 검사하고(틀리면 버린다) 그사이 원문이 바뀌었거나 판을 떠났으면 버린다.
+//   없거나 실패·FORMAT_WAIT(3초)를 넘기면 칠하지 않은 채 둔다(판은 그대로 쓴다). 칠한 조각은 판 파일에 실린다(다른 호스트·뷰어도 같은 색 분류).
+// 키(열린 동안 — 창 붙잡기 단계에서 표면이 먼저 받고 아래 화면으로 보내지 않는다): P 펜 · H 형광펜 · E 지우개 · V 고르기 · T 글 · Delete·Backspace 고른 그림·글상자 지우기 ·
 // ⌘Z(Windows Ctrl) 되돌리기 · ⇧⌘Z·⌘Y 다시 하기 · ⌘V 붙여넣기(이 키만 기본 동작을 막지 않는다 — paste 사건이 와야 한다) · [ ] 이전·다음 판(목록 차례) · W 닫기 ·
 // Esc 한 겹씩(고른 그림 풀기 → 이름 고치기·삭제 확인 → 목록 → 팝오버 → 닫기) · Space 누른 채 끌기 = 이동.
 // 포인터·휠·터치·클릭도 표면 안의 것은 창 붙잡기 단계에서 표면이 처리하고 전파를 멈춘다(아래 화면의 처리기는 받지 않는다).
@@ -142,15 +174,18 @@
 //     유한한 수는 정수로 내리고 RELAY_MIN(8KB)~BATCH_MAX 로 눌러 쓴다(8KB 보다 작으면 8KB, 192KB 보다 크면 192KB). 하한 8KB 는 가장 긴 나누지 않는
 //     연산 하나(이름 NAME_MAX 글자를 실은 h)와 봉투가 들고, 획의 점 하나·id 하나가 조각(max − RELAY_ROOM)에 드는 크기다.
 //   · image 는 없어도 된다 — 그때는 그림 바이트를 넘기지 않고 자리 연산(i·g·x)만 낸다.
-//   · 증분 안의 차례는 빼기(d·x) → 그림 자리(g) → 넣기(i·s·a) → 머리(h) → 보기(v)다 — 받는 쪽이 쥔 것은 빼는 동안은 앞 판의 부분집합, 넣는 동안은 최종 판의 부분집합이라 두 판이 상한 안이면 중간도 상한 안이다
-//     (상한에 찬 판에서 지우고 곧바로 그어도 받는 쪽이 새 획을 버리지 않는다). reset 은 머리 → 그림 → 획 → 보기다.
+//   · 글상자는 t(넣기·내용이 바뀌면 같은 id 를 통째로 바꾼다)·tg(자리·폭만 바뀜)·tx(빼기)다. 한 묶음에 들지 않는 글상자는 t 하나와 ta(원문·조각 이어 붙이기) 여럿으로
+//     나뉜다(원문은 서로게이트 쌍을 가르지 않는 자리에서 끊는다). 이 연산을 모르는 옛 받는 쪽은 parseBatch 가 건너뛰어 글상자 없이 그린다.
+//   · 증분 안의 차례는 빼기(d·x·tx) → 자리(g·tg) → 넣기(i·s·a·t·ta) → 머리(h) → 보기(v)다 — 받는 쪽이 쥔 것은 빼는 동안은 앞 판의 부분집합, 넣는 동안은 최종 판의 부분집합이라 두 판이 상한 안이면 중간도 상한 안이다
+//     (상한에 찬 판에서 지우고 곧바로 그어도 받는 쪽이 새 획을 버리지 않는다). reset 은 머리 → 그림 → 글상자 → 획 → 보기다.
 //   · reset() 은 다음 묶음을 reset 으로 한다(중간에 붙은 받는 쪽 — 호스트가 부른다). stop() 은 그 뒤로 아무것도 내지 않는다(도는 send 는 끝까지 둔다).
 //   · 전달 계약: 받는 쪽은 낸 차례대로 한 번씩 받는다고 본다(연산에 순번이 없다 — 빠지거나 다시 온 묶음은 가려내지 못한다). 빠졌으면 호스트가 reset() 으로 되돌린다.
 // 보기 전용 화면(viewer) — store·목록·도구 막대 없이 엔진을 읽기 전용으로 쓴다(이동·확대와 판 이름표만). mount(없으면 document.body)를 채운다.
 //   · apply(batchText) → true(적용함) · false(읽지 못함 — 꼴이 틀림·형식 v 가 다름) · "resync"(앞 상태와 어긋남 — reset 전의 증분, 없는 획에 잇기·없는 그림 옮기기).
 //     true 가 아니면 호스트는 보내는 쪽에 reset 을 청한다 — false 뒤로는 reset(또는 off)을 받을 때까지 증분에 "resync" 를 돌려준다. 예외를 밖으로 던지지 않는다.
 //     받은 값은 믿지 않는다 — wbcore parseBatch 의 검사(좌표·굵기·색·z·mime·해시)를 거치고 하나라도 틀리면 그 묶음 전체를 버린다. 판 상한(LIMIT 획·점·그림 수)을
-//     넘는 넣기는 그 연산만 버린다(true). 판 이름은 textContent 로만 넣는다.
+//     넘는 넣기는 그 연산만 버린다(true — 글상자 수·글자 합 상한도 같다). 판 이름은 textContent 로만 넣는다. 글상자는 판과 같이 그리고(테마는 이 화면의 기본),
+//     ta·tg 가 없는 글상자를 가리키면 "resync" 다.
 //   · image(hash) → Blob|바이트|null(Promise 여도 된다) — 그림 바이트를 호스트에서 받아 createImageBitmap 으로 디코드한다(null·실패면 옅은 자리 표시 상자).
 //   · 따라가기: 처음엔 따라간다 — 강사가 보는 영역(보기 연산 v 의 x·y 와 W/z × H/z)이 내 화면에 다 들어오게 맞춘다(비율이 달라도 잘리지 않는다, 배율은 ZMIN~ZMAX).
 //     내가 이동·확대하면 풀린다 — onView(false). setFollow(true) 는 곧바로 다시 맞춘다 — onView(true). 「강사 보기로」 단추는 호스트 몫이다(following()).
@@ -180,6 +215,7 @@
   const IMG_SHOW_PX = 480;       // 넣은 그림의 처음 크기 — 화면 px 로 긴 변 최대(원래 크기가 더 작으면 원래 크기)
   const HANDLE_PX = 5;           // 고른 그림 귀 손잡이 반 변(화면 px — 확대와 무관)
   const HIT_PX = { mouse: 10, pen: 14, touch: 24 }; // 손잡이를 잡는 반지름(화면 px)
+  const TEXT_DRAG_PX = { mouse: 4, pen: 6, touch: 8 }; // 글 도구에서 글상자를 누른 채 이만큼(화면 px) 넘게 움직이면 고치기가 아니라 옮기기
   const BG_NAMES = { dark: "검정", light: "흰색", grid: "격자" };
   const SAVE_FAIL = "저장하지 못했습니다 — 판은 이 화면에 그대로 있고, 다음에 바꾸면 다시 저장합니다.";
   const RANGE_FAIL = "판에 좌표 범위 밖의 점이 있어 저장하지 못했습니다 — 판은 이 화면에 그대로 있습니다(마지막 획을 되돌린 뒤 다시 해 보세요).";
@@ -397,6 +433,327 @@
     return null;
   }
 
+  // ---- 붙여넣기 판정(머리 주석 「붙여넣기」) — 그림이 없는 클립보드의 글을 글상자 꼴 { kind, lang, src, spans } 로 만든다(글이 없으면 null). 차례:
+  //   ① VS Code(vscode-editor-data 의 mode → 언어) → code  ② 코드로 보이는 HTML(readHtml code — <pre> 나 고정폭 글꼴 + white-space: pre 가 보이는 글자의 80% 이상) → code
+  //   ③ 일반 글이 ``` 펜스 하나뿐 → code(펜스 언어, 펜스 줄은 뺀다)  ④ md 표지 점수 2 이상(wbcore mdScore) → md  ⑤ 서식 HTML(조각에 서식이 하나라도 있다) → rich
+  //   ⑥ 그 밖 → plain, 다만 코드처럼 보이면(wbcore looksCode) code(언어는 비워 보낸다 — 호스트 format 이 추정한다).
+  function clipText(dt) {
+    if (!dt || typeof dt.getData !== "function") return null;
+    const get = t => { try { return String(dt.getData(t) || ""); } catch (e) { return ""; } };
+    const text = get("text/plain").replace(/\r\n?/g, "\n"), html = get("text/html"), vs = C.vscodeLang(get("vscode-editor-data"));
+    const info = html ? readHtml(html) : null;
+    const plain = text || (info ? info.text : "");
+    if (!plain.trim()) return null;
+    if (vs !== null) return { kind: "code", lang: vs, src: plain, spans: [] };
+    if (info && info.code) return { kind: "code", lang: info.lang, src: text || info.text, spans: [] };
+    const fc = C.fenceCode(plain);
+    if (fc && fc.src.trim()) return { kind: "code", lang: fc.lang, src: fc.src, spans: [] };
+    if (C.looksMd(plain)) return { kind: "md", lang: "", src: plain, spans: [] };
+    if (info && info.rich && info.text.trim()) return { kind: "rich", lang: "", src: info.text, spans: info.spans };
+    return { kind: C.looksCode(plain) ? "code" : "plain", lang: "", src: plain, spans: [] };
+  }
+  // readHtml 은 클립보드 HTML 을 DOMParser 로 읽는다 — 만든 문서는 화면에 붙이지 않고(스크립트가 돌지 않는다) 글과 서식만 뽑는다(CSP — style 속성은
+  // getAttribute 글자로만 읽고 대입하지 않는다). 옮기는 것: 태그 b·strong·i·em·u·ins·s·strike·del·code·kbd·tt·font(color·face·size)·h1~h6·br·p·div·li·tr,
+  // inline style 의 color·background-color·font-family·font-size·font-weight·font-style·text-decoration. 흰색·투명 바탕은 쪽 바탕으로 보고 버린다.
+  // → { text, spans, rich(서식 있는 조각이 하나라도), code, lang } · DOMParser 가 없거나 읽지 못하면 null.
+  const SKIP_TAGS = /^(SCRIPT|STYLE|HEAD|TITLE|META|LINK|TEMPLATE|NOSCRIPT|XML|SVG)$/;
+  const BLOCK_TAGS = /^(P|DIV|LI|TR|H[1-6]|PRE|BLOCKQUOTE|UL|OL|TABLE|SECTION|ARTICLE|HEADER|FOOTER)$/;
+  const MONO_RE = /mono|menlo|monaco|consolas|courier|code|d2coding/i;
+  const H_Z = { H1: 2, H2: 1.5, H3: 1.25, H4: 1.1, H5: 1, H6: 0.9 };
+  function styleOf(attr) {
+    const o = {};
+    for (const part of String(attr || "").split(";")) {
+      const c = part.indexOf(":");
+      if (c > 0) o[part.slice(0, c).trim().toLowerCase()] = part.slice(c + 1).trim();
+    }
+    return o;
+  }
+  const cleanFont = v => { const f = String(v || "").replace(/[^\p{L}\p{N} ,'"._-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 100); return C.FONT_RE.test(f) ? f : ""; };
+  function sizeZ(v) {
+    const m = /^([\d.]+)\s*(px|pt|em|rem|%)?$/.exec(String(v || "").trim());
+    if (!m) return 0;
+    const n = +m[1], px = m[2] === "pt" ? (n * 4) / 3 : m[2] === "em" || m[2] === "rem" ? n * 16 : m[2] === "%" ? (n / 100) * 16 : n;
+    return px > 0 ? C.clamp(Math.round((px / 16) * 100) / 100, C.Z_SPAN[0], C.Z_SPAN[1]) : 0;
+  }
+  function readHtml(html) {
+    const DP = window.DOMParser;
+    if (typeof DP !== "function") return null;
+    let doc;
+    try { doc = new DP().parseFromString(html, "text/html"); } catch (e) { return null; }
+    const body = doc && (doc.body || doc.documentElement);
+    if (!body) return null;
+    let text = "", codeChars = 0, lang = "";
+    const runs = []; // [글자 수, 꼴, 꼴 열쇠]
+    const push = (str, st, mono) => {
+      if (!str) return;
+      text += str;
+      if (mono) codeChars += str.replace(/\s/g, "").length;
+      const key = JSON.stringify(st), last = runs[runs.length - 1];
+      if (last && last[2] === key) last[0] += str.length; else runs.push([str.length, st, key]);
+    };
+    const nl = () => { if (text && !text.endsWith("\n")) push("\n", {}, false); };
+    const walk = (n, st, pre, mono) => {
+      for (const k of n.childNodes || []) {
+        if (k.nodeType === 3) {
+          let v = String(k.nodeValue || "");
+          if (!pre) { v = v.replace(/[\s ]+/g, " "); if ((!text || text.endsWith("\n")) && v.startsWith(" ")) v = v.slice(1); }
+          push(v, st, mono && pre);
+          continue;
+        }
+        if (k.nodeType !== 1) continue;
+        const tag = String(k.tagName || "").toUpperCase();
+        if (SKIP_TAGS.test(tag)) continue;
+        if (tag === "BR") { push("\n", st, false); continue; }
+        const s2 = Object.assign({}, st), css = styleOf(k.getAttribute && k.getAttribute("style"));
+        let pre2 = pre || tag === "PRE", mono2 = mono || tag === "PRE" || tag === "CODE" || tag === "KBD" || tag === "TT";
+        if (tag === "B" || tag === "STRONG") s2.b = 1;
+        if (tag === "I" || tag === "EM") s2.i = 1;
+        if (tag === "U" || tag === "INS") s2.u = 1;
+        if (tag === "S" || tag === "STRIKE" || tag === "DEL") s2.s = 1;
+        if (H_Z[tag]) { s2.b = 1; s2.z = H_Z[tag]; }
+        if (tag === "CODE" || tag === "KBD" || tag === "TT") s2.f = "monospace";
+        if ((tag === "PRE" || tag === "CODE") && !lang) { const m = /(?:^|\s)(?:language|lang)-([A-Za-z0-9+#._-]{1,32})/.exec((k.getAttribute && k.getAttribute("class")) || ""); if (m) lang = m[1]; }
+        if (tag === "FONT") {
+          const c = C.parseColor(k.getAttribute("color")); if (c) s2.c = c;
+          const f = cleanFont(k.getAttribute("face")); if (f) s2.f = f;
+          const z = { 1: 0.63, 2: 0.82, 3: 1, 4: 1.13, 5: 1.5, 6: 2, 7: 3 }[String(k.getAttribute("size") || "").trim()]; if (z) s2.z = z;
+        }
+        if (css.color) { const c = C.parseColor(css.color); if (c) s2.c = c; }
+        // background-color 는 값 전체를, background 단축 속성은 괄호 안 공백을 지킨 토큰 가운데 처음 읽히는 색을 쓴다(rgb(0, 0, 255) 등)
+        const bgv = css["background-color"] ? C.parseColor(css["background-color"]) : css.background ? (css.background.match(/[a-z-]+\([^)]*\)|#[0-9a-f]+|[a-z]+/gi) || []).map(C.parseColor).find(Boolean) || null : undefined;
+        if (bgv !== undefined) { if (bgv && bgv !== "#ffffff") s2.bg = bgv; else delete s2.bg; }
+        if (css["font-family"]) { const f = cleanFont(css["font-family"]); if (f) s2.f = f; if (MONO_RE.test(f)) mono2 = true; }
+        if (css["font-size"]) { const z = sizeZ(css["font-size"]); if (z) s2.z = z; }
+        if (css["font-weight"]) { const w = css["font-weight"]; if (/bold|bolder/.test(w) || +w >= 600) s2.b = 1; else if (/normal|lighter/.test(w) || +w > 0) delete s2.b; }
+        if (css["font-style"]) { if (/italic|oblique/.test(css["font-style"])) s2.i = 1; else delete s2.i; }
+        const td = css["text-decoration"] || css["text-decoration-line"];
+        if (td) { if (/underline/.test(td)) s2.u = 1; if (/line-through/.test(td)) s2.s = 1; if (/none/.test(td)) { delete s2.u; delete s2.s; } }
+        if (css["white-space"] && /^pre/.test(css["white-space"])) pre2 = true;
+        const block = BLOCK_TAGS.test(tag);
+        if (block) nl();
+        walk(k, s2, pre2, mono2);
+        if (block) nl();
+      }
+    };
+    walk(body, {}, false, false);
+    let cut = text.length; // 끝의 줄 바꿈·공백은 뺀다
+    while (cut > 0 && (text[cut - 1] === "\n" || text[cut - 1] === " ")) cut--;
+    text = text.slice(0, cut);
+    const spans = [];
+    let at = 0;
+    for (const [n0, st] of runs) {
+      const n = Math.min(n0, text.length - at);
+      if (n <= 0) break;
+      spans.push(Object.assign({ n }, st));
+      at += n;
+    }
+    while (spans.length && Object.keys(spans[spans.length - 1]).length === 1) spans.pop(); // 끝의 서식 없는 조각은 없어도 같다
+    const rich = spans.some(x => Object.keys(x).length > 1);
+    const vis = text.replace(/\s/g, "").length;
+    return { text, spans, rich, code: vis > 0 && codeChars / vis >= 0.8, lang };
+  }
+
+  // ---- 글상자(머리 주석 「글상자」) — 테마·글꼴·배치·그리기. 엔진·미리보기가 같이 쓴다(DOM 없이 canvas 2d 만).
+  // THEMES 는 내장 테마다 — 이름만 빌린 자체 색표(외부 파일 없음). dark 는 어두운 판용인가, panel 은 코드 글상자 바탕, fg 는 본문 글자,
+  // k 낱말·s 문자열·c 주석·m 수·f 함수·t 형·a 속성·o 연산자·b 내장·h md 제목·mark md 표지·code md 코드 조각 바탕.
+  const THEMES = {
+    "github-light": { name: "GitHub Light", dark: false, panel: "#f6f8fa", fg: "#1f2328", k: "#cf222e", s: "#0a3069", c: "#6e7781", m: "#0550ae", f: "#8250df", t: "#953800", a: "#116329", o: "#1f2328", b: "#0550ae", h: "#0550ae", mark: "#8c959f", code: "#eaeef2" },
+    "github-dark": { name: "GitHub Dark", dark: true, panel: "#161b22", fg: "#e6edf3", k: "#ff7b72", s: "#a5d6ff", c: "#8b949e", m: "#79c0ff", f: "#d2a8ff", t: "#ffa657", a: "#7ee787", o: "#e6edf3", b: "#79c0ff", h: "#79c0ff", mark: "#6e7681", code: "#2d333b" },
+    "one-light": { name: "One Light", dark: false, panel: "#fafafa", fg: "#383a42", k: "#a626a4", s: "#50a14f", c: "#a0a1a7", m: "#986801", f: "#4078f2", t: "#c18401", a: "#986801", o: "#0184bc", b: "#e45649", h: "#e45649", mark: "#a0a1a7", code: "#eaeaeb" },
+    "one-dark": { name: "One Dark", dark: true, panel: "#282c34", fg: "#abb2bf", k: "#c678dd", s: "#98c379", c: "#7f848e", m: "#d19a66", f: "#61afef", t: "#e5c07b", a: "#d19a66", o: "#56b6c2", b: "#e06c75", h: "#e06c75", mark: "#5c6370", code: "#3a3f4b" },
+    "solarized-light": { name: "Solarized Light", dark: false, panel: "#fdf6e3", fg: "#586e75", k: "#859900", s: "#2aa198", c: "#93a1a1", m: "#d33682", f: "#268bd2", t: "#b58900", a: "#cb4b16", o: "#657b83", b: "#6c71c4", h: "#cb4b16", mark: "#93a1a1", code: "#eee8d5" },
+    "solarized-dark": { name: "Solarized Dark", dark: true, panel: "#002b36", fg: "#93a1a1", k: "#859900", s: "#2aa198", c: "#657b83", m: "#d33682", f: "#268bd2", t: "#b58900", a: "#cb4b16", o: "#839496", b: "#6c71c4", h: "#cb4b16", mark: "#586e75", code: "#073642" },
+  };
+  const THEME_IDS = Object.keys(THEMES);
+  const BG_COLOR = { dark: "#000000", light: "#ffffff", grid: "#fbfbf7" }; // 판 바탕(whiteboard.css .bg-*) — 격자 판(옅은 흰 바탕)은 밝은 판 테마를 따른다
+  // 글꼴(머리 주석 「글꼴」) — CSS 목록 꼴이라 그 기기에 없는 글꼴은 다음 것으로 그린다. 본문은 itda-doc web/fonts 의 Pretendard 를 앞에 둔다
+  // (그 글꼴을 @font-face 로 싣지 않은 화면은 다음 글꼴이다).
+  const FONT_BODY = 'Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
+  const FONT_MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace';
+  const TEXT_FS_PX = 20, CODE_FS_PX = 16, TEXT_W_PX = 420, PASTE_W_MAX_PX = 900; // 처음 글자 크기·폭(화면 px — 넣을 때 배율로 판 단위가 된다)
+  const FORMAT_WAIT = 3000;      // 호스트 format 을 기다리는 끝(ms) — 넘기면 칠하지 않은 채 둔다
+  // 테마 기본값(이 기기에 기억 — 머리 주석 「테마」). 브라우저 저장소를 못 쓰면(막힘·사생활 창) 이 페이지 동안만 기억한다.
+  const THEME_KEY = "itda-wb-text-theme";
+  const themePrefs = { dark: "github-dark", light: "github-light" };
+  function themeStore(v) {
+    try {
+      const ls = window.localStorage;
+      if (!ls) return;
+      if (v) { ls.setItem(THEME_KEY, JSON.stringify(v)); return; }
+      const j = JSON.parse(ls.getItem(THEME_KEY) || "null");
+      if (j && THEMES[j.dark] && THEMES[j.dark].dark) themePrefs.dark = j.dark;
+      if (j && THEMES[j.light] && !THEMES[j.light].dark) themePrefs.light = j.light;
+    } catch (e) { /* 저장소를 못 쓴다 — 이 페이지 동안만 기억 */ }
+  }
+  themeStore();
+  // themeOf 는 글상자 t 를 바탕 bg 의 판에 그릴 테마다 — 글상자별 테마가 있으면 그것, 없거나 모르는 이름이면 판 배경의 기본(어두운 판·밝은 판).
+  const themeOf = (t, bg) => THEMES[t.theme] || THEMES[bg === "dark" ? themePrefs.dark : themePrefs.light] || THEMES["github-dark"];
+  // tokenColor 는 테마 × 토큰 종류의 색이다(코드는 chroma 짧은 분류 hl-*, md 는 md-*). 모르는 종류는 본문 색.
+  function tokenColor(th, k) {
+    if (!k) return th.fg;
+    if (k.startsWith("hl-")) {
+      const c = k.slice(3);
+      if (c === "kt") return th.t;
+      if (c === "ow") return th.k;
+      if (c[0] === "k") return th.k;
+      if (c[0] === "c") return th.c;
+      if (c[0] === "s") return th.s;
+      if (c[0] === "m" || c === "il") return th.m;
+      if (c === "nf" || c === "fm" || c === "nd") return th.f;
+      if (c === "nb" || c === "bp") return th.b;
+      if (c === "nc" || c === "nn" || c === "nt" || c === "ne") return th.t;
+      if (c === "na") return th.a;
+      if (c === "o") return th.o;
+      if (c === "gh" || c === "gu") return th.h;
+      if (c === "gd" || c === "err") return th.b;
+      if (c === "gi") return th.a;
+      return th.fg;
+    }
+    if (/^md-h[1-6]$/.test(k)) return th.h;
+    if (k === "md-code") return th.s;
+    if (k === "md-quote") return th.c;
+    if (k === "md-li") return th.k;
+    if (k === "md-mark") return th.mark;
+    if (k === "md-link") return th.m;
+    return th.fg;
+  }
+  const MD_SIZE = { "md-h1": 1.6, "md-h2": 1.4, "md-h3": 1.2, "md-h4": 1.08, "md-h5": 1.04, "md-h6": 1 };
+  // runStyle 은 조각 s(없으면 서식 없음)의 그리기 꼴 { size, fam, color, bg, bold, italic, u, s } 이다(size 는 판 단위). 색은 여기서 정한다 —
+  // code·md·plain 은 테마 × 토큰 종류, rich 는 조각의 색(없으면 테마 본문 색)을 그 뒤 바탕(조각 바탕, 없으면 판 바탕)에 대비 보정(wbcore fixContrast).
+  function runStyle(t, s, th, behind) {
+    s = s || {};
+    const mono = t.kind === "code" || s.k === "md-code" || (!!s.k && s.k.startsWith("hl-") && t.kind === "md");
+    let size = t.fs * (s.z || 1), bold = !!s.b, italic = !!s.i, color, bg = s.bg || "";
+    if (MD_SIZE[s.k]) { size *= MD_SIZE[s.k]; bold = true; }
+    if (s.k === "md-b") bold = true;
+    if (s.k === "md-i") italic = true;
+    if (s.k === "md-bi") { bold = true; italic = true; }
+    if (s.k === "md-quote") italic = true;
+    if (s.k === "md-code") bg = bg || th.code;
+    if (t.kind === "rich") color = C.fixContrast(s.c || th.fg, bg || behind);
+    else color = tokenColor(th, s.k);
+    const fam = s.f ? s.f + ", " + (mono ? FONT_MONO : FONT_BODY) : mono ? FONT_MONO : FONT_BODY;
+    return { size, fam, color, bg, bold, italic, u: !!s.u || s.k === "md-link", s: !!s.s };
+  }
+  const fontOf = (st, px) => (st.italic ? "italic " : "") + (st.bold ? "bold " : "") + px + "px " + st.fam;
+  const isHighS = u => u >= 0xd800 && u <= 0xdbff, isLowS = u => u >= 0xdc00 && u <= 0xdfff; // UTF-16 서로게이트 높은·낮은 쪽
+  const WIDE = /[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]/;
+  // measure 는 글 str 을 꼴 st 로 그린 폭(판 단위)이다 — 100px 로 재고 크기로 줄인다(아주 작은 판 단위 글꼴의 반올림을 피하려고).
+  // 꼴 글자가 틀려 canvas 가 무시해도 앞 꼴이 남지 않게 먼저 기본 꼴을 둔다. measureText 가 없으면 글자 수로 어림한다(넓은 글자 1, 좁은 글자 0.55 — 고정폭 0.6).
+  function measure(ctx, st, str) {
+    let w = NaN;
+    try { ctx.font = "100px sans-serif"; ctx.font = fontOf(st, 100); const m = ctx.measureText(str); w = m && m.width; } catch (e) { w = NaN; }
+    if (!Number.isFinite(w)) { w = 0; for (const ch of str) w += WIDE.test(ch) ? 100 : st.fam === FONT_MONO ? 60 : 55; }
+    return (w * st.size) / 100;
+  }
+  let mctx = null;
+  const measureCtx = () => { if (!mctx) { try { const cv = document.createElement("canvas"); mctx = (cv.getContext && cv.getContext("2d")) || {}; } catch (e) { mctx = {}; } } return mctx; };
+  // layText 는 글상자 t 를 바탕 bg 의 판에서 폭 t.w 로 배치한다 → { lines: [{ top, h, base, runs: [{ x, w, str, st }] }], h, pad, panel, th }(판 단위,
+  // 글상자 왼쪽 위 기준). 줄은 \n 과 폭에서 바뀐다 — 공백에서 끊고, 넓은 글자(한글·한자 등)는 글자마다 끊을 수 있고, 폭보다 긴 낱말은 글자에서 끊는다.
+  // 코드·글상자별 테마가 있는 글상자는 테마 바탕(panel)을 깔고 안쪽 여백(0.6 글자)을 둔다. 결과는 t 에 캐시한다(원문·조각·폭·크기·테마·바탕이 같으면 다시 재지 않는다).
+  function layText(ctx, t, bg) {
+    const th = themeOf(t, bg), key = [t.w, t.fs, t.kind, t.theme, bg, themePrefs.dark, themePrefs.light].join("|");
+    if (t._lay && t._layKey === key && t._laySrc === t.src && t._laySpans === t.spans) return t._lay;
+    const panel = t.kind === "code" || !!THEMES[t.theme], pad = panel ? 0.6 * t.fs : 0, iw = Math.max(t.fs, t.w - 2 * pad);
+    const behind = panel ? th.panel : BG_COLOR[bg] || BG_COLOR.dark;
+    const src = t.src, styles = [runStyle(t, null, th, behind)], idx = new Uint16Array(src.length); // 0 = 서식 없음(나머지 글자)
+    let at = 0;
+    for (const s of t.spans || []) { styles.push(runStyle(t, s, th, behind)); idx.fill(styles.length - 1, at, Math.min(src.length, at + s.n)); at += s.n; }
+    // 조각 경계가 서로게이트 쌍 가운데에 오면 낮은 쪽을 높은 쪽 꼴에 붙인다 — 그리는 조각이 쌍을 가르지 않게
+    for (let i = 1; i < src.length; i++) if (isLowS(src.charCodeAt(i)) && isHighS(src.charCodeAt(i - 1))) idx[i] = idx[i - 1];
+    const lines = [], lh = t.kind === "code" ? 1.45 : 1.35;
+    let y = pad;
+    const pushLine = runs => {
+      let mx = t.fs;
+      for (const r of runs) mx = Math.max(mx, r.st.size);
+      const h = mx * lh;
+      lines.push({ top: y, h, base: y + h * 0.76, runs });
+      y += h;
+    };
+    const clean = str => str.replace(/\t/g, "    ");
+    const partsOf = (a, b) => { const out = []; let k = a; while (k < b) { let e = k + 1; while (e < b && idx[e] === idx[k]) e++; out.push([k, e]); k = e; } return out; };
+    let paraAt = 0;
+    for (const para of src.split("\n")) {
+      const base0 = paraAt;
+      paraAt += para.length + 1;
+      // 낱말(공백 덩어리·넓은 글자 하나·그 밖 글자 덩어리)로 나눈다 — 낱말 안에서도 조각이 바뀌면 부분으로 나눠 잰다
+      const words = [];
+      let i = 0;
+      while (i < para.length) {
+        const ch = para[i], sp = ch === " " || ch === "\t";
+        let j = i + 1;
+        if (!WIDE.test(ch)) while (j < para.length && !WIDE.test(para[j]) && ((para[j] === " " || para[j] === "\t") === sp)) j++;
+        words.push({ a: base0 + i, b: base0 + j, sp });
+        i = j;
+      }
+      let runs = [], x = 0;
+      const place = (a, b) => {
+        for (const [p, q] of partsOf(a, b)) {
+          const st = styles[idx[p]], str = clean(src.slice(p, q)), w = measure(ctx, st, str), last = runs[runs.length - 1];
+          if (last && last.st === st) { last.str += str; last.w += w; } else runs.push({ x, w, str, st }); // 같은 꼴이 이어지면 한 번에 그린다
+          x += w;
+        }
+      };
+      for (const wd of words) {
+        let ww = 0;
+        for (const [p, q] of partsOf(wd.a, wd.b)) ww += measure(ctx, styles[idx[p]], clean(src.slice(p, q)));
+        if (x > 0 && x + ww > iw + 1e-9 && !wd.sp) { pushLine(runs); runs = []; x = 0; }
+        if (wd.sp && x === 0 && runs.length === 0 && wd.a > base0 && t.kind !== "code") continue; // 바꾼 줄 앞의 공백은 버린다(문단 첫 공백·코드는 둔다)
+        if (ww > iw && !wd.sp) { // 폭보다 긴 낱말은 글자에서 끊는다
+          for (let k = wd.a, n; k < wd.b; k += n) { // 코드 포인트 단위 — 서로게이트 쌍을 가르지 않는다
+            n = k + 1 < wd.b && isHighS(src.charCodeAt(k)) && isLowS(src.charCodeAt(k + 1)) ? 2 : 1;
+            const cw = measure(ctx, styles[idx[k]], src.slice(k, k + n));
+            if (x > 0 && x + cw > iw + 1e-9) { pushLine(runs); runs = []; x = 0; }
+            place(k, k + n);
+          }
+        } else place(wd.a, wd.b);
+      }
+      pushLine(runs);
+    }
+    const lay = { lines, h: y + pad, pad, panel, th };
+    t._lay = lay; t._layKey = key; t._laySrc = t.src; t._laySpans = t.spans;
+    return lay;
+  }
+  // paintText 는 글상자 t 를 ctx 에 그린다 — k 는 판 단위 → 장치 px 배율, tx·ty 는 판 원점의 평행 이동(paint·paintImage 와 같다). g 는 그릴 자리(없으면 t 자리 —
+  // 폭이 다르면 그 폭으로 다시 배치한다). 그린 높이(판 단위)를 돌려준다.
+  function paintText(ctx, t, k, tx, ty, bg, g) {
+    g = g || t;
+    const lay = layText(ctx, g.w === t.w ? t : Object.assign({}, t, { w: g.w, _lay: null }), bg);
+    const ox = g.x * k + tx, oy = g.y * k + ty;
+    if (lay.panel) {
+      ctx.setTransform(k, 0, 0, k, ox, oy);
+      ctx.fillStyle = lay.th.panel;
+      ctx.fillRect(0, 0, g.w, lay.h);
+    }
+    for (const ln of lay.lines) for (const r of ln.runs) {
+      const st = r.st, sc = (k * st.size) / 100, x = lay.pad + r.x;
+      if (st.bg) { ctx.setTransform(k, 0, 0, k, ox, oy); ctx.fillStyle = st.bg; ctx.fillRect(x, ln.top, r.w, ln.h); }
+      if (!r.str.trim()) continue;
+      ctx.setTransform(sc, 0, 0, sc, ox + x * k, oy + ln.base * k);
+      ctx.font = "100px sans-serif"; ctx.font = fontOf(st, 100);
+      ctx.fillStyle = st.color;
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(r.str, 0, 0);
+      if (st.u || st.s) {
+        ctx.setTransform(k, 0, 0, k, ox, oy);
+        const lw = Math.max(st.size / 16, 0.5 / k), yy = st.u ? ln.base + st.size * 0.12 : ln.base - st.size * 0.3;
+        ctx.fillRect(x, yy, r.w, lw);
+      }
+    }
+    return lay.h;
+  }
+  // joinSpans 는 조각 a 뒤에 b 를 잇는다 — 이음매의 두 조각이 같은 서식이면 하나로(중계가 나눈 글상자를 보내는 쪽과 같은 조각으로 되돌린다).
+  function joinSpans(a, b) {
+    if (!a.length || !b.length) return a.concat(b);
+    const x = a[a.length - 1], y = b[0], kx = Object.keys(x).filter(k => k !== "n"), ky = Object.keys(y).filter(k => k !== "n");
+    if (kx.length !== ky.length || kx.some(k => x[k] !== y[k])) return a.concat(b);
+    return a.slice(0, -1).concat([Object.assign({}, x, { n: x.n + y.n })], b.slice(1));
+  }
+  // textBox 는 글상자 t 의 판 상자다(높이 h 는 배치에서 — layText).
+  const textBox = (t, h) => [t.x, t.y, t.x + t.w, t.y + h];
+  // textSpec 은 글상자를 파일·중계에 실을 값만 남긴 것이다(engine.board·미리보기).
+  const textSpec = t => ({ x: t.x, y: t.y, w: t.w, fs: t.fs, kind: t.kind, lang: t.lang || "", theme: t.theme || "", src: t.src, spans: t.spans || [] });
+
   // ---- 엔진: 판 하나를 그리고 입력을 받는다(시제품 wb.js 를 표면 안으로 옮긴 것 — 측정·HUD·토글을 뺐다).
   // 층(아래부터): stage 의 CSS 바탕(검정·흰색·격자) ← 그림 canvas(타일 없이 보기·그림이 바뀔 때마다 화면에 걸친 그림을 넣은 차례로 다시 그린다)
   //   ← base canvas(끝난 획 타일을 옮겨 그린다 — 타일에 그림은 굽지 않는다) ← live canvas(진행 중 획·예측 꼬리·지우개 표시·고른 그림의 테두리와 손잡이).
@@ -425,6 +782,9 @@
     const held = new Set();        // bmp 를 든 그림(판에 있든 되돌리기·다시 하기 더미에서 닿든 — 닿지 않게 되면 reap 이 close, 판을 떠나면 모두 close)
     let nextId = 1, undoStack = [], redoStack = [], totalPts = 0;
     let nextImg = 1, imgBytes = 0, sel = null, gen = 0, snapping = false; // sel: 고른 그림 · gen: 판을 열 때마다 — 늦은 디코드를 버린다
+    const texts = new Map();       // id → 글상자(지금 판에 있는 것 — 머리 주석 「글상자」)
+    const tgrid = new C.Grid(512);
+    let nextText = 1, textChars = 0, tsel = null, editing = null; // tsel: 고른 글상자(sel 과 함께 고르지 않는다) · editing: 고치는 중이라 그리지 않는 글상자
     const guard = { coal: 0, pred: 0 }; // 좌표 지킴이가 버린 수(진단용)
 
     // ---- 그리기 도구
@@ -563,6 +923,26 @@
     // imgOk 는 상자 g 가 저장할 수 있는 그림 자리인가다 — 유한, w·h 가 IMG_MIN~COORD_MAX, x·y·x+w·y+h 가 ±COORD_MAX 안(옮기기·크기 조절이 지킨다).
     const imgOk = g => [g.x, g.y, g.w, g.h].every(Number.isFinite) && g.w >= C.IMG_MIN && g.h >= C.IMG_MIN && g.w <= C.COORD_MAX && g.h <= C.COORD_MAX
       && g.x >= -C.COORD_MAX && g.y >= -C.COORD_MAX && g.x + g.w <= C.COORD_MAX && g.y + g.h <= C.COORD_MAX;
+    // ---- 글상자 넣고 빼기·옮기기(머리 주석 「글상자」). 높이는 배치에서 나온다(layOne — 판 배경·테마가 바뀌면 다시 잰다).
+    const textRoom = (n, chars) => texts.size + n <= C.LIMIT.texts && textChars + chars <= C.LIMIT.textChars;
+    function layOne(t) { t.h = layText(ictx, t, bg).h; t.box = textBox(t, t.h); }
+    function addText(t) { texts.set(t.id, t); layOne(t); tgrid.insert(t); textChars += t.src.length; }
+    function removeText(t) { if (texts.delete(t.id)) { tgrid.remove(t); textChars -= t.src.length; if (tsel === t) select(null); } }
+    // reflow 는 글상자 t 를 다시 재고 색인을 바꾼다(원문·폭·테마가 바뀜). restyle 은 모든 글상자다(판 배경·기본 테마가 바뀜 — 색과 높이를 다시).
+    function reflow(t) { const on = texts.get(t.id) === t; if (on) tgrid.remove(t); t._lay = null; layOne(t); if (on) tgrid.insert(t); imgChanged(); }
+    function restyle() { for (const t of texts.values()) { tgrid.remove(t); t._lay = null; layOne(t); tgrid.insert(t); } liveDirty = true; imgChanged(); }
+    function setTextGeom(t, g) { t.x = g.x; t.y = g.y; t.w = g.w; reflow(t); }
+    // content 는 고치기(tedit)의 되돌릴 값이다 — 원문·조각·종류·언어·테마.
+    const contentOf = t => ({ src: t.src, spans: t.spans, kind: t.kind, lang: t.lang, theme: t.theme });
+    function setContent(t, c) {
+      const on = texts.get(t.id) === t;
+      if (on) textChars -= t.src.length;
+      t.src = c.src; t.spans = c.spans; t.kind = c.kind; t.lang = c.lang; t.theme = c.theme;
+      if (on) textChars += t.src.length;
+      reflow(t);
+    }
+    const textOk = g => [g.x, g.y, g.w].every(Number.isFinite) && g.w >= C.IMG_MIN && g.w <= C.COORD_MAX
+      && Math.abs(g.x) <= C.COORD_MAX && Math.abs(g.y) <= C.COORD_MAX && g.x + g.w <= C.COORD_MAX;
     // reach 는 그림 im 이 지금 판이나 되돌리기·다시 하기 더미에서 닿는가다. reap 은 닿지 않는 그림의 bmp 를 close 하고 held 에서 뺀다.
     const reach = im => images.get(im.id) === im || undoStack.some(o => o.im === im) || redoStack.some(o => o.im === im);
     function dropBmp(im) { if (im.bmp && im.bmp.close) im.bmp.close(); im.bmp = null; held.delete(im); }
@@ -603,10 +983,63 @@
       push({ t: "iadd", im });
       return true;
     }
-    function select(im) { if (sel === im) return; sel = im; liveDirty = true; kick(); }
-    // deleteSelected 는 고른 그림을 지운다(되돌리기 한 단계).
+    // insertText 는 글상자 c = { kind, lang, theme, src, spans, fs?, w? } 를 넣는다 — at 이 { x, y }(판 좌표)면 그 자리 왼쪽 위에, 없으면 화면 가운데에
+    // (그림과 같이 왼쪽 위를 격자에 맞춘다). at 이 없으면(붙여넣기) 고르기 도구로 바꾸고, 어느 쪽이든 넣은 글상자를 고른다.
+    // 읽기 전용·잠금·상한·그리기 중이면 넣지 않는다(null). 넣었으면 그 글상자.
+    function insertText(c, at) {
+      if (readOnly || locked || (mode && mode.kind !== "pan" && mode.kind !== "pinch")) return null;
+      if (!c || typeof c.src !== "string" || !c.src.length || c.src.length > C.TEXT_MAX) return null;
+      if (!textRoom(1, c.src.length)) { if (cb.textFull) cb.textFull(); return null; }
+      const fs = C.clamp(c.fs || (c.kind === "code" ? CODE_FS_PX : TEXT_FS_PX) / view.z, C.FS_MIN, C.FS_MAX);
+      const t = { id: nextText++, x: 0, y: 0, w: C.clamp(c.w || TEXT_W_PX / view.z, C.IMG_MIN, C.COORD_MAX / 2), fs, kind: c.kind || "plain", lang: c.lang || "",
+        theme: c.theme || "", src: c.src, spans: c.spans || [], h: 0, box: null };
+      if (at) { t.x = C.clamp(at.x, -C.COORD_MAX, C.COORD_MAX - t.w); t.y = C.clamp(at.y, -C.COORD_MAX, C.COORD_MAX); }
+      else {
+        layOne(t);
+        const ctr = C.toWorld(view, W / 2, H / 2);
+        t.x = C.clamp(snapG(ctr.x - t.w / 2), -C.COORD_MAX, C.COORD_MAX - t.w); t.y = C.clamp(snapG(ctr.y - t.h / 2), -C.COORD_MAX, C.COORD_MAX);
+      }
+      addText(t);
+      imgChanged();
+      if (!at) setTool("select");
+      select(t);
+      push({ t: "tadd", tx: t });
+      return t;
+    }
+    // editText 는 글상자 t 의 내용을 c 로 바꾼다(되돌리기 한 단계 — 같으면 하지 않는다). 원문이 비면 지운다.
+    function editText(t, c) {
+      if (readOnly || locked || texts.get(t.id) !== t) return false;
+      if (!c.src) { removeText(t); imgChanged(); push({ t: "tdel", tx: t }); return true; }
+      const from = contentOf(t);
+      if (from.src === c.src && from.kind === c.kind && from.lang === c.lang && from.theme === c.theme && from.spans === c.spans) return false;
+      if (c.src.length > t.src.length && !textRoom(0, c.src.length - t.src.length)) { if (cb.textFull) cb.textFull(); return false; }
+      const to = { src: c.src, spans: c.spans || [], kind: c.kind, lang: c.lang || "", theme: c.theme || "" };
+      setContent(t, to);
+      push({ t: "tedit", tx: t, from, to });
+      return true;
+    }
+    // fillFormat 은 호스트 format 의 결과(조각·언어)를 글상자 t 에 채운다 — 원문이 그대로일 때만(그사이 고쳤으면 버린다). 되돌리기 단계를 만들지 않고,
+    // 그 원문을 든 되돌리기·다시 하기 값에도 채운다(되돌렸다 다시 해도 칠한 채). 판이 바뀐 것이니 저장·중계는 부른다(cb.change·touch).
+    function fillFormat(t, src, spans, lang) {
+      if (t.src !== src || dead) return false;
+      t.spans = spans;
+      if (lang && !t.lang) t.lang = lang;
+      for (const list of [undoStack, redoStack]) for (const o of list) if (o.tx === t) for (const c of [o.from, o.to]) if (c && c.src === src) { c.spans = spans; if (lang && !c.lang) c.lang = lang; }
+      if (texts.get(t.id) === t) { reflow(t); touch({ tx: t }); cb.change(); }
+      return true;
+    }
+    function setEditing(t) { editing = t || null; imgChanged(); liveDirty = true; kick(); }
+    // select 는 그림이나 글상자 하나를 고른다(둘을 함께 고르지 않는다 — null 은 둘 다 푼다).
+    function select(o) {
+      const isT = !!o && typeof o.src === "string";
+      if (isT ? tsel === o && !sel : sel === o && !tsel) return;
+      sel = isT ? null : o; tsel = isT ? o : null;
+      liveDirty = true; kick();
+    }
+    // deleteSelected 는 고른 그림·글상자를 지운다(되돌리기 한 단계).
     function deleteSelected() {
-      if (readOnly || locked || mode || !sel) return false;
+      if (readOnly || locked || mode || (!sel && !tsel)) return false;
+      if (tsel) { const t = tsel; removeText(t); imgChanged(); push({ t: "tdel", tx: t }); return true; }
       const im = sel;
       removeImg(im);
       imgChanged();
@@ -614,8 +1047,21 @@
       return true;
     }
     // touch 는 작업 op 가 건드린 획·그림을 중계에 알린다(cb.touch — 표면의 중계 출구가 그 판의 바뀐 것만 다시 본다. 없으면 아무 일도 없다).
-    function touch(op) { if (!cb.touch) return; if (op.im) cb.touch("i", op.im); else for (const s of op.list) cb.touch("s", s); }
+    function touch(op) { if (!cb.touch) return; if (op.tx) cb.touch("t", op.tx); else if (op.im) cb.touch("i", op.im); else for (const s of op.list) cb.touch("s", s); }
     function apply(op, dir) { // dir 1 = 하기, -1 = 되돌리기
+      if (op.t === "tmove") { setTextGeom(op.tx, dir === 1 ? op.to : op.from); touch(op); return true; }
+      if (op.t === "tedit") {
+        const c = dir === 1 ? op.to : op.from;
+        if (c.src.length > op.tx.src.length && !textRoom(0, c.src.length - op.tx.src.length)) { if (cb.textFull) cb.textFull(); return false; }
+        setContent(op.tx, c); touch(op); return true;
+      }
+      if (op.t === "tadd" || op.t === "tdel") {
+        const add = (op.t === "tadd") === (dir === 1);
+        if (add) { if (!textRoom(1, op.tx.src.length)) { if (cb.textFull) cb.textFull(); return false; } addText(op.tx); } else removeText(op.tx);
+        imgChanged();
+        touch(op);
+        return true;
+      }
       if (op.t === "imove") { setGeom(op.im, dir === 1 ? op.to : op.from); touch(op); return true; }
       if (op.t === "iadd" || op.t === "idel") {
         const add = (op.t === "iadd") === (dir === 1);
@@ -641,11 +1087,13 @@
     // ---- 입력
     const ptrs = new Map();        // pointerId → { type, x, y, ignored }
     let mode = null;               // { kind: "draw"|"erase"|"pan"|"pinch"|"imove"|"isize", … }
-    let space = false, mouse = { x: 0, y: 0 }, hover = null;
+    let space = false, mouse = { x: 0, y: 0 }, hover = null, overText = false;
     const touches = () => [...ptrs.entries()].filter(([, p]) => p.type === "touch" && !p.ignored);
     const drawTool = () => !readOnly && !locked && (prefs.tool === "pen" || prefs.tool === "hl" || prefs.tool === "erase");
     const selTool = () => !readOnly && !locked && prefs.tool === "select";
     const imgMode = () => !!mode && (mode.kind === "imove" || mode.kind === "isize");
+    const txtMode = () => !!mode && (mode.kind === "tmove" || mode.kind === "tsize");
+    const textTool = () => !readOnly && !locked && prefs.tool === "text";
 
     // ---- 고르기 도구(그림 — 머리 주석 「그림」)
     // hitImage 는 화면 점 (cx, cy) 아래의 맨 위 그림(나중에 넣은 것)이다.
@@ -664,14 +1112,41 @@
       cs.forEach(([x, y], i) => { const d = Math.hypot(cx - x, cy - y); if (d <= r && d < bd) { bd = d; best = i; } });
       return best;
     }
-    // onImage 는 고르기 도구에서 이 누름이 그림 조작으로 시작하는가다(손잡이나 그림 위).
-    const onImage = (cx, cy, type) => hitHandle(cx, cy, type) >= 0 || !!hitImage(cx, cy);
-    // startSelect 는 고르기 도구의 누름이다 — 손잡이면 크기, 그림이면 고르고 옮기기, 빈 곳이면 고르기를 풀고 판 이동.
+    // hitText 는 화면 점 아래의 맨 위 글상자(나중에 넣은 것)다 — 고치는 중인 것은 뺀다.
+    function hitText(cx, cy) {
+      const w = C.toWorld(view, cx, cy);
+      let top = null;
+      for (const t of tgrid.query([w.x, w.y, w.x, w.y])) if (t !== editing && w.x >= t.x && w.x <= t.x + t.w && w.y >= t.y && w.y <= t.y + t.h && (!top || t.id > top.id)) top = t;
+      return top;
+    }
+    // hitTextHandle 은 고른 글상자의 폭 손잡이다(4 왼쪽 가운데·5 오른쪽 가운데, 없으면 -1).
+    function hitTextHandle(cx, cy, type) {
+      if (!tsel) return -1;
+      const a = C.toScreen(view, tsel.x, tsel.y), b = C.toScreen(view, tsel.x + tsel.w, tsel.y + tsel.h), r = HIT_PX[type] || HIT_PX.mouse, my = (a.y + b.y) / 2;
+      const dl = Math.hypot(cx - a.x, cy - my), dr = Math.hypot(cx - b.x, cy - my);
+      return dr <= r && dr <= dl ? 5 : dl <= r ? 4 : -1;
+    }
+    // onImage 는 고르기 도구에서 이 누름이 그림·글상자 조작으로 시작하는가다(손잡이나 그림·글상자 위).
+    const onImage = (cx, cy, type) => hitHandle(cx, cy, type) >= 0 || hitTextHandle(cx, cy, type) >= 0 || !!hitImage(cx, cy) || !!hitText(cx, cy);
+    // startSelect 는 고르기 도구의 누름이다 — 손잡이면 크기, 그림·글상자면 고르고 옮기기, 빈 곳이면 고르기를 풀고 판 이동.
+    // 글상자는 그림 위에 그리므로 먼저 잡힌다(고른 그림의 귀 손잡이는 그보다 먼저).
     function startSelect(e, type) {
+      const tc = hitTextHandle(e.clientX, e.clientY, type), tt = tc >= 0 ? tsel : hitHandle(e.clientX, e.clientY, type) >= 0 ? null : hitText(e.clientX, e.clientY);
+      if (tt) {
+        select(tt);
+        mode = { kind: tc >= 0 ? "tsize" : "tmove", id: e.pointerId, type, tx: tt, c: tc, w0: C.toWorld(view, e.clientX, e.clientY), o: { x: tt.x, y: tt.y, w: tt.w }, g: null };
+        return;
+      }
       const c = hitHandle(e.clientX, e.clientY, type), im = c >= 0 ? sel : hitImage(e.clientX, e.clientY);
       if (!im) { select(null); startPan(e.pointerId, e.clientX, e.clientY, type); return; }
       select(im);
       mode = { kind: c >= 0 ? "isize" : "imove", id: e.pointerId, type, im, c, w0: C.toWorld(view, e.clientX, e.clientY), o: { x: im.x, y: im.y, w: im.w, h: im.h }, g: null };
+    }
+    // startTextPress 는 글 도구에서 글상자 위의 누름이다 — 옮기기(tmove)로 잡되 press 가 남아 있는 동안(TEXT_DRAG_PX 안)은 움직이지 않는다.
+    // 문턱을 넘으면 옮기기, 넘지 않고 떼면 cb.tap(그 자리 — 고치기). 고르지는 않는다(글 도구에는 고르기 테두리가 없다).
+    function startTextPress(e, type, t) {
+      mode = { kind: "tmove", id: e.pointerId, type, tx: t, c: -1, w0: C.toWorld(view, e.clientX, e.clientY), o: { x: t.x, y: t.y, w: t.w }, g: null,
+        press: { x: e.clientX, y: e.clientY, r: TEXT_DRAG_PX[type] || TEXT_DRAG_PX.mouse } };
     }
     // imageTo 는 옮기기·크기 조절 중의 포인터 자리다. 옮기기는 왼쪽 위가 격자(GRID)에 붙는다. 크기는 비율을 지키고 맞은편 귀를 고정한 채
     // 폭이 격자 배수가 되게 한다(맞은편 귀가 격자에 있으면 움직이는 귀의 x 가 격자에 붙는다) — 폭은 격자 한 칸 이상, 그림이 좌표 범위 안에 들 만큼까지.
@@ -711,6 +1186,37 @@
       const from = { x: im.x, y: im.y, w: im.w, h: im.h };
       setGeom(im, g);
       push({ t: "imove", im, from, to: { x: g.x, y: g.y, w: g.w, h: g.h } });
+    }
+    // textTo 는 글상자 옮기기(왼쪽 위가 격자에 붙는다)·폭 바꾸기(맞은편 가장자리 고정, 폭은 글자 두 개 이상 — 격자 한 칸보다 크면 격자 배수)다.
+    function textTo(cx, cy) {
+      const d = mode, o = d.o, w = C.toWorld(view, cx, cy), M = C.COORD_MAX;
+      if (d.press) { if (Math.hypot(cx - d.press.x, cy - d.press.y) <= d.press.r) return; d.press = null; } // 글 도구의 누름 — 문턱을 넘어야 옮긴다
+      let g;
+      if (d.kind === "tmove") g = { x: C.clamp(snapG(o.x + w.x - d.w0.x), -M, M - o.w), y: C.clamp(snapG(o.y + w.y - d.w0.y), -M, M), w: o.w };
+      else {
+        const minW = Math.max(2 * d.tx.fs, C.IMG_MIN), right = d.c === 5, ax = right ? o.x : o.x + o.w;
+        let nw = right ? w.x - ax : ax - w.x;
+        nw = Math.max(minW, nw >= GRID ? snapG(nw) : nw);
+        g = { x: right ? ax : ax - nw, y: o.y, w: nw };
+      }
+      if (!textOk(g)) return;
+      const prev = d.g || o;
+      if (g.x === prev.x && g.y === prev.y && g.w === prev.w) return;
+      if (!d.g) setSnapping(true);
+      d.g = g;
+      imgDirty = true; liveDirty = true; kick();
+    }
+    // endText 는 글상자 옮기기·폭 바꾸기를 끝낸다 — 바뀌었으면 되돌리기 한 단계(keep 이 거짓이면 제자리로).
+    function endText(keep) {
+      const d = mode;
+      mode = null;
+      setSnapping(false);
+      imgDirty = true; liveDirty = true; kick();
+      const t = d.tx, g = d.g;
+      if (!keep || !g || !textOk(g)) return;
+      const from = { x: t.x, y: t.y, w: t.w };
+      setTextGeom(t, g);
+      push({ t: "tmove", tx: t, from, to: { x: g.x, y: g.y, w: g.w } });
     }
     function setSnapping(on) {
       if (snapping === !!on) return;
@@ -808,6 +1314,7 @@
       if (!mode) return;
       if (mode.kind === "erase") endErase();
       if (imgMode()) { endImage(false); return; } // 그림 조작은 제자리로(오므리기·펜이 끼어듦)
+      if (txtMode()) { endText(false); return; }
       mode = null; liveDirty = true; kick();
     }
     function eraseTo(x, y) {
@@ -848,7 +1355,8 @@
         else if (mode) cancelMode();
         for (const [, p] of ptrs) if (p.type === "touch") p.ignored = true; // 펜이 닿으면 이미 닿은 손가락(손바닥)은 뗄 때까지 무시
         stage.classList.remove("grabbing");
-        if (drawTool()) startTool(e, type); else if (selTool()) startSelect(e, type); else startPan(e.pointerId, e.clientX, e.clientY, type);
+        const pt = textTool() ? hitText(e.clientX, e.clientY) : null;
+        if (drawTool()) startTool(e, type); else if (selTool()) startSelect(e, type); else if (pt) startTextPress(e, type, pt); else startPan(e.pointerId, e.clientX, e.clientY, type);
         capture(e.pointerId);
         return;
       }
@@ -859,11 +1367,12 @@
           // 손가락 하나는 이동 — 고르기 도구에서 그림(손잡이) 위에서 시작했을 때만 그림 조작(펜이 없는 기기를 위해)
           if (FINGER_DRAW && drawTool()) startTool(e, "touch");
           else if (selTool() && onImage(e.clientX, e.clientY, "touch")) startSelect(e, "touch");
-          else startPan(e.pointerId, e.clientX, e.clientY, "touch", selTool());
+          else if (textTool() && hitText(e.clientX, e.clientY)) startTextPress(e, "touch", hitText(e.clientX, e.clientY));
+          else startPan(e.pointerId, e.clientX, e.clientY, "touch", selTool() || textTool());
         } else if (t.length === 2) {
           if (mode && mode.kind === "draw") cancelMode(); // 한 손가락 획 → 오므리기로 바뀌면 그 획은 버린다
           else if (mode && mode.kind === "erase") endErase();
-          else if (imgMode()) cancelMode(); // 한 손가락 그림 조작 → 오므리기로 바뀌면 제자리로
+          else if (imgMode() || txtMode()) cancelMode(); // 한 손가락 그림·글상자 조작 → 오므리기로 바뀌면 제자리로
           startPinch();
         } else { ptrs.get(e.pointerId).ignored = true; return; }
         capture(e.pointerId);
@@ -874,6 +1383,7 @@
       if (e.button === 1 || (e.button === 0 && space)) startPan(e.pointerId, e.clientX, e.clientY, "mouse");
       else if (e.button === 0 && drawTool()) startTool(e, "mouse");
       else if (e.button === 0 && selTool()) startSelect(e, "mouse");
+      else if (e.button === 0 && textTool() && hitText(e.clientX, e.clientY)) startTextPress(e, "mouse", hitText(e.clientX, e.clientY));
       else if (e.button === 0) startPan(e.pointerId, e.clientX, e.clientY, "mouse");
       else return;
       capture(e.pointerId);
@@ -882,6 +1392,7 @@
       if (e.pointerType === "mouse") { mouse.x = e.clientX; mouse.y = e.clientY; }
       const p = ptrs.get(e.pointerId);
       if (prefs.tool === "erase" && (!mode || mode.kind === "erase")) { hover = { x: e.clientX, y: e.clientY }; liveDirty = true; kick(); }
+      if (!mode && e.pointerType !== "touch") setOverText(textTool() && !!hitText(e.clientX, e.clientY)); // 글 도구에서 글상자 위면 옮기기 커서
       if (!p || p.ignored || !mode) { if (p) { p.x = e.clientX; p.y = e.clientY; } return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
@@ -889,6 +1400,7 @@
       else if (mode.kind === "erase" && mode.id === e.pointerId) { const w = C.toWorld(view, e.clientX, e.clientY); eraseTo(w.x, w.y); }
       else if (mode.kind === "pan" && mode.id === e.pointerId) setView(C.panBy(view, dx, dy));
       else if (imgMode() && mode.id === e.pointerId) imageTo(e.clientX, e.clientY);
+      else if (txtMode() && mode.id === e.pointerId) textTo(e.clientX, e.clientY);
       else if (mode.kind === "pinch" && mode.ids.includes(e.pointerId)) {
         const a = ptrs.get(mode.ids[0]), b = ptrs.get(mode.ids[1]);
         if (!a || !b) return;
@@ -906,9 +1418,13 @@
       else if (mode.kind === "pan" && mode.id === e.pointerId) {
         const d = mode;
         mode = null; stage.classList.remove("grabbing");
-        if (d.tap && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) select(null);
+        if (d.tap && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 6) { if (textTool() && cb.tap) cb.tap(e.clientX, e.clientY); else select(null); }
       }
       else if (imgMode() && mode.id === e.pointerId) endImage(e.type !== "pointercancel");
+      else if (txtMode() && mode.id === e.pointerId) {
+        if (mode.press) { mode = null; liveDirty = true; kick(); if (e.type === "pointerup" && cb.tap) cb.tap(e.clientX, e.clientY); } // 글 도구에서 움직이지 않고 뗐다 — 고치기
+        else endText(e.type !== "pointercancel");
+      }
       else if (mode.kind === "pinch" && mode.ids.includes(e.pointerId)) {
         mode = null;
         const rest = touches(); // 두 손가락 중 하나를 떼면 남은 손가락으로 이동을 잇는다(그리기는 새로 닿을 때만)
@@ -921,7 +1437,8 @@
       else if (type === "pointermove") onMove(e);
       else if (type === "pointerup" || type === "pointercancel" || type === "lostpointercapture") onUp(e);
     }
-    function leave() { if (hover) { hover = null; liveDirty = true; kick(); } }
+    function leave() { setOverText(false); if (hover) { hover = null; liveDirty = true; kick(); } }
+    function setOverText(on) { if (overText !== on) { overText = on; stageClass(); } }
     function wheel(e) {
       e.preventDefault();
       let dx = e.deltaX, dy = e.deltaY;
@@ -951,7 +1468,7 @@
       const k = v.z * dpr, tx = Math.round(-v.x * k), ty = Math.round(-v.y * k);
       ictx.setTransform(1, 0, 0, 1, 0, 0);
       ictx.clearRect(0, 0, imgC.width, imgC.height);
-      if (!images.size) return;
+      if (!images.size) { drawTexts(k, tx, ty, [v.x, v.y, v.x + W / v.z, v.y + H / v.z]); return; }
       const vb = [v.x, v.y, v.x + W / v.z, v.y + H / v.z], d = imgMode() && mode.g ? mode : null;
       const list = igrid.query(vb);
       if (d && images.get(d.im.id) === d.im && !list.includes(d.im)) { list.push(d.im); list.sort((a, b) => a.id - b.id); }
@@ -959,6 +1476,14 @@
         const g = d && d.im === im ? d.g : im;
         if (C.boxHit(C.imageBox(g), vb)) paintImage(ictx, im, k, tx, ty, g);
       }
+      drawTexts(k, tx, ty, vb);
+    }
+    // drawTexts 는 그림 위에 글상자를 넣은 차례(id)로 그린다(획 타일은 그 위 층). 옮기기·폭 조절 중인 것은 지금 자리(mode.g)로, 고치는 중인 것은 그리지 않는다.
+    function drawTexts(k, tx, ty, vb) {
+      if (!texts.size) return;
+      const d = txtMode() && mode.g ? mode : null, list = tgrid.query(vb);
+      if (d && texts.get(d.tx.id) === d.tx && !list.includes(d.tx)) { list.push(d.tx); list.sort((a, b) => a.id - b.id); }
+      for (const t of list) if (t !== editing) paintText(ictx, t, k, tx, ty, bg, d && d.tx === t ? d.g : null);
     }
     function visibleTiles(L, v) { return C.tilesFor(v, W, H, L.T); }
     function composite(v) {
@@ -1086,6 +1611,18 @@
           lctx.strokeRect(x - HANDLE_PX, y - HANDLE_PX, 2 * HANDLE_PX, 2 * HANDLE_PX);
         }
       }
+      if (tsel && texts.has(tsel.id) && tsel !== editing) {
+        const g = txtMode() && mode.tx === tsel && mode.g ? mode.g : tsel, a = C.toScreen(v, g.x, g.y);
+        r = { x: a.x, y: a.y, w: g.w * v.z, h: tsel.h * v.z, text: true };
+        lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        lctx.strokeStyle = "#2f7cf6"; lctx.lineWidth = 1.5;
+        lctx.strokeRect(r.x, r.y, r.w, r.h);
+        lctx.fillStyle = "#fff";
+        for (const [x, y] of [[r.x, r.y + r.h / 2], [r.x + r.w, r.y + r.h / 2]]) {
+          lctx.fillRect(x - HANDLE_PX, y - HANDLE_PX, 2 * HANDLE_PX, 2 * HANDLE_PX);
+          lctx.strokeRect(x - HANDLE_PX, y - HANDLE_PX, 2 * HANDLE_PX, 2 * HANDLE_PX);
+        }
+      }
       const key = r ? [r.x, r.y, r.w, r.h].map(Math.round).join() : "";
       if (key !== selKey) { selKey = key; cb.sel(r); }
     }
@@ -1118,11 +1655,11 @@
 
     // ---- 도구·바탕
     function stageClass() {
-      stage.className = "itda-wb-stage bg-" + bg + (space ? " grab" : "") + (prefs.tool === "erase" ? " erasing" : "") + (prefs.tool === "select" ? " selecting" : "")
+      stage.className = "itda-wb-stage bg-" + bg + (space ? " grab" : "") + (prefs.tool === "erase" ? " erasing" : "") + (prefs.tool === "select" ? " selecting" : "") + (prefs.tool === "text" ? " texting" + (overText ? " over-text" : "") : "")
         + (snapping ? " snapping" : "") + (readOnly ? " readonly" : "") + (locked ? " locked" : "");
     }
     function setTool(t) {
-      if (mode && (mode.kind === "draw" || mode.kind === "erase" || imgMode())) return;
+      if (mode && (mode.kind === "draw" || mode.kind === "erase" || imgMode() || txtMode())) return;
       prefs.tool = t; hover = null; liveDirty = true; kick();
       if (t !== "select") select(null);
       stageClass();
@@ -1133,6 +1670,7 @@
       stageClass();
       if (bg !== "grid") { stage.style.backgroundSize = ""; stage.style.backgroundPosition = ""; }
       imgDirty = true; // 그림 자리 표시의 색도 바탕을 따른다
+      restyle(); // 글상자의 기본 테마가 바탕을 따른다(어두운 판·밝은 판 — 머리 주석 「테마」)
       invalidate("all"); // 기본 펜 색·형광펜 투명도가 바탕을 따른다
     }
     function setBg(b) {
@@ -1148,6 +1686,7 @@
       mode = null; ptrs.clear(); hover = null;
       strokes.clear(); grid.clear(); totalPts = 0; nextId = 1; undoStack = []; redoStack = [];
       images.clear(); igrid.clear(); imgBytes = 0; nextImg = 1; sel = null; gen++; closeHeld(); snapping = false;
+      texts.clear(); tgrid.clear(); textChars = 0; nextText = 1; tsel = null; editing = null;
       if (cur) cur.dropAll(); if (prev) prev.dropAll(); cur = prev = null;
       readOnly = !!ro;
       for (const g of b.strokes || []) {
@@ -1160,6 +1699,8 @@
         addImg(im);
         decode(im);
       }
+      bg = C.BGS.includes(b.bg) ? b.bg : "dark"; // 글상자 높이는 판 바탕의 테마로 잰다(아래 applyBg 가 다시 잰다)
+      for (const g of b.texts || []) addText(Object.assign({ id: nextText++, h: 0, box: null }, textSpec(g)));
       view = C.boundView(b.view ? { x: b.view.x, y: b.view.y, z: C.clamp(b.view.z, C.ZMIN, C.ZMAX) } : { x: 0, y: 0, z: 1 }, W, H);
       lastZoomAt = 0;
       applyBg(b.bg);
@@ -1175,6 +1716,7 @@
       if (mode.kind === "draw") finishDraw();
       else if (mode.kind === "erase") endErase();
       else if (imgMode()) endImage(true);
+      else if (txtMode()) endText(true);
     }
     // lock 은 판을 바꾸거나 닫는 동안의 잠금이다 — 진행 중 획을 확정하고, 그리기·지우기·되돌리기·배경 바꾸기를 받지 않는다(이동·확대는 된다).
     function lock(on) {
@@ -1187,14 +1729,38 @@
     function board() {
       const list = [...strokes.values()].sort((a, b) => a.id - b.id).map(s => ({ tool: s.tool, color: s.color, w: s.w, pts: s.pts }));
       const imgs = [...images.values()].sort((a, b) => a.id - b.id).map(im => ({ x: im.x, y: im.y, w: im.w, h: im.h, mime: im.mime, data: im.data, bmp: im.bmp }));
-      return { bg, view: { x: view.x, y: view.y, z: view.z }, strokes: list, images: imgs };
+      const txts = [...texts.values()].sort((a, b) => a.id - b.id).map(textSpec);
+      return { bg, view: { x: view.x, y: view.y, z: view.z }, strokes: list, images: imgs, texts: txts };
     }
     // ---- 받은 연산(보기 전용 화면 — viewer 만 쓴다. 판은 읽기 전용으로 연다). 획·그림의 id 는 받은 그대로다 — 겹침 차례가 id 차례라(grid.query·board)
     // 되돌리기로 돌아온 획도 원래 자리에 든다. 판 상한(room·imgRoom)을 넘는 넣기는 하지 않는다(false). 없는 id 를 가리키는 잇기·옮기기는 null(어긋남).
     // 바뀐 획은 모았다가 flush 에서 그 자리 타일을 한 번에 버린다(다음 프레임에 다시 굽는다).
     let rlist = [];
+    const tdropped = new Set(); // 상한이라 버린 글상자 id — 뒤따르는 ta·tg 는 어긋남이 아니라 같이 버린다
     const remote = {
-      clear(b) { load({ bg: b || "dark", view, strokes: [], images: [] }, true); rlist = []; },
+      clear(b) { load({ bg: b || "dark", view, strokes: [], images: [], texts: [] }, true); rlist = []; tdropped.clear(); },
+      tput(id, g) {
+        const old = texts.get(id), had = old ? old.src.length : 0;
+        if (!textRoom(old ? 0 : 1, g.src.length - had)) { if (old) removeText(old); tdropped.add(id); imgChanged(); return false; }
+        tdropped.delete(id);
+        if (old) removeText(old);
+        addText(Object.assign({ id, h: 0, box: null }, textSpec(g)));
+        imgChanged();
+        return true;
+      },
+      tappend(id, src, spans) {
+        const t = texts.get(id);
+        if (!t) return tdropped.has(id) ? false : null;
+        if (t.src.length + src.length > C.TEXT_MAX || !textRoom(0, src.length)) { removeText(t); tdropped.add(id); imgChanged(); return false; }
+        let sp = (t.spans || []).slice();
+        const used = sp.reduce((a, s) => a + s.n, 0);
+        if (used < t.src.length && spans.length) sp = joinSpans(sp, [{ n: t.src.length - used }]); // 앞 조각이 원문 끝까지 닿지 않았으면 서식 없는 조각으로 메운다
+        sp = joinSpans(sp, spans);
+        setContent(t, { src: t.src + src, spans: sp, kind: t.kind, lang: t.lang, theme: t.theme });
+        return true;
+      },
+      tgeom(id, g) { const t = texts.get(id); if (!t) return tdropped.has(id) ? false : null; t.fs = g.fs; setTextGeom(t, g); return true; },
+      tdel(id) { tdropped.delete(id); const t = texts.get(id); if (t) { removeText(t); imgChanged(); } },
       put(id, tool, color, w, pts) {
         const old = strokes.get(id);
         if (old) { removeStroke(old); rlist.push(old); }
@@ -1236,26 +1802,29 @@
     }
 
     return {
-      load, board, destroy, resize, remote, pointer, leave, wheel, gesture, setSpace, setTool, setBg, undo, redo, colorOf, hlAlpha, kick, frame, commit, lock,
+      load, board, destroy, resize, remote, texts, insertText, editText, fillFormat, setEditing, hitText, textRoom, restyle, editing: () => editing, pointer, leave, wheel, gesture, setSpace, setTool, setBg, undo, redo, colorOf, hlAlpha, kick, frame, commit, lock,
       // busy 는 포인터를 쥔 채 판을 바꾸는 중인가다(그리기·지우기·그림 옮기기·크기 — 이동·오므리기는 아니다). 자동 저장은 이 동안 미룬다(scheduleSave·follow).
-      busy: () => !!mode && (mode.kind === "draw" || mode.kind === "erase" || imgMode()), canUndo: () => !readOnly && !locked && undoStack.length > 0, canRedo: () => !readOnly && !locked && redoStack.length > 0,
+      busy: () => !!mode && (mode.kind === "draw" || mode.kind === "erase" || imgMode() || txtMode()), canUndo: () => !readOnly && !locked && undoStack.length > 0, canRedo: () => !readOnly && !locked && redoStack.length > 0,
       readOnly: () => readOnly, locked: () => locked, bg: () => bg, strokes, guard,
-      images, insertImage, deleteSelected, imgRoom, gen: () => gen, selected: () => sel, select: im => select(im || null), snapping: () => snapping,
+      images, insertImage, deleteSelected, imgRoom, gen: () => gen, selected: () => sel || tsel, select: im => select(im || null), snapping: () => snapping,
       get view() { return view; }, set view(v) { setView(v); }, get mode() { return mode; }, get size() { return { W, H, dpr }; },
-      stats: () => ({ strokes: strokes.size, points: totalPts, images: images.size, imageBytes: imgBytes, undo: undoStack.length, redo: redoStack.length, tiles: (cur ? cur.tiles.size : 0) + (prev ? prev.tiles.size : 0) }),
+      stats: () => ({ strokes: strokes.size, points: totalPts, images: images.size, imageBytes: imgBytes, texts: texts.size, textChars, undo: undoStack.length, redo: redoStack.length, tiles: (cur ? cur.tiles.size : 0) + (prev ? prev.tiles.size : 0) }),
     };
   }
 
   // ---- 미리보기: 판 b(parse 의 board 꼴)를 canvas 에 맞춰 그린다(목록 — 획 THUMB_MAX 개까지). 그림은 획 아래에 — layer(thumbLayer 가 그린
   // canvas)가 있으면 그것을, 없으면 그림마다 b.images[i].bmp(지금 판 — 엔진이 든 것)나 옅은 사각형을 그린다.
   // thumbFit 은 판 b 를 W × H 장치 px 에 맞추는 변환 { k, tx, ty } 다(그릴 것이 없으면 null).
+  // 글상자 상자는 미리보기 ctx 로 잰다(thumbTextBox — 배치는 글상자에 캐시된다).
+  const thumbTextBox = (t, bg) => textBox(t, layText(measureCtx(), t, bg).h);
   function thumbFit(b, Wd, Hd, d) {
-    const list = (b.strokes || []).slice(0, THUMB_MAX), imgs = b.images || [];
-    if (!list.length && !imgs.length) return null;
+    const list = (b.strokes || []).slice(0, THUMB_MAX), imgs = b.images || [], txts = b.texts || [];
+    if (!list.length && !imgs.length && !txts.length) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     const take = bx => { x0 = Math.min(x0, bx[0]); y0 = Math.min(y0, bx[1]); x1 = Math.max(x1, bx[2]); y1 = Math.max(y1, bx[3]); };
     for (const s of list) take(C.strokeBox(s.pts, s.w));
     for (const im of imgs) take(C.imageBox(im));
+    for (const t of txts) take(thumbTextBox(t, b.bg));
     const pad = 6 * d, k = Math.min((Wd - 2 * pad) / Math.max(1e-6, x1 - x0), (Hd - 2 * pad) / Math.max(1e-6, y1 - y0), 2 * d);
     return { k, tx: (Wd - (x1 - x0) * k) / 2 - x0 * k, ty: (Hd - (y1 - y0) * k) / 2 - y0 * k };
   }
@@ -1294,6 +1863,7 @@
     if (!f) return;
     if (layer) ctx.drawImage(layer, 0, 0);
     else for (const im of b.images || []) thumbImage(ctx, im, im.bmp || null, f, darkBg);
+    for (const t of b.texts || []) paintText(ctx, t, f.k, f.tx, f.ty, b.bg); // 글상자는 그림 위·획 아래(판과 같은 층 차례)
     const list = (b.strokes || []).slice(0, THUMB_MAX);
     const color = c => (c === 0 ? (darkBg ? "#f2f2f2" : "#141414") : COLORS[c]);
     ctx.setTransform(f.k, 0, 0, f.k, f.tx, f.ty);
@@ -1398,7 +1968,7 @@
 
     const bar = root.appendChild(el("div", "itda-wb-bar"));
     const tools = { pen: button("itda-wb-tool", "펜", "tool", "펜 (P)"), hl: button("itda-wb-tool", "형광", "tool", "형광펜 (H)"), erase: button("itda-wb-tool", "지우개", "tool", "지우개 (E)"),
-      select: button("itda-wb-tool", "고르기", "tool", "고르기 — 그림 옮기기·크기 (V)") };
+      select: button("itda-wb-tool", "고르기", "tool", "고르기 — 그림·글상자 옮기기·크기 (V)"), text: button("itda-wb-tool", "글", "tool", "글상자 (T)") };
     for (const t of Object.keys(tools)) { tools[t].dataset.tool = t; bar.appendChild(tools[t]); }
     const imageBtn = bar.appendChild(button("", "그림", "image", "그림 넣기 (⌘V 로 붙여넣기도 된다)"));
     const fileIn = root.appendChild(el("input", "itda-wb-file")); // 그림 고르기(iPad 에는 ⌘V 가 없다) — 보이지 않고 「그림」 단추가 연다
@@ -1414,11 +1984,13 @@
     const redoBtn = bar.appendChild(button("", "↷", "redo", "다시 하기 (⇧⌘Z)"));
     const bgBtn = bar.appendChild(button("", "배경", "pop", "배경"));
     bgBtn.dataset.pop = "bg";
+    const themeBtn = bar.appendChild(button("", "테마", "pop", "글상자 테마 — 어두운 판·밝은 판의 기본, 고른 글상자"));
+    themeBtn.dataset.pop = "theme";
     bar.appendChild(button("", "판", "list", "판 목록 ([ ] 이전·다음 판)"));
     bar.appendChild(button("", "닫기", "close", "닫기 (W·Esc)"));
 
     const pops = {};
-    for (const k of ["color", "width", "bg"]) { pops[k] = root.appendChild(el("div", "itda-wb-pop itda-wb-pop-" + k)); pops[k].hidden = true; }
+    for (const k of ["color", "width", "bg", "theme"]) { pops[k] = root.appendChild(el("div", "itda-wb-pop itda-wb-pop-" + k)); pops[k].hidden = true; }
     const swatchRow = pops.color.appendChild(el("div", "itda-wb-row"));
     const swatches = COLORS.map((c, i) => { const b = swatchRow.appendChild(button("itda-wb-sw", null, "color", "색 " + (i + 1))); b.dataset.i = String(i); b.appendChild(el("i")); return b; });
     const stepRow = pops.width.appendChild(el("div", "itda-wb-row"));
@@ -1430,8 +2002,25 @@
     const widthLab = sliderRow.appendChild(el("span", "itda-wb-wlab"));
     const bgRow = pops.bg.appendChild(el("div", "itda-wb-row"));
     const bgBtns = C.BGS.map(b => { const x = bgRow.appendChild(button("", BG_NAMES[b], "bg")); x.dataset.bg = b; return x; });
+    // 테마 팝오버(머리 주석 「테마」): 어두운 판의 기본·밝은 판(격자 판 포함)의 기본(이 기기에 기억), 고른 글상자의 테마(「기본」 = 판을 따름)
+    const themeBtns = [];
+    const themeRow = (label, side, ids) => {
+      const g = pops.theme.appendChild(el("div", "itda-wb-pgroup"));
+      g.appendChild(el("div", "itda-wb-plab", label));
+      const row = g.appendChild(el("div", "itda-wb-row"));
+      for (const id of ids) { const x = row.appendChild(button("itda-wb-theme", id ? THEMES[id].name : "기본", "theme")); x.dataset.side = side; x.dataset.theme = id; themeBtns.push(x); }
+      return g;
+    };
+    themeRow("어두운 판", "dark", THEME_IDS.filter(id => THEMES[id].dark));
+    themeRow("밝은 판·격자 판", "light", THEME_IDS.filter(id => !THEMES[id].dark));
+    const selTheme = themeRow("고른 글상자", "sel", [""].concat(THEME_IDS));
+    // 글상자 입력 칸(머리 주석 「글상자」) — 판 위에 띄운다(표면 안 — 키는 표면이 먼저 받되 글자는 칸의 기본 동작). 빈 곳 누르기·Esc 로 끝낸다.
+    const editEl = root.appendChild(el("textarea", "itda-wb-edit"));
+    editEl.hidden = true;
+    editEl.setAttribute("aria-label", "글상자");
+    editEl.spellcheck = false;
 
-    const imgDel = root.appendChild(button("itda-wb-imgdel itda-wb-danger", "지우기", "imgdel", "그림 지우기 (Delete)")); // 고른 그림 옆
+    const imgDel = root.appendChild(button("itda-wb-imgdel itda-wb-danger", "지우기", "imgdel", "고른 그림·글상자 지우기 (Delete)")); // 고른 그림·글상자 옆
     imgDel.hidden = true;
 
     const listEl = root.appendChild(el("div", "itda-wb-list"));
@@ -1445,13 +2034,15 @@
     const items = listEl.appendChild(el("div", "itda-wb-items"));
 
     const eng = engine(stage, imgC, baseC, liveC, {
-      change, view: relayKick, bar: paintBar, down: closePops, // 보기만 바뀐 것은 저장을 부르지 않는다 — 다음 스냅샷에 함께 실린다(중계에는 보기 연산으로 나간다)
+      change, view: () => { relayKick(); placeEdit(); }, bar: paintBar, down: closePops, // 보기만 바뀐 것은 저장을 부르지 않는다 — 다음 스냅샷에 함께 실린다(중계에는 보기 연산으로 나간다)
       touch: relayTouch, resized: relayKick,
       edge: () => showNote("판의 끝(좌표 범위)에 닿아 획을 끝냈습니다 — 안쪽에서 다시 그으세요.", "full"),
       full: () => showNote("판이 가득 찼습니다(획 " + C.LIMIT.strokes + "·점 " + C.LIMIT.points + " 상한) — 이 획은 넣지 않았습니다.", "full"),
       long: () => showNote("한 획의 점이 " + STROKE_PTS + "개에 닿아 획을 끝냈습니다 — 떼고 다시 그으세요.", "full"),
       imgFull: () => showNote("그림이 가득 찼습니다(판 하나에 " + C.LIMIT.images + "개·" + Math.round(C.LIMIT.imageBytes / 1024 / 1024) + "MB 상한) — 이 그림은 넣지 않았습니다.", "full"),
-      sel: placeImgDel,
+      textFull: () => showNote("글상자가 가득 찼습니다(판 하나에 " + C.LIMIT.texts + "개·글자 " + C.LIMIT.textChars + " 상한) — 넣지 않았습니다.", "full"),
+      sel: r => { placeImgDel(r); if (st.pop === "theme") paintBar(); },
+      tap: (x, y) => startTextAt(x, y), // 글 도구에서 손가락으로 톡 친 자리·글상자를 누르고 움직이지 않고 뗀 자리(펜·마우스도)
     });
     // placeImgDel 은 고른 그림(화면 상자 r) 오른쪽 위 옆에 「지우기」 단추를 둔다(화면 안으로 끌어 맞춘다). 고친 수 없는 판이면 숨긴다.
     function placeImgDel(r) {
@@ -1478,8 +2069,101 @@
       });
     }
 
+    // ---- 글상자 입력(머리 주석 「글상자」). st.edit = { t(고치는 글상자 — 새 글이면 null), at(새 글의 판 자리), g(그 판 — gen), fs, w }.
+    // startTextAt 은 글 도구의 누름이다 — 입력 중이면 끝내고, 글상자 위면 그것을 고치고, 빈 곳이면 그 자리에 새 입력 칸을 연다.
+    function startTextAt(cx, cy) {
+      if (st.edit) { finishEdit(); return; }
+      if (eng.readOnly() || eng.locked()) return;
+      const t = eng.hitText(cx, cy);
+      if (t) { beginEdit(t); return; }
+      beginEdit(null, C.toWorld(eng.view, cx, cy));
+    }
+    // beginEdit 은 입력 칸을 띄운다 — 고치는 글상자는 그 자리·폭·글자 크기 그대로(그리지 않고 칸이 대신 보인다), 새 글은 누른 자리에서 기본 폭·크기다.
+    // 서식 있는 rich 를 고치면 칸에는 원문만 보이고, 원문을 바꾸면 서식 없는 plain 이 된다(바꾸지 않으면 서식은 그대로 — finishEdit).
+    function beginEdit(t, at) {
+      if (eng.readOnly() || eng.locked()) return false;
+      if (st.edit) finishEdit();
+      const z = eng.view.z;
+      const fs = t ? t.fs : TEXT_FS_PX / z, w = t ? t.w : TEXT_W_PX / z, x = t ? t.x : at.x, y = t ? t.y : at.y;
+      st.edit = { t: t || null, at: at || null, g: eng.gen(), fs, w, x, y };
+      eng.setEditing(t || null);
+      const kind = t ? t.kind : "plain", th = themeOf(t || { theme: "" }, eng.bg());
+      editEl.value = t ? t.src : "";
+      placeEdit();
+      editEl.style.fontFamily = kind === "code" ? FONT_MONO : FONT_BODY;
+      editEl.style.color = th.fg;
+      editEl.style.background = kind === "code" || (t && THEMES[t.theme]) ? th.panel : "transparent";
+      editEl.hidden = false;
+      fitEdit();
+      if (editEl.focus) editEl.focus();
+      return true;
+    }
+    // placeEdit 은 입력 칸을 지금 보기에 맞춘다(자리·폭·글자 크기 — 입력 중 판을 옮기거나 확대해도 칸이 글상자 자리를 따라간다).
+    function placeEdit() {
+      const ed = st.edit;
+      if (!ed) return;
+      const z = eng.view.z, a = C.toScreen(eng.view, ed.x, ed.y);
+      editEl.style.left = Math.round(a.x) + "px"; editEl.style.top = Math.round(a.y) + "px";
+      editEl.style.width = Math.max(40, Math.round(ed.w * z)) + "px";
+      editEl.style.fontSize = (ed.fs * z).toFixed(2) + "px";
+    }
+    function fitEdit() { editEl.rows = Math.max(1, String(editEl.value || "").split("\n").length); }
+    // finishEdit 은 입력을 끝낸다 — 새 글은 비지 않았으면 넣고(되돌리기 한 단계), 고친 글상자는 원문이 바뀌었으면 바꾼다(비면 지운다). 판이 그사이 바뀌었으면(gen) 버린다.
+    // code·md 는 원문이 바뀌면 조각을 비우고 호스트 format 으로 다시 칠한다. rich·plain 은 원문이 바뀌면 plain(서식 없음)이다.
+    function finishEdit() {
+      const ed = st.edit;
+      if (!ed) return;
+      st.edit = null;
+      const text = String(editEl.value || "").replace(/\r\n?/g, "\n");
+      editEl.hidden = true; editEl.value = "";
+      eng.setEditing(null);
+      if (document.activeElement === editEl && root.focus) root.focus();
+      if (!alive() || eng.gen() !== ed.g || eng.readOnly() || eng.locked()) return;
+      if (text.length > C.TEXT_MAX) { showNote("글상자 하나는 " + C.TEXT_MAX + " 글자까지입니다 — 넣지 않았습니다.", "full"); return; }
+      if (!ed.t) {
+        if (text.trim()) eng.insertText({ kind: "plain", src: text, fs: ed.fs, w: ed.w }, ed.at);
+        return;
+      }
+      const t = ed.t;
+      if (text === t.src) return;
+      const kind = t.kind === "code" || t.kind === "md" ? t.kind : "plain";
+      if (eng.editText(t, { src: text.trim() ? text : "", spans: [], kind, lang: t.lang, theme: t.theme }) && text.trim()) requestFormat(t);
+    }
+    // cancelEdit 은 입력 칸을 넣지 않고 닫는다(판을 다시 열 때 — 앞 판의 칸).
+    function cancelEdit() { if (!st.edit) return; st.edit = null; editEl.hidden = true; editEl.value = ""; eng.setEditing(null); }
+    // requestFormat 은 code·md 글상자를 호스트 format(req) 으로 칠한다(머리 주석 「호스트 서식 함수」) — 없거나 실패·FORMAT_WAIT 를 넘기면 칠하지 않은 채 둔다.
+    // 받은 조각은 wbcore checkSpans 로 검사한다(틀리면 버린다). 그사이 원문이 바뀌었거나 판을 떠났으면 버린다(fillFormat).
+    function requestFormat(t) {
+      const f = host.format;
+      if (typeof f !== "function" || !(t.kind === "code" || t.kind === "md")) return Promise.resolve(false);
+      const src = t.src, g = eng.gen();
+      return within(sp(() => f.call(host, { kind: t.kind, lang: t.lang || "", src })), nowMs() + FORMAT_WAIT).then(res => {
+        if (!alive() || eng.gen() !== g || !res) return false;
+        const spans = C.checkSpans(res.spans, src.length), lang = typeof res.lang === "string" && C.LANG_RE.test(res.lang) ? res.lang : "";
+        if (!spans) return false;
+        return eng.fillFormat(t, src, spans, lang);
+      }, () => false);
+    }
+    // insertClipText 는 그림 없는 클립보드의 글을 글상자로 넣는다(머리 주석 「붙여넣기」 — 판정은 clipText). 넣었으면 true.
+    // 처음 폭은 가장 긴 줄이 들 만큼이다(화면 PASTE_W_MAX_PX 까지, TEXT_W_PX 이상).
+    function insertClipText(dt) {
+      const c = clipText(dt);
+      if (!c) return false;
+      if (eng.readOnly()) { showNote("읽기 전용 판에는 글을 넣지 않습니다.", "full"); return true; }
+      if (eng.locked()) return true;
+      if (c.src.length > C.TEXT_MAX) { showNote("붙여넣은 글이 " + C.TEXT_MAX + " 글자를 넘어 넣지 않았습니다.", "full"); return true; }
+      const z = eng.view.z, fs = (c.kind === "code" ? CODE_FS_PX : TEXT_FS_PX) / z;
+      let longest = 0;
+      const mc = measureCtx(), mst = { size: fs, fam: c.kind === "code" ? FONT_MONO : FONT_BODY };
+      for (const l of c.src.split("\n").slice(0, 400)) longest = Math.max(longest, measure(mc, mst, l.replace(/\t/g, "    ")));
+      const pad = c.kind === "code" ? 1.2 * fs : 0, w = Math.min(PASTE_W_MAX_PX / z, Math.max(TEXT_W_PX / z, longest + pad + fs));
+      const t = eng.insertText({ kind: c.kind, lang: c.lang, src: c.src, spans: c.spans, fs, w });
+      if (t) requestFormat(t);
+      return true;
+    }
+
     // ---- 잠금: 판을 바꾸거나 닫는 동안(머리 주석 「잠금」)
-    function lock(text) { st.locked = text; busyEl.textContent = text; busyEl.hidden = false; root.classList.add("busy"); eng.lock(true); }
+    function lock(text) { finishEdit(); st.locked = text; busyEl.textContent = text; busyEl.hidden = false; root.classList.add("busy"); eng.lock(true); }
     // unlock 은 폐기된 판을 든 동안 풀지 않는다(머리 주석 「기록기」 불변식 — 그 판에 그은 것은 저장되지 않는다).
     function unlock() { if (!st.locked || (st.rec && st.rec.gone)) return; st.locked = ""; busyEl.textContent = ""; busyEl.hidden = true; root.classList.remove("busy"); eng.lock(false); }
 
@@ -1495,6 +2179,12 @@
       redoBtn.disabled = !eng.canRedo();
       bgBtn.disabled = eng.readOnly() || eng.locked();
       imageBtn.disabled = eng.readOnly() || eng.locked();
+      const sx = eng.selected(), ts = sx && typeof sx.src === "string" ? sx : null;
+      selTheme.hidden = !ts || eng.readOnly();
+      for (const b of themeBtns) {
+        const side = b.dataset.side, id = b.dataset.theme;
+        b.classList.toggle("on", side === "sel" ? !!ts && (ts.theme || "") === id : themePrefs[side] === id);
+      }
       const t = drawKind();
       colorDot.style.background = eng.colorOf(prefs.color[t]);
       const wd = Math.max(4, Math.min(28, t === "hl" ? prefs.width[t] * 0.6 : prefs.width[t] * 1.6));
@@ -1529,13 +2219,15 @@
       clearTimeout(st.timer);
       // 쓰는·지우는·그림을 끄는 중(eng.busy)이면 넣지 않는다 — save 의 commit 이 진행 중 획을 끊지 않게 다시 2초 뒤로 미룬다
       // (뗀 뒤의 변경이 타이머를 새로 건다). 떠나는 길(닫기·전환·새 판·복제·삭제·숨김)은 미루지 않고 그 자리에서 확정한다.
-      st.timer = setTimeout(() => { st.timer = 0; if (!alive()) return; if (eng.busy()) scheduleSave(); else save(); }, SAVE_QUIET);
+      // 글상자 입력 중(st.edit)도 미룬다 — 자동 저장이 입력 칸을 닫지 않게(떠나는 길의 snapshot 은 입력을 확정한다)
+      st.timer = setTimeout(() => { st.timer = 0; if (!alive()) return; if (eng.busy() || st.edit) scheduleSave(); else save(); }, SAVE_QUIET);
     }
     const textNow = () => C.serialize(Object.assign(eng.board(), { name: st.name, extra: st.extra }));
     // snapshot 은 진행 중 그리기·지우기를 확정하고 지금 판의 본문을 그 자리에서 기록기에 넣는다(put — 다른 대기 뒤로 미루지 않는다).
     // 돌려주는 값은 기록기 번호(0 = 넣을 것이 없다 — 읽기 전용·판 없음·이미 저장됨·삭제됨), 본문을 만들지 못하면(좌표 범위 — wbcore serialize) -1 이다
     // (그때는 저장을 멈추고 판은 엔진에 그대로 둔 채 안내한다).
     function snapshot() {
+      finishEdit(); // 입력 중인 글도 판에 넣고 쓴다(떠나는 길·숨김 — 자동 저장은 입력 중에 부르지 않는다, scheduleSave)
       eng.commit();
       if (!st.rec || st.readOnly || st.rec.gone) return 0;
       let text;
@@ -1562,7 +2254,7 @@
           st.closeFailed = false; // 저장이 한 번 되면 닫기 첫 실패 안내를 다시 센다
           clearNote("save");
           // 저장 중 또 바뀌었다(자동 저장 대기) — 2초를 기다리지 않고 곧바로 한 번 더. 쓰는 중(eng.busy)이면 타이머에 맡긴다(획을 끊지 않게)
-          if (st.timer && !st.task && !eng.busy()) save();
+          if (st.timer && !st.task && !eng.busy() && !st.edit) save();
         } else if (dirty(r)) showNote(SAVE_FAIL, "save");
         return v === "ok";
       });
@@ -1667,6 +2359,7 @@
       st.id = id; st.name = (it && it.name) || board.name || ""; st.extra = board.extra || {}; st.readOnly = !!ro;
       st.closeFailed = false;
       if (id != null) B.lastId = id;
+      cancelEdit();
       eng.load(board, ro);
       st.shown = true; relayRestart(); // 판이 보인다 — 중계는 이 판으로 reset 을 낸다
       const r = st.rec;
@@ -1906,12 +2599,17 @@
     }
 
     // ---- 사건(창 붙잡기 단계 — 머리 주석)
-    const isText = t => !!(t && t.tagName === "INPUT" && t.type === "text");
+    const isText = t => !!(t && ((t.tagName === "INPUT" && t.type === "text") || t.tagName === "TEXTAREA"));
     const inside = t => !!(t && t !== window && t !== document && root.contains(t));
     function onKey(e) {
       const t = e.target;
       if (e.type !== "keydown") {
         if (e.type === "keyup" && (e.code === "Space" || e.key === " ")) { eng.setSpace(false); if (!isText(t)) e.preventDefault(); }
+        return;
+      }
+      if (t === editEl) { // 글상자 입력 — 글자·Enter(줄 바꿈)·⌘Z 는 칸의 기본 동작, Esc·⌘Enter 는 끝(한글 조합 중이면 조합이 먼저 받는다 — isComposing·229)
+        if (e.isComposing || e.keyCode === 229) return;
+        if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) { e.preventDefault(); finishEdit(); }
         return;
       }
       if (isText(t) && inside(t)) { // 이름 고치기 — 글자는 기본 동작 그대로, Enter 확정·Esc 취소
@@ -1936,6 +2634,7 @@
       else if (is("KeyH", "h")) eng.setTool("hl");
       else if (is("KeyE", "e")) eng.setTool("erase");
       else if (is("KeyV", "v")) eng.setTool("select");
+      else if (is("KeyT", "t")) { if (!eng.readOnly()) eng.setTool("text"); }
       else if (k === "Delete" || k === "Backspace") eng.deleteSelected();
       else if (is("BracketLeft", "[")) stepBoard(-1);
       else if (is("BracketRight", "]")) stepBoard(1);
@@ -1963,6 +2662,7 @@
       else if (a === "color") { prefs.color[drawKind()] = Number(b.dataset.i); paintBar(); }
       else if (a === "width") { prefs.width[drawKind()] = WIDTHS[drawKind()][Number(b.dataset.i)]; paintBar(); }
       else if (a === "bg") eng.setBg(b.dataset.bg);
+      else if (a === "theme") setTheme(b.dataset.side, b.dataset.theme || "");
       else if (a === "undo") eng.undo();
       else if (a === "redo") eng.redo();
       else if (a === "image") { closePops(); fileIn.value = ""; if (fileIn.click) fileIn.click(); } // 고르면 change(route)
@@ -1976,16 +2676,45 @@
       else if (a === "trash" && id !== undefined) { if (st.confirm === id) trash(id); else { st.confirm = id; paintList(); } }
       if (b.blur) b.blur();
     }
+    // setTheme 은 테마 고르기다 — dark·light 는 그 판의 기본(이 기기에 기억 — 테마를 따로 정하지 않은 글상자가 따라 바뀐다), sel 은 고른 글상자의 테마
+    // (「기본」 이면 판을 따른다 — 되돌리기 한 단계).
+    function setTheme(side, id) {
+      if (side === "sel") {
+        const t = eng.selected();
+        if (t && typeof t.src === "string") eng.editText(t, { src: t.src, spans: t.spans, kind: t.kind, lang: t.lang, theme: THEMES[id] ? id : "" });
+      } else if (THEMES[id] && THEMES[id].dark === (side === "dark") && themePrefs[side] !== id) {
+        themePrefs[side] = id;
+        themeStore({ dark: themePrefs.dark, light: themePrefs.light });
+        eng.restyle();
+      }
+      paintBar();
+    }
     const idOf = row => { const it = st.list.find(x => String(x.id) === row.dataset.id); return it ? it.id : undefined; };
     function route(e, t) {
       const type = e.type, onStage = stage.contains(t), inList = listEl.contains(t);
+      if (type === "pointerdown" && st.edit && t !== editEl) { // 입력 중 다른 곳을 누르면 입력을 끝낸다 — 판을 누른 것은 그 누름을 판에 넘기지 않는다
+        finishEdit();
+        if (onStage) { e.preventDefault(); return; }
+      }
+      if (type === "pointerdown" && onStage && prefs.tool === "text" && (e.pointerType || "mouse") !== "touch" && !e.button && !eng.readOnly() && !eng.locked()) {
+        closePops();
+        // 글상자 위는 엔진에 넘긴다 — 끌면 옮기고, 움직이지 않고 떼면 엔진이 cb.tap 으로 고치기를 연다(startTextPress)
+        if (!eng.hitText(e.clientX, e.clientY)) { e.preventDefault(); startTextAt(e.clientX, e.clientY); return; } // 글 도구: 펜·마우스로 누른 빈 자리(손가락은 톡 치기 — 엔진 cb.tap)
+      }
+      if (type === "dblclick" && onStage && prefs.tool === "select") { // 고르기 도구에서 두 번 누르면 그 글상자를 고친다
+        e.preventDefault();
+        const ht = eng.hitText(e.clientX, e.clientY);
+        if (ht) beginEdit(ht);
+        return;
+      }
+      if (type === "input" && t === editEl) { fitEdit(); return; }
       if (/^pointer(down|move|up|cancel)$|^lostpointercapture$/.test(type)) { if (onStage) eng.pointer(type, e); }
       else if (type === "pointerleave") { if (t === stage) eng.leave(); }
       else if (type === "wheel") { if (onStage) eng.wheel(e); else if (!inList) e.preventDefault(); }
       else if (type === "touchstart") { if (onStage) e.preventDefault(); }
       else if (type === "touchmove") { if (!inList) e.preventDefault(); }
       else if (/^gesture/.test(type)) eng.gesture(type, e);
-      else if (type === "contextmenu" || type === "dblclick" || type === "dragstart" || (type === "selectstart" && !isText(t))) e.preventDefault();
+      else if (type === "contextmenu" || (type === "dblclick" && t !== editEl) || type === "dragstart" || (type === "selectstart" && !isText(t))) e.preventDefault();
       else if (type === "click") onClick(e, t);
       else if (type === "change" && t === fileIn) { const f = fileIn.files && fileIn.files[0]; fileIn.value = ""; if (f) insertImage(f); }
       else if (type === "input" && t === slider) {
@@ -2011,9 +2740,8 @@
       if (S !== api || isField(e.target) || isField(document.activeElement)) return;
       e.stopPropagation();
       const f = clipImage(e.clipboardData);
-      if (!f) return;
-      e.preventDefault();
-      insertImage(f);
+      if (f) { e.preventDefault(); insertImage(f); return; }
+      if (insertClipText(e.clipboardData)) e.preventDefault(); // 그림이 없으면 글(머리 주석 「붙여넣기」)
     }
     // 숨김 저장 — 처리기 안에서 곧바로 진행 중 획을 확정하고 기록기에 넣는다(다른 대기 뒤로 미루지 않는다 — 머리 주석 「저장 때」)
     const hideSave = () => { save(); };
@@ -2115,7 +2843,7 @@
       if (n > 0) { retry(st.rec); follow(st.rec, n, nowMs() + STORE_WAIT); }
     }
 
-    const api = { start, close: closeSurface, root, engine: eng, state: st, save, bag: B, applyName, buried, insertImage };
+    const api = { start, close: closeSurface, root, engine: eng, state: st, save, bag: B, applyName, buried, insertImage, beginEdit, finishEdit, editEl, requestFormat };
     return api;
   }
 
@@ -2145,14 +2873,14 @@
     const max = relayMax(o.max); // 앞 출구를 멈추기 전에 검사한다(던져도 앞 출구는 그대로 돈다)
     if (R) stopRelay(R);
     const r = R = { send: o.send, image: typeof o.image === "function" ? o.image : null, max, stale: true, halted: false, busy: false, timer: 0, stopped: false,
-      ts: new Set(), ti: new Set(), sent: null, given: new Set() };
+      ts: new Set(), ti: new Set(), tt: new Set(), sent: null, given: new Set() };
     relayWake();
     return { stop: () => stopRelay(r), reset: () => { if (R !== r) return; r.stale = true; relayKick(); } };
   }
   function stopRelay(r) { r.stopped = true; clearTimeout(r.timer); r.timer = 0; if (R === r) R = null; }
   // relayTouch 는 엔진이 건드린 획(s)·그림(i)을 모은다. relayKick 은 바뀜 알림이다 — 실패 뒤 멈춘 출구도 여기서 다시 움직인다(「다음 변화 때 reset 부터」).
   // relayRestart 는 판을 새로 보였다는 알림이다(reset). relayWake 는 타이머를 건다(보내는 중·멈춤이면 걸지 않는다 — 보낸 뒤 다시 본다).
-  function relayTouch(kind, obj) { const r = R; if (!r) return; (kind === "i" ? r.ti : r.ts).add(obj); relayKick(); }
+  function relayTouch(kind, obj) { const r = R; if (!r) return; (kind === "i" ? r.ti : kind === "t" ? r.tt : r.ts).add(obj); relayKick(); }
   function relayKick() { if (R) { R.halted = false; relayWake(); } }
   function relayRestart() { if (R) { R.stale = true; relayKick(); } }
   function relayWake() {
@@ -2199,7 +2927,7 @@
   function relayBatches(r) {
     const s = S && S.state.shown ? S : null;
     if (!s) {
-      r.ts.clear(); r.ti.clear();
+      r.ts.clear(); r.ti.clear(); r.tt.clear();
       if (r.sent && !r.sent.on && !r.stale) return [];
       r.stale = false; r.sent = { on: false };
       return [{ text: C.batchText("off", []), imgs: [] }];
@@ -2209,15 +2937,19 @@
     const put = (op, img) => { try { ops.push({ op: op(), img }); return true; } catch (e) { return false; } }; // 범위 밖(내부 불변식이 깨짐) — 그 연산만 뺀다
     const sendStroke = (sent, st0) => { if (put(() => C.wireStroke(st0.id, st0))) sent.strokes.set(st0.id, st0); };
     const geomKey = im => { try { return JSON.stringify(C.wireGeom(im.id, im)); } catch (e) { return ""; } };
+    // 글상자: key 는 넣기 연산 전체, ck 는 내용(종류부터 끝까지) — 내용이 같고 자리·폭만 바뀌면 tg, 내용이 바뀌면 t(같은 id 를 바꾼다)
+    const textKeys = t => { try { const o = C.wireText(t.id, t); return { key: JSON.stringify(o), ck: JSON.stringify(o.slice(6)), op: o }; } catch (e) { return null; } };
+    const sendText = (sent, t, keys) => { const kk = keys || textKeys(t); if (kk) { ops.push({ op: kk.op }); sent.texts.set(t.id, { t, key: kk.key, ck: kk.ck }); } };
     const sendImage = (sent, im) => {
       const hash = hashOf(im);
       if (put(() => C.wireImage(im.id, im, hash), { hash, im })) sent.imgs.set(im.id, { im, key: geomKey(im) });
     };
     let sent = r.sent;
     if (r.stale || !sent || !sent.on || sent.gen !== eng.gen()) {
-      k = "reset"; r.stale = false; r.ts.clear(); r.ti.clear();
-      sent = r.sent = { on: true, gen: eng.gen(), name: null, bg: null, view: "", strokes: new Map(), imgs: new Map() };
+      k = "reset"; r.stale = false; r.ts.clear(); r.ti.clear(); r.tt.clear();
+      sent = r.sent = { on: true, gen: eng.gen(), name: null, bg: null, view: "", strokes: new Map(), imgs: new Map(), texts: new Map() };
       for (const im of [...eng.images.values()].sort((a, b) => a.id - b.id)) sendImage(sent, im);
+      for (const t of [...eng.texts.values()].sort((a, b) => a.id - b.id)) sendText(sent, t);
       for (const st0 of [...eng.strokes.values()].sort((a, b) => a.id - b.id)) sendStroke(sent, st0);
     } else {
       // 증분의 차례는 빼기(획 d·그림 x) → 자리 바꾸기(g) → 넣기(i·s) → 머리 → 보기다. 받는 쪽은 어느 연산 뒤에도 (보낸 것 − 뺀 것) ∪ 넣은 것의
@@ -2236,10 +2968,24 @@
         if (now && was !== st0) { if (was) { ds.push(st0.id); sent.strokes.delete(st0.id); } sendStroke(sent, st0); }
         else if (!now && was === st0) { ds.push(st0.id); sent.strokes.delete(st0.id); }
       }
-      r.ts.clear(); r.ti.clear();
+      const txs = [];
+      for (const t of [...r.tt].sort((a, b) => a.id - b.id)) {
+        const now = eng.texts.get(t.id) === t, was = sent.texts.get(t.id);
+        if (now && (!was || was.t !== t)) { if (was) { txs.push(t.id); sent.texts.delete(t.id); } sendText(sent, t); }
+        else if (!now && was && was.t === t) { txs.push(t.id); sent.texts.delete(t.id); }
+        else if (now && was) {
+          const kk = textKeys(t);
+          if (kk && kk.key !== was.key) {
+            if (kk.ck === was.ck) { try { gs.push({ op: C.wireTextGeom(t.id, t) }); was.key = kk.key; } catch (e) { /* 범위 밖 — 빼고 다음 reset 에 */ } }
+            else sendText(sent, t, kk);
+          }
+        }
+      }
+      r.ts.clear(); r.ti.clear(); r.tt.clear();
       const pre = [];
       if (ds.length) pre.push({ op: ["d", ds] });
       if (xs.length) pre.push({ op: ["x", xs] });
+      if (txs.length) pre.push({ op: ["tx", txs] });
       ops.splice(0, 0, ...pre, ...gs);
     }
     const head = C.wireHead(st.name, eng.bg());
@@ -2270,7 +3016,7 @@
       cur.push(str); size += n;
       if (img) imgs.push(img);
     };
-    const parts = op => (op[0] === "s" ? strokeParts(op, chunk) : op[0] === "d" || op[0] === "x" ? idParts(op, chunk) : [JSON.stringify(op)]);
+    const parts = op => (op[0] === "s" ? strokeParts(op, chunk) : op[0] === "d" || op[0] === "x" || op[0] === "tx" ? idParts(op, chunk) : op[0] === "t" ? textParts(op, chunk) : [JSON.stringify(op)]);
     for (const { op, img } of ops) for (const str of parts(op)) add(str, img);
     if (cur.length || !out.length) close();
     return out;
@@ -2306,6 +3052,28 @@
     }
   }
 
+  // textParts 는 글상자 연산 하나를 chunk 바이트(UTF-8) 안의 조각들(["t", …, 앞 원문, 앞 조각] 과 ["ta", id, 다음 원문, 다음 조각] 여럿)로 나눈다.
+  // 원문은 서로게이트 쌍을 가르지 않는 자리에서 끊고, 조각은 그 구간으로 자른다(wbcore sliceSpans).
+  function textParts(op, chunk) {
+    const whole = JSON.stringify(op);
+    if (C.utf8Len(whole) <= chunk) return [whole];
+    const src = op[9], spans = op[10], n = src.length;
+    for (let parts = Math.ceil(C.utf8Len(whole) / chunk) + 1; parts <= n + 1; parts++) {
+      const per = Math.max(1, Math.ceil(n / parts)), strs = [];
+      let fits = true;
+      for (let a = 0; a < n && fits;) {
+        let b = Math.min(n, a + per);
+        if (b < n && /[\ud800-\udbff]/.test(src[b - 1])) b++;
+        const piece = src.slice(a, b), sp = C.sliceSpans(spans, a, b);
+        const str = JSON.stringify(a === 0 ? op.slice(0, 9).concat([piece, sp]) : ["ta", op[1], piece, sp]);
+        if (C.utf8Len(str) > chunk) fits = false; else strs.push(str);
+        a = b;
+      }
+      if (fits) return strs;
+    }
+    throw new RangeError("글상자 연산을 묶음 상한 안으로 나누지 못한다");
+  }
+
   // ---- 보기 전용 화면(머리 주석 「보기 전용 화면」). store·목록·도구 막대 없이 엔진을 읽기 전용으로 쓴다 — 이동·확대와 판 이름표만.
   let viewers = 0;
   function viewer(o) {
@@ -2327,7 +3095,7 @@
     viewers++;
     mount.appendChild(root);
     eng.resize();
-    eng.load({ bg: "dark", view: { x: 0, y: 0, z: 1 }, strokes: [], images: [] }, true);
+    eng.load({ bg: "dark", view: { x: 0, y: 0, z: 1 }, strokes: [], images: [], texts: [] }, true);
     // 그림 원천: 호스트 image(hash) 의 Blob(또는 바이트) → createImageBitmap. null·실패면 디코드 실패(자리 표시 — 옅은 상자)다.
     const source = (hash, mime) => () => Promise.resolve().then(() => (imageFn ? imageFn(hash) : null)).then(b => {
       if (!b) throw new Error("그림 바이트가 없다");
@@ -2363,6 +3131,10 @@
       else if (op.op === "g") return rm.igeom(op.id, op) !== null;
       else if (op.op === "x") for (const id of op.ids) rm.idel(id);
       else if (op.op === "v") { sv = { x: op.x, y: op.y, z: op.z, W: op.W, H: op.H }; fit(); }
+      else if (op.op === "t") rm.tput(op.id, op);
+      else if (op.op === "ta") return rm.tappend(op.id, op.src, op.spans) !== null;
+      else if (op.op === "tg") return rm.tgeom(op.id, op) !== null;
+      else if (op.op === "tx") for (const id of op.ids) rm.tdel(id);
       return true;
     }
     // apply 는 묶음 하나를 받는다(머리 주석 「보기 전용 화면」 — 돌려주는 값 true·false·"resync"). 예외를 밖으로 던지지 않는다.
@@ -2413,7 +3185,8 @@
       apply, setFollow, following: () => follow, close,
       // debug 는 시험·진단용 손잡이다(계약 아님) — board 는 받은 판(획은 id 차례, 그림은 해시와 함께)이다.
       debug: () => ({ engine: eng, root, need: () => need, on: () => on, name: () => name, sender: () => sv,
-        board: () => ({ bg: eng.bg(), strokes: eng.board().strokes, images: [...eng.images.values()].sort((a, b) => a.id - b.id).map(im => ({ id: im.id, x: im.x, y: im.y, w: im.w, h: im.h, mime: im.mime, hash: im.hash })) }) }),
+        board: () => ({ bg: eng.bg(), strokes: eng.board().strokes, images: [...eng.images.values()].sort((a, b) => a.id - b.id).map(im => ({ id: im.id, x: im.x, y: im.y, w: im.w, h: im.h, mime: im.mime, hash: im.hash })),
+          texts: eng.board().texts }) }),
     };
   }
 

@@ -34,7 +34,7 @@ import (
 // 뷰어가 같다, 없음은 기준 커밋과 해시까지 같은 reset·증분, 작은 값은 8KB 로 눌러 쓴다, 8KB 에서 제어 문자 200자 이름·긴 획, 수가 아닌 값은
 // TypeError 이고 앞 출구가 그대로 돈다), image 없는 출구(i·g·x 만).
 // 실제 그리기(canvas 픽셀)·CSS 배치·실기 Pencil 입력·실제 그림 디코드·인코드는 보지 않는다(미검증 — 데모로 본다).
-const whiteboardCases = 647
+const whiteboardCases = 762
 
 func TestWhiteboard(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -94,10 +94,11 @@ func whiteboardSources(t *testing.T) string {
 }
 
 // 화이트보드 자원은 FS 에 있고, 특정 앱의 창 API·이름을 부르지 않으며, 네트워크 요청을 하지 않는다(핵심 가치 — 저장은 호스트 계약으로만).
+// 브라우저 저장소는 글상자 테마 기본값 한 곳(whiteboard.js themeStore 의 window.localStorage — 이 기기의 화면 설정, 판 본문 아님)만 쓴다(itda-hyve#1122).
 // CSP style-src 'self' 에서 돌도록 style 속성·innerHTML·인라인 이벤트 속성을 쓰지 않는다(CSSOM el.style.x = … 은 된다).
 func TestWhiteboardFS(t *testing.T) {
 	bad := regexp.MustCompile(`window\.go\b|window\.runtime\b|(?i:hyve)|(?i:wails)`)
-	net := regexp.MustCompile(`\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.serviceWorker|\bimport\s*\(|indexedDB|localStorage|sessionStorage`)
+	net := regexp.MustCompile(`\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|sendBeacon|navigator\.serviceWorker|\bimport\s*\(|indexedDB|sessionStorage`)
 	inline := regexp.MustCompile(`setAttribute\(\s*["']style["']|style\s*=\s*["']|\.innerHTML\s*=|\.outerHTML|insertAdjacentHTML|setAttribute\(\s*["']on[a-z]+["']`)
 	// 그림은 base64 를 바이트로 풀어 Blob → createImageBitmap 으로만 디코드한다 — data·blob URL 을 만들거나 <img>·Image 로 읽지 않는다(CSP img-src 에 기대지 않게)
 	imgURL := regexp.MustCompile(`createObjectURL|new\s+Image\s*\(|createElement\(\s*["']img["']`)
@@ -123,6 +124,14 @@ func TestWhiteboardFS(t *testing.T) {
 		}
 	}
 	js, _ := fs.ReadFile(FS, "whiteboard.js")
+	core0, _ := fs.ReadFile(FS, "wbcore.js")
+	ls := regexp.MustCompile(`localStorage`)
+	if n := len(ls.FindAllString(string(js), -1)); n != 1 || !strings.Contains(string(js), "const ls = window.localStorage;") {
+		t.Errorf("whiteboard.js 의 localStorage 는 themeStore 한 곳(const ls = window.localStorage;)만 — %d 곳", n)
+	}
+	if ls.Match(core0) {
+		t.Error("wbcore.js 는 브라우저 저장소를 쓰지 않는다")
+	}
 	for _, want := range []string{"window.ItdaWhiteboard = {", "window.ItdaWhiteboardHost", "data-pr-overlay"} {
 		if !strings.Contains(string(js), want) {
 			t.Errorf("whiteboard.js 에 %q 가 없다", want)

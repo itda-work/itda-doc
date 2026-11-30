@@ -91,13 +91,14 @@ class El {
 // drawImage 는 그린 원천을 _src 로 둔다(가짜 toDataURL·getImageData 가 그 투명을 본다).
 // draws 는 drawImage 의 원천과 그때 setTransform 의 평행 이동 tx 다({ src, tx } — 그림 층의 그리기 차례·자리를 본다, 최근 것만).
 function ctx2d() {
-  const t = { fills: 0, strokes: 0, ops: [], draws: [], _src: null, _t: null };
+  const t = { fills: 0, strokes: 0, ops: [], draws: [], texts: [], _src: null, _t: null };
   const op = (o, x) => { o.ops.push(x); if (o.ops.length > 4000) o.ops.splice(0, 2000); };
   return new Proxy(t, { get(o, k) {
     if (k in o) return o[k];
     if (k === "fill") return () => { o.fills++; op(o, "fill"); };
     if (k === "stroke") return () => { o.strokes++; };
     if (k === "clearRect") return () => op(o, "clear");
+    if (k === "fillText") return str => { o.texts.push({ s: String(str), c: o.fillStyle, font: o.font }); if (o.texts.length > 4000) o.texts.splice(0, 2000); }; // 글상자 그리기(글·색)
     if (k === "fillRect") return () => op(o, "rect");
     if (k === "setTransform") return (...a) => { o._t = a; };
     if (k === "drawImage") return src => {
@@ -125,7 +126,41 @@ function dispatch(w, target, type, init) {
   return e;
 }
 
-function world(files) {
+// fakeDOMParser 는 붙여넣기 HTML 시험용 아주 작은 HTML 읽개다 — 태그·속성·글·주석만(빈 요소 br·meta·img·hr·link·input). 엔티티 몇 개를 푼다.
+function fakeDOMParser() {
+  const ent = s => s.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+  const VOID = /^(br|meta|img|hr|link|input)$/i;
+  const node = (tag, attrs) => ({ nodeType: 1, tagName: tag.toUpperCase(), childNodes: [], attrs, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } });
+  return class {
+    parseFromString(html) {
+      const root = node("html", {}), body = node("body", {});
+      root.childNodes.push(body);
+      const stack = [body];
+      const re = /<!--[\s\S]*?-->|<\/([a-zA-Z0-9]+)\s*>|<([a-zA-Z0-9]+)((?:\s+[^\s=>]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*\/?>|([^<]+)/g;
+      let m;
+      while ((m = re.exec(html))) {
+        const top = stack[stack.length - 1];
+        if (m[4] != null) top.childNodes.push({ nodeType: 3, nodeValue: ent(m[4]) });
+        else if (m[2]) {
+          const tag = m[2].toLowerCase();
+          if (tag === "html" || tag === "body") continue;
+          const attrs = {};
+          const ar = /([^\s=>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+          let a;
+          while ((a = ar.exec(m[3] || ""))) attrs[a[1].toLowerCase()] = ent(a[2] != null ? a[2] : a[3] != null ? a[3] : a[4] != null ? a[4] : "");
+          const n = node(tag, attrs);
+          top.childNodes.push(n);
+          if (!VOID.test(tag)) stack.push(n);
+        } else if (m[1]) {
+          const tag = m[1].toUpperCase();
+          for (let i = stack.length - 1; i > 0; i--) if (stack[i].tagName === tag) { stack.length = i; break; }
+        } else top.childNodes.push({ nodeType: 8 });
+      }
+      return { body, documentElement: root };
+    }
+  };
+}
+function world(files, pre) {
   const doc = new El("#document"), win = new El("window"), body = new El("body");
   doc.body = body; body.parentNode = doc; doc.activeElement = body; doc.visibilityState = "visible";
   win.document = doc;
@@ -163,6 +198,8 @@ function world(files) {
   const ctx = vm.createContext({ window: win, document: doc, URL, performance: win.performance, setTimeout: setTimeout_, clearTimeout: clearTimeout_,
     setInterval: () => 0, clearInterval() {}, requestAnimationFrame: win.requestAnimationFrame, console, TextEncoder });
   w.ctx = ctx;
+  win.DOMParser = fakeDOMParser();
+  if (pre) pre(win, w);
   for (const f of files || ["wbcore.js", "whiteboard.js"]) vm.runInContext(fs.readFileSync(path.join(webDir, f), "utf8"), ctx, { filename: f });
   w.W = win.ItdaWhiteboard;
   w.C = win.ItdaWbCore;
@@ -402,7 +439,7 @@ function boardText(C, n, o) {
     ok("표면: style 속성을 쓰지 않는다", root.querySelectorAll("*").every(e => !("style" in e.attrs)));
     const bar = root.querySelector(".itda-wb-bar");
     const acts = bar.kids.map(b => b.dataset.act + (b.dataset.tool || b.dataset.pop || ""));
-    ok("도구 막대: 펜·형광펜·지우개·고르기·그림·색·굵기(색과 따로)·되돌리기·다시·배경·목록·닫기", acts.join() === "toolpen,toolhl,toolerase,toolselect,image,popcolor,popwidth,undo,redo,popbg,list,close", acts);
+    ok("도구 막대: 펜·형광펜·지우개·고르기·글·그림·색·굵기(색과 따로)·되돌리기·다시·배경·테마·목록·닫기", acts.join() === "toolpen,toolhl,toolerase,toolselect,tooltext,image,popcolor,popwidth,undo,redo,popbg,poptheme,list,close", acts);
     click(w, btn(root, "pop", { pop: "color" }));
     ok("색: 팝오버에 8개", !root.querySelector(".itda-wb-pop-color").hidden && root.querySelectorAll(".itda-wb-pop-color button").length === 8);
     click(w, btn(root, "pop", { pop: "width" }));
@@ -3273,6 +3310,491 @@ function boardText(C, n, o) {
       stroke(w, stage, line(100, 200, 200, 200, 4));
       await pumpR(w);
       ok("중계 크기 단언: 다음 바뀜 때 reset 부터 — 뷰어가 다시 같다", kinds(H.got.slice(n0))[0] === "reset" && same(w, D, V).ok && V.debug().board().strokes.length === 2, [kinds(H.got.slice(n0)), same(w, D, V).n]);
+      await w.W.close();
+    }
+  }
+
+  // ---- 15. 글상자(itda-hyve#1122): 형식(texts 왕복·검증·없는 판은 옛 본문과 바이트까지 같다), 입력(T 도구·빈 곳·Esc·IME·단축키 아님·빈 글),
+  // 고르기(옮기기·폭·지우기·두 번 눌러 고치기·rich → plain), 되돌리기, 그리기 층, 붙여넣기 판정(종류마다 견본), 테마(판 배경·기본 테마·글상자별·기억),
+  // rich 서식 유지·대비 보정, 호스트 format(칠하기·없음·실패·시한·틀린 조각), 중계(넣기·고치기·옮기기·지우기·reset·큰 글상자 나누기), 미리보기
+  {
+    const mouse = (w, t, type, x, y, o) => ptr(w, t, type, Object.assign({ pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, button: 0 }, o));
+    const tap = (w, t, x, y) => { mouse(w, t, "pointerdown", x, y); mouse(w, t, "pointerup", x, y); frames(w, 1); };
+    const drag = (w, t, from, to) => { mouse(w, t, "pointerdown", from[0], from[1]); w.clock += 4; mouse(w, t, "pointermove", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2); w.clock += 4; mouse(w, t, "pointermove", to[0], to[1]); mouse(w, t, "pointerup", to[0], to[1]); frames(w, 1); };
+    const undoKey = w => key(w, null, "z", "KeyZ", { metaKey: true }), redoKey = w => key(w, null, "z", "KeyZ", { metaKey: true, shiftKey: true });
+    const txts = eng => [...eng.texts.values()].sort((a, b) => a.id - b.id);
+    const edEl = root => root.querySelector(".itda-wb-edit");
+    const typeIn = (w, root, s) => { const e = edEl(root); e.value = s; dispatch(w, e, "input", {}); };
+    const noteTxt = root => root.querySelector(".itda-wb-note").hidden ? "" : root.querySelector(".itda-wb-note").textContent;
+    const imgCanvas = w => w.canvases.find(c => c.classList && c.classList.contains("itda-wb-img"));
+    const pasteText = (w, data, items) => dispatch(w, focused(w), "paste", { clipboardData: { items: items || [], files: [], getData: t => data[t] || "" } });
+    const textBoard = (C, texts, o) => C.serialize(Object.assign({ name: "글판", bg: "dark", view: { x: 0, y: 0, z: 1 }, strokes: [], images: [], texts }, o));
+    const C0 = w => w.C;
+    const toolOn = (root, name) => root.querySelectorAll("button").find(b => b.dataset.tool === name).classList.contains("on");
+    const T1 = { x: 100, y: 100, w: 300, fs: 20, kind: "plain", src: "안녕하세요 글상자" };
+
+    // 형식
+    {
+      const { C } = world();
+      const rich = { x: 1.234, y: -5, w: 320.005, fs: 16.66666, kind: "rich", src: "굵게 검정", spans: [{ n: 2, b: 1, zz: 5 }, { n: 1 }, { n: 2, c: "#000000", z: 1.5 }] };
+      const code = { x: 0, y: 200, w: 400, fs: 16, kind: "code", lang: "go", theme: "one-dark", src: "func f() {}", spans: [{ n: 4, k: "hl-kd" }] };
+      const text = textBoard(C, [rich, code]), j = JSON.parse(text), r = C.parse(text);
+      ok("글상자 형식: texts 는 x·y·w·fs·kind·lang?·theme?·src·spans? 꼴, 수 반올림, 모르는 조각 키는 버린다", Array.isArray(j.texts) && Object.keys(j.texts[0]).join() === "x,y,w,fs,kind,src,spans"
+        && Object.keys(j.texts[1]).join() === "x,y,w,fs,kind,lang,theme,src,spans" && j.texts[0].x === 1.23 && j.texts[0].w === 320.01 && j.texts[0].fs === 16.667 && !("zz" in j.texts[0].spans[0]), j.texts);
+      ok("글상자 형식: 왕복 — 읽은 판을 다시 쓰면 같은 본문(서식 조각까지)", r.ok && r.board.texts.length === 2 && r.board.texts[0].spans[2].c === "#000000" && C.serialize(r.board) === text, r);
+      const gold = fs.readFileSync(path.join(webDir, "testdata", "wb-notext.golden.json"), "utf8");
+      const gb = C.parse(gold);
+      ok("글상자 형식: 글상자 없는 판은 이 키를 더하기 전(HEAD wbcore)과 바이트까지 같다", gb.ok && C.serialize(gb.board) === gold && !("texts" in JSON.parse(C.serialize(gb.board))), C.serialize(gb.board).slice(0, 120));
+      ok("글상자 형식: texts 가 없는 옛 본문도 읽는다(빈 배열)", C.parse(boardText(C, 1)).ok && C.parse(boardText(C, 1)).board.texts.length === 0);
+      const rej = (name, mut, re, lim) => { const o = JSON.parse(text); mut(o); const p = C.parse(JSON.stringify(o), lim); ok("글상자 검증: " + name, !p.ok && (!re || re.test(p.error)), p.error); };
+      rej("kind 를 모르면 거부", o => { o.texts[0].kind = "html"; }, /kind/);
+      rej("src 가 비면 거부", o => { o.texts[0].src = ""; }, /src/);
+      rej("src 가 TEXT_MAX 를 넘으면 거부", o => { o.texts[0].src = "가".repeat(C.TEXT_MAX + 1); o.texts[0].spans = []; }, /src/);
+      rej("조각 n 의 합이 원문 길이를 넘으면 거부", o => { o.texts[0].spans = [{ n: 6 }]; }, /spans/);
+      rej("조각 색이 #rrggbb 가 아니면 거부", o => { o.texts[0].spans = [{ n: 1, c: "red" }]; }, /spans/);
+      rej("조각 글꼴에 허용 밖 글자가 있으면 거부", o => { o.texts[0].spans = [{ n: 1, f: "x;}" }]; }, /spans/);
+      rej("조각 배율이 Z_SPAN 밖이면 거부", o => { o.texts[0].spans = [{ n: 1, z: 9 }]; }, /spans/);
+      rej("fs 가 범위 밖이면 거부", o => { o.texts[0].fs = 0; }, /fs/);
+      rej("x 가 좌표 범위 밖이면 거부", o => { o.texts[0].x = 2e9; }, /x·y/);
+      rej("lang 이 언어 이름이 아니면 거부", o => { o.texts[1].lang = "a b"; }, /lang/);
+      rej("texts 가 배열이 아니면 거부", o => { o.texts = {}; }, /texts/);
+      rej("글상자 수가 상한을 넘으면 거부", () => {}, /글상자가 상한/, { texts: 1 });
+      rej("원문 글자 합이 상한을 넘으면 거부", () => {}, /글자 합/, { textChars: 10 });
+      ok("글상자 검증: 상한 상수는 글상자 1000·글자 200만·한 상자 2만", C.LIMIT.texts === 1000 && C.LIMIT.textChars === 2000000 && C.TEXT_MAX === 20000);
+    }
+
+    // 입력 — T 도구로 넣고·고치고·지우고·되돌린다
+    {
+      const w = world(), store = w.W.memoryStore();
+      const { root, stage, D } = await openWb(w, store);
+      const eng = D.engine;
+      key(w, null, "t", "KeyT");
+      ok("입력: T 키는 글 도구(도구 막대 「글」 이 켜진다)", toolOn(root, "text") && w.W.debug().prefs.tool === "text");
+      tap(w, stage, 200, 150);
+      const ed = edEl(root);
+      ok("입력: 빈 곳을 누르면 그 자리에 입력 칸(포커스)", !ed.hidden && w.doc.activeElement === ed && ed.style.left === "200px" && ed.style.top === "150px", [ed.hidden, ed.style.left, ed.style.top]);
+      key(w, ed, "v", "KeyV"); key(w, ed, "Delete", "Delete"); key(w, ed, "w", "KeyW");
+      ok("입력: 입력 중 키는 단축키가 아니다(V·Delete·W — 도구 그대로·표면 열림·칸 그대로)", !ed.hidden && !!surfaceOf(w) && toolOn(root, "text"));
+      dispatch(w, stage, "wheel", { deltaX: 0, deltaY: 40, deltaMode: 0, clientX: 600, clientY: 300 }); frames(w, 1);
+      ok("입력: 입력 중 판을 옮기면 칸이 따라간다", ed.style.top === Math.round(C0(w).toScreen(D.engine.view, 200, 150).y) + "px" && ed.style.top !== "150px", ed.style.top);
+      dispatch(w, stage, "wheel", { deltaX: 0, deltaY: -40, deltaMode: 0, clientX: 600, clientY: 300 }); frames(w, 1);
+      typeIn(w, root, "첫 글상자\n둘째 줄");
+      key(w, ed, "Escape", "Escape", { isComposing: true });
+      ok("입력: 한글 조합 중 Esc 는 입력을 끝내지 않는다(isComposing)", !ed.hidden && eng.texts.size === 0);
+      key(w, ed, "Escape", "Escape", { keyCode: 229 });
+      ok("입력: keyCode 229 도 조합으로 본다", !ed.hidden && eng.texts.size === 0);
+      key(w, ed, "Escape", "Escape"); frames(w, 1);
+      const t = txts(eng)[0];
+      ok("입력: Esc 로 끝내면 글상자 하나(누른 자리·plain·원문 그대로)", eng.texts.size === 1 && t.kind === "plain" && t.src === "첫 글상자\n둘째 줄" && near(t.x, 200) && near(t.y, 150) && ed.hidden, t && [t.x, t.y, t.src]);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 넣기 한 단계", eng.texts.size === 0);
+      redoKey(w); frames(w, 1);
+      ok("다시 하기: 넣기", eng.texts.size === 1 && txts(eng)[0] === t);
+      tap(w, stage, 600, 500); typeIn(w, root, "   \n  ");
+      tap(w, stage, 700, 600); frames(w, 1);
+      ok("입력: 빈 곳을 누르면 끝내고(새 칸을 열지 않는다), 공백뿐인 글은 넣지 않는다", eng.texts.size === 1 && edEl(root).hidden, eng.texts.size);
+      tap(w, stage, 210, 160);
+      ok("입력: 글 도구로 글상자를 누르면 그것을 고친다(칸에 원문)", !ed.hidden && ed.value === t.src && eng.editing() === t);
+      typeIn(w, root, "고친 글");
+      key(w, ed, "Enter", "Enter", { metaKey: true }); frames(w, 1);
+      ok("입력: ⌘Enter 로 끝내면 원문이 바뀐다(한 단계)", t.src === "고친 글" && ed.hidden && eng.texts.size === 1);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 고치기 한 단계(앞 원문)", t.src === "첫 글상자\n둘째 줄");
+      redoKey(w); frames(w, 1);
+      // 글 도구에서 글상자 면을 끌면 옮긴다(문턱 TEXT_DRAG_PX 를 넘을 때) — 고치기 칸은 열리지 않는다, 되돌리기 한 단계
+      {
+        const x1 = t.x, y1 = t.y, src1 = t.src;
+        mouse(w, stage, "pointermove", 210, 160);
+        ok("글 도구 끌기: 글상자 위의 커서는 옮기기 꼴(.over-text)", stage.classList.contains("over-text"), stage.className);
+        mouse(w, stage, "pointermove", 900, 650);
+        ok("글 도구 끌기: 빈 곳에서는 글자 커서로 돌아온다", !stage.classList.contains("over-text") && stage.classList.contains("texting"), stage.className);
+        drag(w, stage, [210, 160], [410, 260]);
+        ok("글 도구 끌기: 글상자를 누른 채 끌면 옮긴다(고치기 칸은 열리지 않는다·원문 그대로)", t.x > x1 + 150 && t.y > y1 + 70 && edEl(root).hidden && eng.editing() === null && t.src === src1 && eng.texts.size === 1, [t.x, t.y, edEl(root).hidden]);
+        undoKey(w); frames(w, 1);
+        ok("글 도구 끌기: 되돌리기 한 단계(제자리)", near(t.x, x1) && near(t.y, y1), [t.x, t.y]);
+        mouse(w, stage, "pointerdown", 210, 160); mouse(w, stage, "pointermove", 212, 161); mouse(w, stage, "pointerup", 212, 161); frames(w, 1);
+        ok("글 도구 끌기: 문턱 안에서 흔들고 떼면 고친다(자리 그대로)", !edEl(root).hidden && eng.editing() === t && near(t.x, x1) && near(t.y, y1), [edEl(root).hidden, t.x, t.y]);
+        key(w, edEl(root), "Escape", "Escape"); frames(w, 1);
+        const fin = (type, x, y) => ptr(w, stage, type, { pointerId: 7, pointerType: "touch", clientX: x, clientY: y, button: 0 });
+        const v0 = D.engine.view;
+        fin("pointerdown", 210, 160); fin("pointermove", 310, 210); fin("pointermove", 410, 260); fin("pointerup", 410, 260); frames(w, 1);
+        ok("글 도구 끌기: 손가락으로 끌어도 옮긴다(판 이동이 아니다)", t.x > x1 + 150 && edEl(root).hidden && D.engine.view.x === v0.x && D.engine.view.y === v0.y, [t.x, D.engine.view.x, D.engine.view.y]);
+        undoKey(w); frames(w, 1);
+        ok("글 도구 끌기: 손가락 옮기기도 되돌리기 한 단계", near(t.x, x1) && near(t.y, y1) && t.src === src1, [t.x, t.y]);
+      }
+      // 고르기 — 고르고·옮기고·폭·지우기
+      key(w, null, "v", "KeyV");
+      tap(w, stage, 210, 160);
+      ok("고르기: 글상자를 누르면 고른다", eng.selected() === t && !root.querySelector(".itda-wb-imgdel").hidden);
+      const x0 = t.x, y0 = t.y;
+      drag(w, stage, [210, 160], [410, 260]);
+      ok("고르기: 끌면 옮긴다(한 단계)", t.x > x0 + 150 && t.y > y0 + 70 && eng.texts.size === 1, [t.x, t.y]);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 옮기기", near(t.x, x0) && near(t.y, y0), [t.x, t.y]);
+      const w0 = t.w, my = t.y + t.h / 2;
+      drag(w, stage, [t.x + t.w, my], [t.x + t.w + 120, my]);
+      ok("고르기: 오른쪽 손잡이를 끌면 폭이 바뀐다(왼쪽은 그대로)", t.w > w0 + 80 && near(t.x, x0), [t.w, w0, t.x]);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 폭", near(t.w, w0));
+      tap(w, stage, 210, 160);
+      key(w, null, "Delete", "Delete"); frames(w, 1);
+      ok("고르기: Delete 는 고른 글상자를 지운다", eng.texts.size === 0);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 지우기", eng.texts.size === 1 && txts(eng)[0] === t);
+      dispatch(w, stage, "dblclick", { clientX: 210, clientY: 160, button: 0 });
+      ok("고르기: 두 번 누르면 그 글상자를 고친다", !edEl(root).hidden && edEl(root).value === t.src);
+      typeIn(w, root, "");
+      key(w, edEl(root), "Escape", "Escape"); frames(w, 1);
+      ok("입력: 고친 글을 다 비우면 글상자를 지운다(한 단계)", eng.texts.size === 0);
+      undoKey(w); frames(w, 1);
+      ok("되돌리기: 비워 지운 글상자가 돌아온다", eng.texts.size === 1);
+      // 그리기 층 — 글상자는 그림 층 canvas 에 그린다(획 타일에는 없다)
+      const ic = imgCanvas(w);
+      ok("그리기 층: 글상자는 그림 층(그림 위·획 아래)에 그린다", ic && ic.ctx.texts.some(x => x.s.includes("첫")) && w.canvases.filter(c => c.width === 512 && c.ctx).every(c => !c.ctx.texts.length), ic && ic.ctx.texts.slice(-3));
+      // 저장 — 글상자도 본문에 실린다
+      D.save(); await settle(20);
+      const body = JSON.parse((await store.load(D.state.id)) || "{}");
+      ok("저장: 저장한 본문에 글상자가 실린다", Array.isArray(body.texts) && body.texts.length === 1 && body.texts[0].src === t.src, body.texts);
+      await w.W.close();
+    }
+
+    // rich 를 고치면 plain, 고치지 않으면 서식 그대로 / 읽기 전용 판
+    {
+      const w = world(), C = w.C, store = w.W.memoryStore();
+      await store.create(""); await store.save("wb1", textBoard(C, [{ x: 100, y: 100, w: 300, fs: 20, kind: "rich", src: "굵게 글", spans: [{ n: 2, b: 1 }] }]));
+      const { root, stage, D } = await openWb(w, store, { id: "wb1" });
+      const eng = D.engine, t = txts(eng)[0];
+      key(w, null, "v", "KeyV");
+      dispatch(w, stage, "dblclick", { clientX: 110, clientY: 110 });
+      key(w, edEl(root), "Escape", "Escape"); frames(w, 1);
+      ok("rich: 원문을 바꾸지 않고 끝내면 서식 그대로", t.kind === "rich" && t.spans.length === 1);
+      dispatch(w, stage, "dblclick", { clientX: 110, clientY: 110 });
+      typeIn(w, root, "굵게 글 더");
+      key(w, edEl(root), "Escape", "Escape"); frames(w, 1);
+      ok("rich: 원문을 바꾸면 서식 없는 plain", t.kind === "plain" && t.spans.length === 0 && t.src === "굵게 글 더");
+      undoKey(w); frames(w, 1);
+      ok("rich: 되돌리면 서식이 돌아온다", t.kind === "rich" && t.spans.length === 1 && t.src === "굵게 글");
+      await w.W.close();
+      // 읽기 전용(v 가 큰 판)
+      const ro = JSON.parse(textBoard(C, [T1])); ro.v = 9;
+      await store.create(""); await store.save("wb2", JSON.stringify(ro));
+      const o2 = await openWb(w, store, { id: "wb2" });
+      key(w, null, "t", "KeyT");
+      tap(w, o2.stage, 600, 500);
+      pasteText(w, { "text/plain": "붙인 글" }); frames(w, 1);
+      ok("읽기 전용: 글 도구·붙여넣기로 넣지 않는다(안내)", o2.D.engine.texts.size === 1 && edEl(o2.root).hidden && /읽기 전용/.test(noteTxt(o2.root)), [o2.D.engine.texts.size, noteTxt(o2.root)]);
+      await w.W.close();
+    }
+
+    // 붙여넣기 판정 — 종류마다 견본 하나 이상
+    {
+      const w = world(), store = w.W.memoryStore();
+      const { root, D } = await openWb(w, store);
+      const eng = D.engine;
+      const last = () => txts(eng)[txts(eng).length - 1];
+      const cases_ = [
+        ["VS Code(vscode-editor-data) → code·그 언어", { "text/plain": "x := 1", "vscode-editor-data": JSON.stringify({ version: 1, mode: "go" }), "text/html": "<b>x</b>" }, t => t.kind === "code" && t.lang === "go" && t.src === "x := 1"],
+        ["코드 HTML(<pre><code class=language-js>) → code·그 언어", { "text/plain": "let a = 1;\nlet b = 2;", "text/html": '<pre><code class="language-js">let a = 1;\nlet b = 2;</code></pre>' }, t => t.kind === "code" && t.lang === "js"],
+        ["코드 HTML(고정폭 글꼴 + white-space: pre) → code", { "text/plain": "a = 1", "text/html": '<div style="font-family: Menlo, monospace; white-space: pre"><span style="color: #0000ff">a</span> = 1</div>' }, t => t.kind === "code"],
+        ["``` 펜스 하나뿐 → code·펜스 언어·펜스 줄은 뺀다", { "text/plain": "```py\nprint(1)\n```\n" }, t => t.kind === "code" && t.lang === "py" && t.src === "print(1)"],
+        ["md 표지 점수 2 이상 → md", { "text/plain": "# 제목\n\n- 하나\n- 둘\n" }, t => t.kind === "md" && t.src.startsWith("# 제목")],
+        ["서식 HTML → rich(굵게·색·크기)", { "text/plain": "굵게 빨강", "text/html": '<p><b>굵게</b> <span style="color: rgb(255, 0, 0); font-size: 24px">빨강</span></p>' },
+          t => t.kind === "rich" && t.src === "굵게 빨강" && t.spans[0].b === 1 && t.spans.some(s => s.c === "#ff0000" && s.z === 1.5)],
+        ["서식 없는 HTML·일반 글 → plain", { "text/plain": "그냥 글입니다", "text/html": "<p>그냥 글입니다</p>" }, t => t.kind === "plain" && t.spans.length === 0],
+        ["코드처럼 보이는 일반 글 → code(언어는 비운다)", { "text/plain": "function f(a) {\n  return a + 1;\n}\n" }, t => t.kind === "code" && t.lang === ""],
+        ["HTML 만 있으면 그 글을 쓴다(script·style 은 뺀다)", { "text/html": "<style>p{}</style><script>x()</script><p>본문 <i>기울임</i></p>" }, t => t.kind === "rich" && t.src === "본문 기울임" && t.spans.some(s => s.i === 1)],
+      ];
+      for (const [name, data, check] of cases_) {
+        const n0 = eng.texts.size;
+        pasteText(w, data); frames(w, 1);
+        const t = last();
+        ok("붙여넣기 판정: " + name, eng.texts.size === n0 + 1 && check(t), t && { kind: t.kind, lang: t.lang, src: t.src, spans: t.spans });
+      }
+      const t = last(), c = w.C.toWorld(eng.view, 640, 360);
+      ok("붙여넣기: 화면 가운데에 넣고 고른다(고르기 도구로)", eng.selected() === t && Math.abs(t.x + t.w / 2 - c.x) <= 64 && Math.abs(t.y + t.h / 2 - c.y) <= 64
+        && root.querySelectorAll("button").find(b => b.dataset.tool === "select").classList.contains("on"), [t.x, t.y, t.w, t.h]);
+      const n1 = eng.texts.size;
+      pasteText(w, { "text/plain": "a".repeat(w.C.TEXT_MAX + 1) }); frames(w, 1);
+      ok("붙여넣기: 한 상자 상한을 넘는 글은 넣지 않고 안내", eng.texts.size === n1 && /넘어 넣지 않았습니다/.test(noteTxt(root)), noteTxt(root));
+      const bmp = { type: "image/png", _img: { w: 10, h: 10, alpha: true } };
+      pasteText(w, { "text/plain": "그림과 함께 온 글" }, [{ kind: "file", type: "image/png", getAsFile: () => bmp }]);
+      await settle(30); frames(w, 2);
+      ok("붙여넣기 판정: 그림이 있으면 그림이 먼저(글은 넣지 않는다)", eng.texts.size === n1 && eng.images.size === 1, [eng.texts.size, eng.images.size]);
+      key(w, null, "t", "KeyT"); tap(w, D.stage || root.querySelector(".itda-wb-stage"), 100, 600);
+      const n2 = eng.texts.size;
+      pasteText(w, { "text/plain": "칸 안에 붙임" }); frames(w, 1);
+      ok("붙여넣기: 입력 칸에 붙이면 칸의 기본 동작(글상자를 따로 만들지 않는다)", eng.texts.size === n2 && !edEl(root).hidden);
+      key(w, edEl(root), "Escape", "Escape");
+      // 잠긴 판(판 전환·닫기 대기 — 표면 lock 이 엔진을 잠근다)에는 넣지 않는다
+      eng.lock(true);
+      const n3 = eng.texts.size;
+      pasteText(w, { "text/plain": "잠긴 판" }); frames(w, 1);
+      ok("붙여넣기: 잠긴 판에는 넣지 않는다", eng.texts.size === n3, eng.texts.size - n3);
+      eng.lock(false);
+      await w.W.close();
+    }
+
+    // 테마 — 판 배경·기본 테마·글상자별·기억(localStorage)
+    {
+      let stored = null;
+      const w = world(null, win => { win.localStorage = { getItem: k => (k === "itda-wb-text-theme" ? stored : null), setItem: (k, v) => { if (k === "itda-wb-text-theme") stored = v; } }; });
+      const C = w.C, store = w.W.memoryStore();
+      await store.create(""); await store.save("wb1", textBoard(C, [{ x: 0, y: 0, w: 400, fs: 20, kind: "md", src: "# 제목", spans: [{ n: 2, k: "md-mark" }, { n: 2, k: "md-h1" }] },
+        { x: 0, y: 200, w: 400, fs: 20, kind: "code", theme: "solarized-dark", src: "x", spans: [{ n: 1, k: "hl-k" }] }]));
+      const { root, D } = await openWb(w, store, { id: "wb1" });
+      const eng = D.engine, ic = imgCanvas(w);
+      const colorOf = s => { const l = ic.ctx.texts.filter(x => x.s === s); return l.length ? l[l.length - 1].c : null; };
+      frames(w, 2);
+      const darkH = colorOf("제목"), darkK = colorOf("x");
+      eng.setBg("light"); frames(w, 2);
+      const lightH = colorOf("제목"), lightK = colorOf("x");
+      ok("테마: 어두운 판과 밝은 판은 다른 색으로 그린다(바탕을 바꾸면 다시 그린다)", darkH && lightH && darkH !== lightH, [darkH, lightH]);
+      ok("테마: 글상자별 테마가 있으면 판 배경과 무관하다", darkK && darkK === lightK, [darkK, lightK]);
+      eng.setBg("grid"); frames(w, 2);
+      ok("테마: 격자 판은 밝은 판 테마를 따른다", colorOf("제목") === lightH, colorOf("제목"));
+      click(w, btn(root, "pop", { pop: "theme" }));
+      const tb = btn(root, "theme", { side: "light", theme: "one-light" });
+      ok("테마 팝오버: 어두운 판·밝은 판 줄과 지금 기본이 켜짐", tb && btn(root, "theme", { side: "light", theme: "github-light" }).classList.contains("on") && btn(root, "theme", { side: "dark", theme: "github-dark" }).classList.contains("on"));
+      click(w, tb); frames(w, 2);
+      ok("테마: 밝은 판 기본을 바꾸면 테마 없는 글상자가 따라 바뀐다(글상자별 테마는 그대로)", colorOf("제목") !== lightH && colorOf("x") === lightK, [colorOf("제목"), colorOf("x")]);
+      ok("테마: 기본은 이 기기에 기억한다(localStorage)", stored && JSON.parse(stored).light === "one-light" && JSON.parse(stored).dark === "github-dark", stored);
+      // 고른 글상자의 테마 — 「기본」 이면 판을 따른다, 되돌리기 한 단계
+      const code = txts(eng)[1];
+      eng.select(code); frames(w, 1);
+      click(w, btn(root, "theme", { side: "sel", theme: "" })); frames(w, 2);
+      ok("테마: 고른 글상자를 「기본」 으로 — 판을 따른다", code.theme === "" && colorOf("x") !== lightK, [code.theme, colorOf("x")]);
+      undoKey(w); frames(w, 2);
+      ok("되돌리기: 글상자 테마", code.theme === "solarized-dark");
+      await w.W.close();
+      // 다른 world 가 기억을 읽는다 / 저장소가 던져도 연다
+      const w2 = world(null, win => { win.localStorage = { getItem: () => stored, setItem() {} }; });
+      const o2 = await openWb(w2, w2.W.memoryStore());
+      click(w2, btn(o2.root, "pop", { pop: "theme" }));
+      ok("테마: 다음에 열 때 기억한 기본을 쓴다", btn(o2.root, "theme", { side: "light", theme: "one-light" }).classList.contains("on"));
+      await w2.W.close();
+      const w3 = world(null, win => { Object.defineProperty(win, "localStorage", { get() { throw new Error("막힘"); } }); });
+      const o3 = await openWb(w3, w3.W.memoryStore());
+      ok("테마: 저장소를 못 써도(던짐) 표면이 열린다", !!o3.root);
+      await w3.W.close();
+    }
+
+    // rich 서식 유지·대비 보정 — 어두운 판의 검정 글은 보정해 그린다, 다시 열어도 서식 그대로
+    {
+      const w = world(), C = w.C, store = w.W.memoryStore();
+      const { D } = await openWb(w, store);
+      pasteText(w, { "text/plain": "검정 글", "text/html": '<span style="color: #000000; font-weight: bold">검정</span> 글' }); frames(w, 2);
+      const t = txts(D.engine)[0], ic = imgCanvas(w);
+      const drawn = ic.ctx.texts.filter(x => x.s === "검정").pop();
+      ok("대비 보정: 어두운 판의 검정 글은 대비를 맞춘 색으로 그린다(조각 값은 그대로)", t.spans[0].c === "#000000" && drawn && drawn.c !== "#000000" && C.contrast(drawn.c, "#000000") >= C.CONTRAST_MIN, drawn);
+      D.engine.setBg("light"); frames(w, 2);
+      ok("대비 보정: 밝은 판에서는 검정 그대로", ic.ctx.texts.filter(x => x.s === "검정").pop().c === "#000000");
+      const saved = C.serialize(Object.assign(D.engine.board(), { name: "x" }));
+      await w.W.close();
+      const idr = (await store.create("")).id;
+      await store.save(idr, saved);
+      const o2 = await openWb(w, store, { id: idr });
+      const t2 = txts(o2.D.engine)[0];
+      ok("rich: 저장 뒤 다시 열어도 서식(굵게·색)이 남는다", t2 && t2.kind === "rich" && t2.spans[0].b === 1 && t2.spans[0].c === "#000000", t2 && t2.spans);
+      await w.W.close();
+    }
+
+    // 리뷰 1회차 회귀 — 자동 저장이 입력 칸을 닫지 않는다·줄바꿈이 서로게이트 쌍을 가르지 않는다·대비 보정은 늘 기준 이상·rgb() 배경색을 지킨다
+    {
+      const w = world(), C = w.C, store = w.W.memoryStore();
+      const { root, stage, D } = await openWb(w, store);
+      const eng = D.engine;
+      pasteText(w, { "text/plain": "먼저 넣은 글" }); frames(w, 1); // 변경 — 자동 저장 타이머가 걸린다
+      const t = txts(eng)[0];
+      key(w, null, "t", "KeyT");
+      const p = C.toScreen(eng.view, t.x + 5, t.y + 5);
+      tap(w, stage, p.x, p.y);
+      const ed = edEl(root);
+      typeIn(w, root, "입력 중");
+      advance(w, 2100); await settle(10); frames(w, 1);
+      ok("자동 저장: 앞 변경의 타이머가 입력 중에 만료돼도 입력 칸은 열린 채(포커스·값 그대로, 원문은 아직 그대로)", !ed.hidden && eng.editing() === t && w.doc.activeElement === ed && ed.value === "입력 중" && t.src === "먼저 넣은 글", [ed.hidden, ed.value, t.src]);
+      key(w, ed, "Escape", "Escape"); frames(w, 1);
+      advance(w, 2100); await settle(20);
+      const body = JSON.parse((await store.load(D.state.id)) || "{}");
+      ok("자동 저장: 입력을 끝내면 미뤘던 저장이 고친 글로 된다", Array.isArray(body.texts) && body.texts.length === 1 && body.texts[0].src === "입력 중", body.texts);
+      // 줄바꿈 — 좁은 폭의 이모지, 조각 경계가 쌍 가운데
+      const lone = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+      const strs = x => x._lay.lines.flatMap(l => l.runs.map(r => r.str));
+      const e1 = eng.insertText({ kind: "plain", src: "😀😀", fs: 20, w: 20 }, { x: 0, y: 0 });
+      const e2 = eng.insertText({ kind: "rich", src: "a😀😀b", spans: [{ n: 2, b: 1 }], fs: 20, w: 20 }, { x: 0, y: 200 });
+      ok("줄바꿈: 좁은 폭의 이모지는 코드 포인트 단위로 끊는다(반쪽 서로게이트 줄이 없다)", e1 && e1._lay.lines.length >= 2 && strs(e1).every(s => !lone.test(s)) && strs(e1).join("") === "😀😀", e1 && strs(e1));
+      ok("줄바꿈: 조각 경계가 쌍 가운데여도 그리는 조각은 쌍을 가르지 않는다", e2 && strs(e2).every(s => !lone.test(s)) && strs(e2).join("") === "a😀😀b", e2 && strs(e2));
+      await w.W.close();
+      // 대비 보정 — 양 끝의 실제 대비로 방향을 고른다
+      const g = C.fixContrast("#a0a0a0", "#a0a0a0");
+      ok("대비 보정: #a0a0a0 바탕에서도 기준 이상(검정 쪽)", C.contrast(g, "#a0a0a0") >= C.CONTRAST_MIN && C.luminance(g) < C.luminance("#a0a0a0"), [g, C.contrast(g, "#a0a0a0")]);
+      const bad = [];
+      for (let v = 0; v < 256; v += 5) for (const c of ["#000000", "#ffffff", "#ff0000", "#00ff00", "#0000ff", "#808080", "#a0a0a0"]) {
+        const h = v.toString(16).padStart(2, "0"), bgs = ["#" + h + h + h, "#" + h + "0000", "#00" + h + "00", "#0000" + h];
+        for (const b of bgs) if (C.contrast(C.fixContrast(c, b), b) < C.CONTRAST_MIN) bad.push([c, b]);
+      }
+      ok("대비 보정: 회색·원색 바탕 훑기에서 결과는 늘 CONTRAST_MIN 이상", bad.length === 0, bad.slice(0, 5));
+      // 배경색 — 공백 있는 rgb()/rgba(), background 단축 속성
+      const w2 = world(), o2 = await openWb(w2, w2.W.memoryStore());
+      pasteText(w2, { "text/plain": "색 글자 초록", "text/html": '<span style="color: #ff0000; background-color: rgb(0, 0, 255)">색 글자</span> <span style="background: rgba(0, 128, 0, 0.5) none repeat">초록</span>' }); frames(w2, 1);
+      const r = txts(o2.D.engine)[0];
+      ok("배경색: background-color 의 공백 있는 rgb() 를 지킨다(글자 색도 그대로)", r && r.kind === "rich" && r.spans.some(s => s.bg === "#0000ff" && s.c === "#ff0000"), r && r.spans);
+      ok("배경색: background 단축 속성의 공백 있는 rgba() 를 색으로 읽는다", r && r.spans.some(s => s.bg === "#008000"), r && r.spans);
+      await w2.W.close();
+    }
+
+    // 호스트 format — 칠하기·없음·실패·시한·틀린 조각, 되돌려도 칠한 채
+    {
+      const run = async (fmt, src) => {
+        const w = world(), store = w.W.memoryStore();
+        w.win.ItdaWhiteboardHost = { store, format: fmt };
+        const p = w.W.open({}); await settle(); frames(w, 2);
+        const root = surfaceOf(w), D = w.W.debug();
+        pasteText(w, { "text/plain": src || "```go\nfunc f() {}\n```" }); frames(w, 1);
+        await settle(10); frames(w, 1);
+        return { w, root, D, t: txts(D.engine)[0], p };
+      };
+      const reqs = [];
+      const a = await run(req => { reqs.push(req); return { lang: "go", spans: [{ n: 4, k: "hl-kd" }] }; });
+      ok("format: code 글상자를 붙이면 호스트에 kind·lang·src 만 넘긴다", reqs.length === 1 && JSON.stringify(reqs[0]) === JSON.stringify({ kind: "code", lang: "go", src: "func f() {}" }), reqs);
+      ok("format: 받은 조각으로 칠한다(파일에도 실린다)", a.t.spans.length === 1 && a.t.spans[0].k === "hl-kd" && JSON.parse(a.w.C.serialize(Object.assign(a.D.engine.board(), { name: "" }))).texts[0].spans[0].k === "hl-kd", a.t.spans);
+      undoKey(a.w); redoKey(a.w); frames(a.w, 1);
+      ok("format: 되돌렸다 다시 해도 칠한 채(되돌리기 단계를 만들지 않는다)", txts(a.D.engine)[0].spans.length === 1);
+      await a.w.W.close();
+      const b = await run(undefined);
+      ok("format: 호스트에 format 이 없으면 칠하지 않은 채", b.t && b.t.kind === "code" && b.t.spans.length === 0);
+      await b.w.W.close();
+      const c = await run(() => Promise.reject(new Error("x")));
+      ok("format: 호스트가 실패하면 칠하지 않은 채", c.t && c.t.spans.length === 0);
+      await c.w.W.close();
+      const d = await run(() => ({ spans: [{ n: 999, k: "hl-k" }] }));
+      ok("format: 틀린 조각(원문보다 길다)은 버린다", d.t && d.t.spans.length === 0);
+      await d.w.W.close();
+      const e = await run(() => new Promise(() => {}));
+      advance(e.w, 3100); await settle(10);
+      ok("format: 시한(3초)을 넘기면 칠하지 않은 채 — 판은 그대로 쓴다", e.t && e.t.spans.length === 0 && e.D.engine.texts.size === 1);
+      await e.w.W.close();
+      // md 를 고치면 다시 칠한다
+      const mreqs = [];
+      const m = await run(req => { mreqs.push(req.kind + ":" + req.src); return { spans: [{ n: 1, k: "md-mark" }] }; }, "# 제목\n- 하나\n");
+      key(m.w, null, "v", "KeyV");
+      m.D.engine.select(m.t);
+      dispatch(m.w, m.root.querySelector(".itda-wb-stage"), "dblclick", { clientX: m.t.x + 5, clientY: m.t.y + 5 });
+      typeIn(m.w, m.root, "# 고침\n- 둘\n");
+      key(m.w, edEl(m.root), "Escape", "Escape"); await settle(10); frames(m.w, 1);
+      ok("format: md 를 고치면 조각을 비우고 다시 칠한다", m.t.kind === "md" && mreqs.length === 2 && mreqs[1] === "md:# 고침\n- 둘\n" && m.t.spans.length === 1, mreqs);
+      await m.w.W.close();
+    }
+  }
+
+  // ---- 15-2. 글상자 중계·미리보기 — 중계 절의 도우미를 다시 쓴다
+  {
+    const pumpR = async (w, n) => { for (let i = 0; i < (n || 8); i++) { advance(w, 120); await settle(4); } };
+    const opsOf = list => list.flatMap(t => JSON.parse(t).ops);
+    const kinds = list => list.map(t => JSON.parse(t).k);
+    const mouse = (w, t, type, x, y) => ptr(w, t, type, { pointerId: 1, pointerType: "mouse", clientX: x, clientY: y, button: 0 });
+    const drag = (w, t, from, to) => { mouse(w, t, "pointerdown", from[0], from[1]); w.clock += 4; mouse(w, t, "pointermove", (from[0] + to[0]) / 2, (from[1] + to[1]) / 2); w.clock += 4; mouse(w, t, "pointermove", to[0], to[1]); mouse(w, t, "pointerup", to[0], to[1]); frames(w, 1); };
+    const txts = eng => [...eng.texts.values()].sort((a, b) => a.id - b.id);
+    const hub = (w, o) => {
+      const H = { got: [], viewer: null, applied: [] };
+      const ro = { send: t => { H.got.push(t); if (H.viewer) H.applied.push(H.viewer.apply(t)); return ""; }, image: () => undefined };
+      if (o && "max" in o) ro.max = o.max;
+      H.h = w.W.relay(ro);
+      return H;
+    };
+    const viewerOf = (vw, H) => { const m = vw.doc.createElement("div"); vw.body.appendChild(m); const v = vw.W.viewer({ mount: m, image: () => null }); H.viewer = v; return v; };
+    const sameT = (w, D, V) => {
+      const C = w.C, exp = C.parse(C.serialize(Object.assign(D.engine.board(), { name: "" }))).board.texts, got = V.debug().board().texts.map(t => C.checkText(t.x, t.y, t.w, t.fs, t.kind, t.lang, t.theme, t.src, t.spans));
+      const a = JSON.stringify(exp.map(C.textOut)), b = JSON.stringify(got.map(t => (typeof t === "string" ? t : C.textOut(t))));
+      let d = 0;
+      while (d < a.length && a[d] === b[d]) d++;
+      return { ok: a === b, at: d, a: a.slice(Math.max(0, d - 80), d + 160), b: b.slice(Math.max(0, d - 80), d + 160) };
+    };
+    const sameOk = (name, w, D, V) => { const r = sameT(w, D, V); ok(name, r.ok, r); };
+    const pasteText = (w, data) => dispatch(w, focused(w), "paste", { clipboardData: { items: [], files: [], getData: t => data[t] || "" } });
+    {
+      const w = world(), store = w.W.memoryStore();
+      const { root, stage, D } = await openWb(w, store);
+      const vw = world(), H = hub(w), V = viewerOf(vw, H);
+      await pumpR(w);
+      const n0 = H.got.length;
+      pasteText(w, { "text/plain": "중계 글상자", "text/html": '<b>중계</b> 글상자' }); frames(w, 1);
+      await pumpR(w);
+      const add = opsOf(H.got.slice(n0));
+      ok("중계: 글상자를 넣으면 t 연산 하나", add.length === 1 && add[0][0] === "t" && add[0][9] === "중계 글상자" && add[0][10][0].b === 1, add);
+      sameOk("왕복: 글상자 넣기(서식 조각까지)", w, D, V);
+      const t = txts(D.engine)[0], n1 = H.got.length;
+      drag(w, stage, [t.x + 5, t.y + 5], [t.x + 205, t.y + 105]);
+      await pumpR(w);
+      const mv = opsOf(H.got.slice(n1));
+      ok("중계: 옮기기는 tg(자리·폭만)", mv.length === 1 && mv[0][0] === "tg" && mv[0][1] === add[0][1], mv);
+      sameOk("왕복: 글상자 옮기기", w, D, V);
+      const n2 = H.got.length;
+      D.engine.editText(t, { src: "고친 중계 글", spans: [], kind: "plain", lang: "", theme: "" }); frames(w, 1);
+      await pumpR(w);
+      const ed = opsOf(H.got.slice(n2));
+      ok("중계: 고치기는 t(같은 id 를 바꾼다)", ed.length === 1 && ed[0][0] === "t" && ed[0][1] === add[0][1] && ed[0][9] === "고친 중계 글", ed);
+      sameOk("왕복: 글상자 고치기", w, D, V);
+      const n3 = H.got.length;
+      D.engine.select(t); key(w, null, "Delete", "Delete"); frames(w, 1);
+      await pumpR(w);
+      const rm = opsOf(H.got.slice(n3));
+      ok("중계: 지우기는 tx", rm.length === 1 && rm[0][0] === "tx" && rm[0][1][0] === add[0][1], rm);
+      ok("왕복: 글상자 지우기 — 뷰어에도 없다", V.debug().board().texts.length === 0);
+      key(w, null, "z", "KeyZ", { metaKey: true }); frames(w, 1);
+      await pumpR(w);
+      sameOk("왕복: 되돌린 글상자", w, D, V);
+      // reset — 새 뷰어가 붙어 판 전체를 받는다(그림 뒤 글상자)
+      await w.W.close();
+      await pumpR(w);
+      const o2 = await openWb(w, store);
+      await pumpR(w);
+      const lastReset = H.got.map(x => JSON.parse(x)).filter(b => b.k === "reset").pop();
+      ok("중계: 판을 다시 열면 reset 에 글상자가 실린다", lastReset && lastReset.ops.some(op => op[0] === "t"), lastReset && lastReset.ops.map(op => op[0]));
+      sameOk("왕복: reset 의 글상자", w, o2.D, V);
+      await w.W.close();
+    }
+    // 큰 글상자는 t + ta 여럿으로 나눈다(max 를 작게) — 뷰어에서 같은 원문·조각
+    {
+      const w = world(), store = w.W.memoryStore();
+      const { D } = await openWb(w, store);
+      const vw = world(), H = hub(w, { max: 9000 }), V = viewerOf(vw, H);
+      await pumpR(w);
+      const n0 = H.got.length;
+      const body = Array.from({ length: 800 }, (_, i) => "줄 " + i + " 😀 가나다라마바사").join("\n");
+      const html = "<p>" + body.split("\n").map((l, i) => (i % 3 ? l : "<b>" + l + "</b>")).join("<br>") + "</p>";
+      pasteText(w, { "text/plain": body, "text/html": html }); frames(w, 1);
+      await pumpR(w, 30);
+      const ops = opsOf(H.got.slice(n0));
+      ok("중계: 큰 글상자는 t 하나와 ta 여럿으로 나뉜다(묶음마다 상한 안)", ops[0][0] === "t" && ops.filter(o => o[0] === "ta").length >= 2 && H.got.slice(n0).every(x => w.C.utf8Len(x) <= 9000), [ops.map(o => o[0]).join().slice(0, 80), H.got.slice(n0).map(x => w.C.utf8Len(x))]);
+      sameOk("왕복: 나눈 큰 글상자(원문·조각·이모지 서로게이트)", w, D, V);
+      ok("뷰어: 나눈 연산을 모두 받아들였다(resync 없음)", H.applied.every(x => x === true), H.applied);
+      await w.W.close();
+    }
+    // 뷰어 — 받은 값 검사·상한으로 버린 글상자의 뒤따르는 ta·tg 는 같이 버린다(resync 를 되풀이하지 않는다)·없는 글상자의 ta 는 resync
+    {
+      const vw = world(), C = vw.C, H = { imgs: new Map() };
+      const m = vw.doc.createElement("div"); vw.body.appendChild(m);
+      const V = vw.W.viewer({ mount: m, image: () => null });
+      const tOp = (id, src) => ["t", id, 0, id * 100, 300, 20, "plain", "", "", src, []];
+      const batch = (k, ops) => JSON.stringify({ v: 1, k, ops });
+      C.LIMIT.texts = 1;
+      const r1 = V.apply(batch("reset", [["h", "판", "dark"], tOp(1, "하나"), tOp(2, "둘"), ["ta", 2, "더", []]]));
+      const r2 = V.apply(batch("", [["tg", 2, 10, 10, 300, 20]]));
+      ok("뷰어: 글상자 수 상한을 넘는 t 는 버리고, 그 id 의 ta·tg 도 어긋남 없이 버린다", r1 === true && r2 === true && V.debug().board().texts.length === 1 && V.debug().board().texts[0].src === "하나", [r1, r2, V.debug().board().texts.length]);
+      C.LIMIT.texts = 1000;
+      ok("뷰어: 없는 글상자를 잇는 ta 는 resync", V.apply(batch("", [["ta", 9, "x", []]])) === "resync");
+      ok("뷰어: 틀린 글상자 연산(모르는 kind)은 묶음째 버린다", V.apply(batch("reset", [tOp(1, "x").map((v, i) => (i === 6 ? "html" : v))])) === false);
+      V.close();
+    }
+    // 미리보기 — 목록의 미리보기에 글상자도 그린다
+    {
+      const w = world(), C = w.C, store = w.W.memoryStore();
+      await store.create(""); await store.save("wb1", C.serialize({ name: "글만", bg: "dark", view: { x: 0, y: 0, z: 1 }, strokes: [], images: [], texts: [{ x: 0, y: 0, w: 300, fs: 20, kind: "plain", src: "미리보기 글" }] }));
+      await store.create(""); await store.save("wb2", C.serialize({ name: "빈 판", bg: "dark", view: { x: 0, y: 0, z: 1 }, strokes: [] }));
+      const { root } = await openWb(w, store, { id: "wb2" });
+      click(w, btn(root, "list")); await settle(30); frames(w, 2);
+      const pics = w.canvases.filter(c => c.ctx && c.ctx.texts.some(x => x.s.includes("미리보기"))); // 미리보기는 따로 그린 canvas 를 목록 칸에 옮긴다(blit)
+      ok("미리보기: 글상자만 있는 판도 미리보기에 글을 그린다", pics.length >= 1 && root.querySelectorAll(".itda-wb-thumb").length === 2, pics.length);
       await w.W.close();
     }
   }
