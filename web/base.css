@@ -140,15 +140,15 @@
   /* 슬라이드 글자 배율(itda-hyve#430) — 아래 --slide-*-size 글자 토큰과 슬라이드의 고정 pt 글자에 쓰는 자리(.page.slide 쪽)에서 곱한다.
      여백(--slide-pad-*)은 곱하지 않는다. frontmatter slides.font-scale 이 있으면 slides.js build 가 슬라이드마다 그 값으로 덮는다 */
   --slide-scale: 0.9;
-  --slide-text-size: 14pt;
+  --slide-text-size: 17pt;
   --slide-line-height: 1.45;
   --slide-title-size: 33pt;
   --slide-title-color: var(--ink);
   --slide-section-size: 48pt;
   --slide-cover-size: 50pt;
-  --slide-table-size: 14pt;
+  --slide-table-size: 15pt;
   --slide-code-size: 14pt;
-  --slide-lead-size: 17pt;
+  --slide-lead-size: 20pt;
   --slide-bg: var(--paper);
   /* 배경 그림 .full .fill 의 스크림(itda-hyve#569) — 바탕 색 + 위·아래를 더 어둡게 하는 안쪽 그림자. 반투명 linear-gradient 는 슬라이드 PDF(WKWebView
      createPDF)에서 불투명 검정으로 찍혀(2026-11-02 실측) 그라데이션 대신 그림자로 아래쪽 어두운 그라데이션을 낸다 */
