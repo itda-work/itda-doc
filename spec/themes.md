@@ -240,15 +240,15 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 | `--slide-pad-top` | 슬라이드 위 여백 | `22pt` |
 | `--slide-pad-bottom` | 슬라이드 아래 여백(번호 자리 포함) | `26pt` |
 | `--slide-scale` | 슬라이드 글자 배율 — 아래 `--slide-*-size` 에 곱한다. frontmatter `slides.font-scale`(0.6~1.5)이 문서마다 바꾼다 | `0.9` |
-| `--slide-text-size` | 슬라이드 본문 글자 크기(문서의 `--text-size` 대신) | `23pt` |
+| `--slide-text-size` | 슬라이드 본문 글자 크기(문서의 `--text-size` 대신) | `14pt` |
 | `--slide-line-height` | 슬라이드 줄 간격 | `1.45` |
 | `--slide-title-size` | 슬라이드 제목 크기 | `33pt` |
 | `--slide-title-color` | 슬라이드 제목 색 | `var(--ink)` |
 | `--slide-section-size` | 구역 슬라이드 제목 크기. 글 쪽이 좁은 분할은 base 가 줄인다(`split=2:1` 30pt, `3:1` 22pt) | `48pt` |
 | `--slide-cover-size` | 제목 슬라이드의 문서 제목 크기 | `50pt` |
-| `--slide-table-size` | 슬라이드의 표 글자 | `16pt` |
+| `--slide-table-size` | 슬라이드의 표 글자 | `14pt` |
 | `--slide-code-size` | 슬라이드의 코드 글자 | `14pt` |
-| `--slide-lead-size` | 슬라이드의 요약문(lead) 글자 | `27pt` |
+| `--slide-lead-size` | 슬라이드의 요약문(lead) 글자 | `17pt` |
 | `--slide-bg` | 슬라이드 바탕 | `var(--paper)` |
 | `--slide-scrim` | 배경 그림 `{.full .fill}` 위에 덮는 스크림 바탕 — 글이 읽히게 그림을 어둡게. 색 하나로 둔다(반투명 `linear-gradient` 는 슬라이드 PDF 에서 불투명 검정으로 찍힌다 — 2026-11-02 macOS 슬라이드 PDF 실측) | `rgba(0, 0, 0, 0.4)` |
 | `--slide-scrim-shade` | 스크림의 위·아래를 더 어둡게 하는 안쪽 그림자(`box-shadow` 값, 없애려면 `none`) | `inset 0 -260px 220px -60px rgba(0, 0, 0, 0.6), inset 0 160px 140px -60px rgba(0, 0, 0, 0.35)` |
