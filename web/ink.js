@@ -1,5 +1,7 @@
 // 판서 — 슬라이드 발표(present.js) 위의 레이저·펜·형광펜·지우개·되돌리기·전부 지우기·도구 막대.
 // 판서는 메모리에만 있고 md 원문·저장 상태를 건드리지 않는다. 발표 슬라이드는 복제본이라 모델은 DOM 밖에(슬라이드 번호 + 설계 px) 둔다 — 공유 중계(relay)가 그대로 쓴다.
+// 보관: 호스트가 dump(key) 로 판서를 JSON 글로 꺼내고 load(key, json) 으로 되살린다(아래 「꺼내기·되살리기」). 어디에 둘지는 호스트 몫이다 — 이 파일은 쓰지 않는다.
+//   언제 꺼낼지는 watch(key, fn) 가 알린다(보이는 목록이 바뀐 뒤 — 입력 이벤트로 짐작하지 않는다).
 // 획 모양(경로·색·바탕 밝기)은 inkshape.js 에 있다 — 공유 보는 화면과 같은 규칙이다.
 // 중계: relay 로 나가는 길을 이으면 모델을 바꿀 때마다 연산을 낸다. 공유·DOM 을 모른다 — 잇지 않으면 연산을 만들지 않는다(공유가 꺼져 있으면 비용이 없다).
 // 받아 그리기: view 가 그 연산·레이저를 받아 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)의 슬라이드에 같은 층·같은 경로로 그린다(itda-doc#108).
@@ -34,7 +36,9 @@
   // ---- 모델: 슬라이드 번호 → 획 목록. 획은 {id(그 판서 안 번호), tool: "pen"|"hl", color(팔레트 번호), width(0~2), pts[x,y,…], press[0~1,…]|null, box[x0,y0,x1,y1]}.
   // 되돌리기는 조작 전후의 목록(획 참조 — 복사가 아니다)을 쥔다. 추가·지우개·전부 지우기가 같은 꼴이다.
   // live·wiped 는 지금 그리는 획·지우개다(attach — reset 이 본다), out 은 나가는 길(relay), notice·paint 는 도구 막대에 남기는 중계 알림이다.
-  function newBook() { return { pages: new Map(), strokes: 0, points: 0, nextId: 1, live: null, wiped: null, out: null, notice: "", paint: null }; }
+  // host 는 붙은 발표(attach)의 {settle, redraw} 다 — load 가 판서를 갈아 끼울 때 진행 중인 입력을 확정하고 층을 다시 그린다.
+  // watch 는 그 판서의 보이는 목록이 바뀌면 부를 함수들이다(watch — 아래 「꺼내기·되살리기」).
+  function newBook() { return { pages: new Map(), strokes: 0, points: 0, nextId: 1, live: null, wiped: null, out: null, notice: "", paint: null, host: null, watch: new Set(), told: false }; }
   function pageOf(book, i) {
     let p = book.pages.get(i);
     if (!p) { p = { list: [], undo: [], redo: [] }; book.pages.set(i, p); }
@@ -46,6 +50,16 @@
     book.strokes += list.length - p.list.length;
     book.points += pointsIn(list) - pointsIn(p.list);
     p.list = list;
+    touched(book);
+  }
+  // touched 는 watch 에 알린다 — 지금 하던 일(획 확정·되돌리기·지우기)이 끝난 뒤 한 번(같은 차례의 바뀜은 하나로 합친다). 함수의 예외는 삼킨다.
+  function touched(book) {
+    if (book.told || !book.watch.size) return;
+    book.told = true;
+    Promise.resolve().then(() => {
+      book.told = false;
+      for (const f of [...book.watch]) try { f(); } catch (e) { /* 호스트 함수의 예외가 판서를 멈추지 않게 */ }
+    });
   }
   function commit(book, i, list) {
     const p = pageOf(book, i);
@@ -246,6 +260,76 @@
     if (book.paint) book.paint();
     wakeOut(book, o);
     return { close: () => { if (book.out === o) closeOut(book); } };
+  }
+
+  // ---- 꺼내기·되살리기(dump·load). 호스트가 판서를 발표 밖에 두었다가 같은 문서를 다시 발표할 때 되살린다.
+  // 꼴: {"v": 1, "pages": [{"at": 장, "strokes": [{"tool": "pen"|"hl", "color": 팔레트 번호, "width": 0~2, "pts": [x,y,…], "press": [0~1,…]|null}, …]}, …]}
+  //   · 장은 번호 차례이고 획이 있는 장만 싣는다. 획은 그 장 목록의 그리는 차례다. 좌표는 설계 px 다.
+  //   · 장마다 지금 보이는 획만 담는다 — 되돌리기·다시 실행 칸은 담지 않는다. 되돌리기 칸은 지운 획까지 쥐어 크기가 끝없이 늘 수 있고, 되살린 뒤
+  //     「되돌리기」 가 다른 발표에서 그은 획을 걷어 내면 사람이 기대하는 차례와 다르다. 되살린 판서는 되돌리기가 빈 채로 시작한다.
+  //   · 획 id·진행 중인 획·지우개 중인 목록은 담지 않는다(진행 중인 획은 끝난 뒤의 dump 가 담는다 — 지우개 중이면 지우기 전 목록이다).
+  // load 는 모두 맞을 때만 바꾼다: 모르는 판(v)·깨진 JSON·모양이 틀린 장이나 획·겹친 장·상한(LIMIT — 문서 합계)을 넘는 판서면 아무것도 바꾸지 않고 false 다.
+  // 받는 값의 범위는 받아 그리기(view)와 같다(vLook·vCoords·vWeights). 바꾸면 그 키의 판서 전체를 갈아 끼우고(빈 pages 면 비운다) 되돌리기 칸을 비운다.
+  //   · 발표에 붙어 있으면(attach) 진행 중인 입력을 거기까지 확정한 뒤 갈아 끼우고 층을 다시 그린다.
+  //   · 중계(relay)가 이어져 있으면 다음 묶음을 reset(지금 상태 전체)으로 보낸다 — 보는 쪽 화면도 같아진다.
+  //   · 그 키의 미리보기 층(preview)이 붙어 있으면 뗀다 — 다시 그리려면 호스트가 preview 를 다시 부른다.
+  // watch(key, fn) 는 그 키의 보이는 목록이 바뀔 때마다 fn() 을 부른다 — 획 확정(떼기·취소·포인터 캡처를 잃음 모두)·지우개·전부 지우기·되돌리기·
+  // 다시 실행·load. 입력 이벤트가 아니라 모델이 바뀐 뒤라 호스트가 저장 때를 잡는 데 쓴다. 같은 차례의 바뀜은 한 번으로 합쳐 다음 마이크로태스크에
+  // 부른다. 돌려준 close 로 그만 받는다.
+  function watch(key, fn) {
+    if (!key || typeof fn !== "function") return { close() {} };
+    const book = bookFor(key), f = () => fn();
+    book.watch.add(f);
+    return { close: () => { book.watch.delete(f); } };
+  }
+  const DUMP_V = 1;
+  function dump(key) {
+    const book = key ? books.get(key) : null, pages = [];
+    if (book) {
+      for (const i of [...book.pages.keys()].sort((a, b) => a - b)) {
+        const list = book.pages.get(i).list;
+        if (list.length) pages.push({ at: i, strokes: list.map(s => ({ tool: s.tool, color: s.color, width: s.width, pts: s.pts, press: s.press || null })) });
+      }
+    }
+    return JSON.stringify({ v: DUMP_V, pages });
+  }
+  function load(key, json) {
+    if (!key || typeof json !== "string" || json.length > V_CHARS) return false;
+    let d;
+    try { d = JSON.parse(json); } catch (e) { return false; }
+    if (!d || typeof d !== "object" || d.v !== DUMP_V || !Array.isArray(d.pages)) return false;
+    const next = new Map();
+    let strokes = 0, points = 0;
+    for (const pg of d.pages) {
+      if (!pg || typeof pg !== "object" || !vInt(pg.at, V_PAGE) || next.has(pg.at) || !Array.isArray(pg.strokes)) return false;
+      const list = [];
+      for (const s of pg.strokes) {
+        if (!s || typeof s !== "object" || !vLook(s.tool, s.color, s.width) || !vCoords(s.pts) || !s.pts.length) return false;
+        const n = s.pts.length / 2;
+        if (s.press != null && !vWeights(s.press, n)) return false;
+        strokes++;
+        points += n;
+        if (strokes > LIMIT.strokes || points > LIMIT.points) return false;
+        list.push({ id: 0, tool: s.tool, color: s.color, width: s.width, pts: s.pts.slice(), press: s.press ? s.press.slice() : null, box: boxOf(s.pts) });
+      }
+      next.set(pg.at, list);
+    }
+    const book = bookFor(key);
+    if (book.host) book.host.settle();
+    book.pages.clear();
+    book.strokes = book.points = 0;
+    for (const [i, list] of next) {
+      if (!list.length) continue;
+      for (const s of list) s.id = book.nextId++;
+      book.pages.set(i, { list, undo: [], redo: [] });
+      book.strokes += list.length;
+      book.points += pointsIn(list);
+    }
+    if (book.out) { book.out.stale = true; wakeOut(book, book.out); }
+    if (book.host) book.host.redraw();
+    if (shownKey === key) preview("", []);
+    touched(book);
+    return true;
   }
 
   // ---- 받아 그리기(view — itda-doc#108). 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)이 relay 의 묶음·레이저를 받아 슬라이드 위에 그린다.
@@ -1044,6 +1128,7 @@
       cancel();
       emitLaser(book, null);
       book.paint = null;
+      if (book.host === host) book.host = null;
       press = null;
       pointer = null;
       for (const [t, f] of on) root.removeEventListener(t, f);
@@ -1054,6 +1139,18 @@
 
     for (const i of book.pages.keys()) if (pageOf(book, i).list.length) sync(i);
     book.paint = () => setNote(note === RELAY_NOTE ? "" : note);
+    // host 는 load(꺼내기·되살리기)가 부른다 — 갈아 끼우기 전에 진행 중인 입력을 확정하고, 뒤에 층(그린 장·새 판서의 장)을 모델에 맞춘다
+    const host = {
+      settle,
+      redraw() {
+        const at = new Set([...layers.keys(), ...book.pages.keys()]);
+        paths.clear();
+        for (const i of at) if (layers.has(i) || pageOf(book, i).list.length) sync(i);
+        setNote("");
+        paintBar();
+      },
+    };
+    book.host = host;
     setNote("");
     paintBar();
     // setPenOnly 는 펜만 판서를 켜고 끈다(present.js setPenOnly 가 부른다). 진행 중인 입력은 끊지 않는다(notPen).
@@ -1062,5 +1159,5 @@
       setPenOnly: b => { penOnly = !!b; }, penOnly: () => penOnly };
   }
 
-  window.ItdaInk = { LIMIT, COLORS, WIDTHS, HL_SKIP, newBook, pageOf, room, commit, undo, redo, bookFor, drop, preview, relay, view, pathOf, filled, hits, parseColor, luminance, slideDark, attach };
+  window.ItdaInk = { LIMIT, COLORS, WIDTHS, HL_SKIP, newBook, pageOf, room, commit, undo, redo, bookFor, drop, preview, dump, load, watch, relay, view, pathOf, filled, hits, parseColor, luminance, slideDark, attach };
 })();

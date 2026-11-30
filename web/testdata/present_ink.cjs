@@ -1538,6 +1538,79 @@ async function mirrorCases() {
   lw.H.stop();
   await repeatCases(pump);
   await laserTurnCases(pump);
+  await keepRelayCases(pump);
+  await watchCases();
+}
+// 17-3. 바뀜 알림(ink.js watch): 보이는 목록이 바뀐 뒤 한 번 — 획 확정(떼기·포인터 캡처를 잃음)·되돌리기·다시 실행·load. 진행 중인 획·도구 바꾸기는 알리지 않는다.
+async function watchCases() {
+  const w = world(), { I, P } = w, tick = () => new Promise(ok => setTimeout(ok, 0));
+  let n = 0;
+  open(w, { inkKey: "keep-w" });
+  const h = I.watch("keep-w", () => n++);
+  I.watch("keep-w", () => { throw new Error("호스트 오류"); }); // 예외는 다른 함수·판서를 멈추지 않는다
+  key(w, "p", "KeyP");
+  await tick();
+  ok("바뀜 알림: 도구를 켜기만 하면 알리지 않는다", n === 0, n);
+  fire(P.slides[0], "pointerdown", { buttons: 1, clientX: 100, clientY: 100 });
+  fire(P.slides[0], "pointermove", { buttons: 1, clientX: 140, clientY: 120 });
+  await tick();
+  ok("바뀜 알림: 진행 중인 획은 알리지 않는다", n === 0, n);
+  fire(P.slides[0], "lostpointercapture", { clientX: 140, clientY: 120 });
+  await tick();
+  ok("바뀜 알림: 포인터 캡처를 잃어 확정한 획도 알린다(떼기 없음)", n === 1 && JSON.parse(I.dump("keep-w")).pages.length === 1, { n, d: I.dump("keep-w") });
+  drag(w, P.slides[0], line(100, 300, 4));
+  drag(w, P.slides[0], line(100, 400, 4));
+  ok("바뀜 알림: 알림은 다음 마이크로태스크다(그 자리에서 부르지 않는다)", n === 1, n);
+  await tick();
+  ok("바뀜 알림: 같은 차례의 바뀜 둘은 한 번으로 합친다", n === 2, n);
+  key(w, "z", "KeyZ", { metaKey: true });
+  await tick();
+  key(w, "z", "KeyZ", { metaKey: true, shiftKey: true });
+  await tick();
+  ok("바뀜 알림: 되돌리기·다시 실행도 알린다", n === 4, n);
+  ok("바뀜 알림: load 도 알린다", I.load("keep-w", JSON.stringify({ v: 1, pages: [] })) === true && (await tick(), n === 5), n);
+  h.close();
+  drag(w, P.slides[0], line(100, 500, 4));
+  await tick();
+  ok("바뀜 알림: close 뒤에는 알리지 않는다", n === 5 && JSON.parse(I.dump("keep-w")).pages.length === 1, n);
+  ok("바뀜 알림: 키가 없으면 아무것도 하지 않는다", typeof I.watch("", () => n++).close === "function" && typeof I.watch("keep-w", null).close === "function");
+  w.H.stop();
+}
+// 17-2. 꺼내기·되살리기와 중계(ink.js 「꺼내기·되살리기」): 청중이 붙은 동안 load 하면 다음 묶음이 reset 이고, 청중 화면이 발표자와 같아진다.
+async function keepRelayCases(pump) {
+  const src = world();
+  open(src, { inkKey: "keep-src" });
+  key(src, "p", "KeyP");
+  src.H.next();
+  drag(src, src.P.slides[1], line(100, 300, 6));
+  src.H.next();
+  drag(src, src.P.slides[2], line(200, 200, 4));
+  const saved = src.I.dump("keep-src");
+  src.H.stop();
+  const pw = world(), aw = world(), sent = [];
+  open(pw, { inkKey: "keep-relay" });
+  aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+  key(pw, "p", "KeyP");
+  drag(pw, pw.P.slides[0], line(100, 500, 5)); // 되살리기 전에 그은 획 — 갈아 끼우면 사라진다
+  pw.I.relay("keep-relay", { ink: j => { sent.push(j); aw.H.inkView().apply(j); return ""; }, laser() {} });
+  await pump();
+  sent.length = 0;
+  ok("보관·중계: load 가 참이다", pw.I.load("keep-relay", saved) === true);
+  await pump();
+  runRaf(aw);
+  ok("보관·중계: load 뒤 다음 묶음은 reset 이다", sent.length >= 1 && JSON.parse(sent[0]).k === "reset", sent.map(j => JSON.parse(j).k));
+  ok("보관·중계: 청중 화면이 발표자와 같다(모든 장)", JSON.stringify(pw.P.slides.map(inkOf)) === JSON.stringify(aw.P.slides.map(inkOf)) && inkOf(aw.P.slides[0]).length === 0 && inkOf(aw.P.slides[1]).length === 1 && inkOf(aw.P.slides[2]).length === 1,
+    { p: pw.P.slides.map(inkOf), a: aw.P.slides.map(inkOf) });
+  // 되살린 뒤 그은 획도 이어서 넘어간다(id 가 겹치지 않는다)
+  drag(pw, pw.P.slides[0], line(300, 400, 4));
+  await pump();
+  runRaf(aw);
+  ok("보관·중계: 되살린 뒤 그은 획도 청중에 같게 간다", JSON.stringify(pw.P.slides.map(inkOf)) === JSON.stringify(aw.P.slides.map(inkOf)) && inkOf(aw.P.slides[0]).length === 1);
+  // 깨진 입력은 아무것도 보내지 않는다
+  sent.length = 0;
+  ok("보관·중계: 깨진 입력은 false 이고 묶음을 보내지 않는다", pw.I.load("keep-relay", "{") === false && (await pump(), sent.length === 0), sent);
+  pw.H.stop();
+  aw.H.stop();
 }
 // 2회차 리뷰 [1]: 레이저가 꺼짐(-1)을 거쳐 장을 넘긴 뒤 새 장의 첫 점에, 앞 장의 꼬리를 잇지 않는다 — 실제 attach → relay → view.
 async function laserTurnCases(pump) {
@@ -1911,6 +1984,75 @@ async function repeatCases(pump) {
   H.setBlack(true); H.setBlack(false);
   ok("표지 점: 보드 발표의 검은 화면 켜고 끄기에도 생기지 않는다", !rootOf(w).querySelector(".pr-note-hint"));
   H.stop();
+}
+
+// ---- 17. 꺼내기·되살리기(ink.js 「꺼내기·되살리기」): dump 는 장별 지금 획(판 번호 v)을 JSON 글로, load 는 모두 맞을 때만 그 키의 판서를 갈아 끼운다.
+{
+  const w = world(), { H, I, P } = w;
+  ok("보관: 판서가 없는 키는 빈 pages 다(책을 만들지 않는다)", I.dump("keep-none") === JSON.stringify({ v: 1, pages: [] }));
+  open(w, { inkKey: "keep-a" });
+  key(w, "p", "KeyP");
+  drag(w, P.slides[0], line(100, 300, 8));
+  drag(w, P.slides[0], [[400, 100], [420, 130], [450, 170]], { pointerType: "pen", pressure: 0.8 });
+  key(w, "h", "KeyH");
+  H.next();
+  drag(w, P.slides[1], line(100, 340, 6));
+  key(w, "z", "KeyZ", { metaKey: true }); // 되돌리기 — 형광펜이 빠진다
+  key(w, "z", "KeyZ", { metaKey: true, shiftKey: true }); // 다시 실행 — 돌아온다
+  const before = P.slides.map(inkOf);
+  const j = I.dump("keep-a"), d = JSON.parse(j);
+  ok("보관: 판 번호 1·장 번호 차례·획 있는 장만", d.v === 1 && d.pages.map(p => p.at).join() === "0,1" && d.pages[0].strokes.length === 2 && d.pages[1].strokes.length === 1, d.pages.map(p => [p.at, p.strokes.length]));
+  ok("보관: 획은 도구·색·굵기·점·필압만 담는다(id·상자·되돌리기 칸 없음)", d.pages[0].strokes.every(s => Object.keys(s).join() === "tool,color,width,pts,press") && d.pages[0].strokes[0].press === null
+    && Array.isArray(d.pages[0].strokes[1].press) && !("undo" in d.pages[0]), d.pages[0].strokes.map(s => Object.keys(s)));
+  H.stop();
+  // 다른 표면(새 world — 새로 띄운 앱)에서 되살리기: 발표 전에 load → 시작하면 같은 층이 그려진다
+  const w2 = world();
+  ok("보관: 새 표면에서 load 는 참이다", w2.I.load("keep-a", j) === true);
+  ok("보관: 되살린 판서를 다시 꺼내면 같은 글이다(왕복)", w2.I.dump("keep-a") === j);
+  open(w2, { inkKey: "keep-a" });
+  ok("보관: 다시 발표하면 같은 장에 같은 경로로 그린다", JSON.stringify(w2.P.slides.map(inkOf)) === JSON.stringify(before) && before[0].length === 2, { a: before, b: w2.P.slides.map(inkOf) });
+  ok("보관: 되살린 판서는 되돌리기가 빈 채로 시작한다", w2.I.pageOf(w2.H.ink().book, 0).undo.length === 0);
+  // 되살린 뒤 그은 획은 이어지고 되돌리기도 그 획만 걷는다
+  key(w2, "p", "KeyP");
+  drag(w2, w2.P.slides[0], line(100, 600, 4));
+  key(w2, "z", "KeyZ", { metaKey: true });
+  ok("보관: 되살린 뒤의 되돌리기는 새 획만 걷는다", page(w2, 0).length === 2);
+  // 발표 중에 load — 진행 중인 획을 확정한 뒤 갈아 끼우고 층을 다시 그린다
+  fire(w2.P.slides[0], "pointerdown", { buttons: 1, clientX: 600, clientY: 500 });
+  fire(w2.P.slides[0], "pointermove", { buttons: 1, clientX: 640, clientY: 520 });
+  ok("보관: 발표 중 load(빈 판서)는 참이고 층을 비운다", w2.I.load("keep-a", JSON.stringify({ v: 1, pages: [] })) === true && w2.P.slides.every(pg => inkOf(pg).length === 0) && !w2.H.ink().drawing(),
+    w2.P.slides.map(inkOf));
+  ok("보관: 발표 중 load 뒤 막대의 되돌리기·전부 지우기가 꺼진다", (() => { const bar = rootOf(w2).querySelector(".pr-ink-bar"); return bar.kids.filter(b => b.classList.contains("pr-ink-act")).slice(0, 3).every(b => b.disabled); })());
+  ok("보관: 발표 중 load 로 다시 채운다", w2.I.load("keep-a", j) === true && JSON.stringify(w2.P.slides.map(inkOf)) === JSON.stringify(before));
+  // 깨진 입력·모르는 판·틀린 모양은 아무것도 바꾸지 않는다
+  const bad = {
+    "빈 글": "", "깨진 JSON": "{\"v\":1,", "배열": "[]", "판 없음": JSON.stringify({ pages: [] }), "모르는 판 2": JSON.stringify({ v: 2, pages: [] }), "판이 글": JSON.stringify({ v: "1", pages: [] }),
+    "pages 아님": JSON.stringify({ v: 1, pages: {} }), "장 번호 음수": JSON.stringify({ v: 1, pages: [{ at: -1, strokes: [] }] }),
+    "겹친 장": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [] }, { at: 0, strokes: [] }] }),
+    "모르는 도구": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "marker", color: 0, width: 1, pts: [1, 2], press: null }] }] }),
+    "색 범위 밖": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "pen", color: 99, width: 1, pts: [1, 2], press: null }] }] }),
+    "홀수 좌표": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "pen", color: 0, width: 1, pts: [1, 2, 3], press: null }] }] }),
+    "점 없음": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "pen", color: 0, width: 1, pts: [], press: null }] }] }),
+    "필압 수 다름": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "pen", color: 0, width: 1, pts: [1, 2, 3, 4], press: [0.5] }] }] }),
+    "글 색": JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [{ tool: "pen", color: "red", width: 1, pts: [1, 2], press: null }] }] }),
+  };
+  for (const [name, s] of Object.entries(bad)) ok("보관: " + name + " — false 이고 판서는 그대로", w2.I.load("keep-a", s) === false && w2.I.dump("keep-a") === j, name);
+  ok("보관: 글이 아닌 입력·키 없음은 false", w2.I.load("keep-a", { v: 1, pages: [] }) === false && w2.I.load("", j) === false && w2.I.dump("keep-a") === j);
+  // 상한: 문서 합계가 LIMIT 를 넘는 판서는 받지 않는다(앞 장까지 맞아도 하나도 바꾸지 않는다)
+  const big = n => ({ tool: "pen", color: 0, width: 1, pts: Array.from({ length: n * 2 }, (_, i) => i % 1000), press: null });
+  const over = JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [big(1)] }, { at: 1, strokes: [big(I.LIMIT.points)] }] });
+  ok("보관: 점 상한을 넘으면 false 이고 그대로", w2.I.load("keep-a", over) === false && w2.I.dump("keep-a") === j);
+  const many = JSON.stringify({ v: 1, pages: [{ at: 0, strokes: Array.from({ length: I.LIMIT.strokes + 1 }, () => big(1)) }] });
+  ok("보관: 획 상한을 넘으면 false", w2.I.load("keep-a", many) === false && w2.I.dump("keep-a") === j);
+  const full = JSON.stringify({ v: 1, pages: [{ at: 3, strokes: [big(I.LIMIT.points)] }] });
+  ok("보관: 상한 그대로는 받고, 없는 장(문서가 줄었다)의 판서는 모델에만 남는다", w2.I.load("keep-a", full) === true && w2.P.slides.every(pg => inkOf(pg).length === 0) && w2.I.dump("keep-a") === full);
+  w2.H.stop();
+  // 미리보기 층이 붙은 키를 load 하면 그 층을 뗀다
+  const w3 = world(), pv = [slide([]), slide([])];
+  w3.I.load("keep-p", JSON.stringify({ v: 1, pages: [{ at: 0, strokes: [big(3)] }] }));
+  ok("보관: 미리보기가 되살린 판서를 그린다", w3.I.preview("keep-p", pv, [1280, 720]) === 1);
+  w3.I.load("keep-p", JSON.stringify({ v: 1, pages: [] }));
+  ok("보관: load 하면 그 키의 미리보기 층을 뗀다", pv.every(pg => !pg.kids.some(k => k.classList.contains("ink-preview"))));
 }
 
 mirrorCases().then(() => console.log("PRESENT INK DONE cases=" + cases + " failed=" + failed), e => { console.log("실패 거울 시험 예외 — " + (e && e.stack)); process.exit(1); });
