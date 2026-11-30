@@ -49,7 +49,9 @@
   --link: #8fe9f4; --link-hover-ink: #ffffff; --link-hover-bg: #123039; --link-hover-line: #57dbea;
   --slide-title-color: #ebc66f;
   --table-head-bg: #133944; --table-head-ink: #8fe9f4; --table-border: #24505a; --table-stripe: #0f2229;
-  --code-bg: #0f2229; --code-com: #9db4b8; --quote-bar: #ebc66f; --quote-bg: #11252e; --quote-border: #24505a; --quote-ink: #ece4cf;
+  --code-bg: #0f2229; --code-kw: #ff9d42; --code-str: #7fdc8f; --code-com: #9db4b8; --code-num: #ebc66f; --code-fn: #8fe9f4; --code-type: #c9a5ff; --code-op: #f4a5a5;
+  --code-diff-add: #173d2c; --code-diff-del: #472029; --code-title-fg: #9db4b8; --code-title-line: #24505a; --code-hl-bg: #3a3418; --code-hl-bar: #ebc66f;
+  --quote-bar: #ebc66f; --quote-bg: #11252e; --quote-border: #24505a; --quote-ink: #ece4cf;
   --box-bg: #11252e; --box-border: 1pt solid #24505a; --lead-bar: 3pt solid #ebc66f;
   --img-border: 1.5pt solid #2f6f7a; --caption-color: #9db4b8;
   --dlg-bg: #07121a; --dlg-line: #b59a58; --dlg-ink: #f3ecd8; --dlg-name-bg: #ebc66f; --dlg-name-ink: #1b1408; --dlg-arrow: #ff9d42;
