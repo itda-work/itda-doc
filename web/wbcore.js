@@ -20,6 +20,16 @@
 //   · 읽을 때 검증한다(parse): format·v(1 이상 정수), 배열·숫자 유한성, 색 번호 범위, 점 배열 길이(3 의 배수, 3 이상), 좌표·굵기 범위,
 //     획 수·점 수 상한(LIMIT — 넘으면 읽기를 거부한다), 그림(images — 배열, 좌표 범위·w·h 범위·mime 은 둘만·data 는 base64 글자만·수와 바이트 합 상한).
 //     틀리면 { ok: false, error } 이고 판을 열지 않는다. 그림을 디코드할 수 있는가는 보지 않는다(표면이 판을 열 때 디코드하고, 안 되면 자리 표시로 둔다).
+//   · texts 는 판에 붙인 글상자다(화이트보드 글상자 기획) — 넣은 차례(앞이 아래)이고, 그림 위·획 아래에 그린다. 글상자가 없으면 키를 쓰지 않는다
+//     (글상자 없는 판의 본문은 이 키를 더하기 전과 바이트까지 같다 — 옛 판(앱)은 이 키를 모르는 키로 extra 에 담아 다시 쓴다).
+//     { "x", "y", "w", "fs", "kind": "plain"|"code"|"md"|"rich", "lang"?, "theme"?, "src", "spans"? }
+//     x·y 는 왼쪽 위(좌표 범위 안), w 는 판 단위 폭(IMG_MIN~COORD_MAX — 글은 이 폭에서 줄을 바꾼다), fs 는 판 단위 글자 크기(FS_MIN~FS_MAX).
+//     lang 은 코드 언어(LANG_RE — 글자·숫자·+#._- 32자까지), theme 은 글상자별 테마 이름(THEME_RE — 없으면 판 배경을 따르는 기본, 모르는 이름도 기본으로 그린다).
+//     src 는 원문(UTF-16 TEXT_MAX(2만) 글자까지). spans 는 원문 앞에서부터의 서식 조각 [{ "n": 글자 수(UTF-16, 1 이상), "k"?, "c"?, "bg"?, "f"?, "z"?, "b"?, "i"?, "u"?, "s"? }]
+//     이다 — n 의 합은 src 길이 이하(나머지는 서식 없음). k 는 토큰 종류(KIND_RE — 코드는 chroma 의 hl-*, md 는 md-*, 테마 무관 분류명),
+//     c·bg 는 글자·바탕 색(#rrggbb 소문자), f 는 글꼴 이름 목록(FONT_RE — 100자까지, 그 기기에 없으면 대체 글꼴), z 는 글자 크기 배율(Z_SPAN 0.25~4),
+//     b·i·u·s 는 굵게·기울임·밑줄·취소선(1). 조각 수는 원문 글자 수 이하다. 글상자 수·원문 글자 합 상한은 LIMIT.texts(1000)·LIMIT.textChars(200만).
+//     쓸 때 x·y·w 는 그림과 같이, fs 는 셋째 자리로 반올림한다. 모르는 조각 키는 버린다.
 //   · 모르는 최상위 키는 버리지 않고 extra 에 담아 다시 쓴다(뒤 판이 더한 키를 옛 판이 고쳐 써도 잃지 않게). 획·그림 안의 모르는 키는 버린다.
 //   · v 가 VERSION 보다 크면 readOnly 로 연다(읽을 수 있으면 보여 주되 고쳐 쓰지 않는다 — 쓰는 쪽은 whiteboard.js).
 //   · bg 가 모르는 값이면 "dark" 로 읽는다. view 가 없으면 {0, 0, 1}, z 는 ZMIN~ZMAX 로, x·y 는 좌표 범위로 끌어 맞춘다(거부하지 않는다).
@@ -39,6 +49,12 @@
 //       ["g", id, x, y, w, h]                  그림 옮기기·크기. 없는 id 면 어긋남.
 //       ["x", [id, …]]                         그림 빼기. 없는 id 는 건너뛴다.
 //       ["v", x, y, z, W, H]                   강사의 보기(화면 왼쪽 위의 판 좌표·배율)와 화면 크기(CSS px — 정수 1~VIEW_PX).
+//       ["t", id, x, y, w, fs, kind, lang, theme, src, spans]  글상자 넣기·바꾸기(화이트보드 글상자 기획 — 값의 뜻·검사는 파일 형식 「texts」 와 같다. lang·theme 은 없으면 "").
+//                                             같은 id 가 이미 있으면 바꾼다(고치기·테마 바꾸기도 이것이다). 겹침 차례는 id 차례, 글상자는 그림 위·획 아래다.
+//       ["ta", id, src, spans]                 바로 앞의 t 에 원문·조각을 잇는다 — 한 묶음에 들지 않는 긴 글상자만 t 와 ta 여럿으로 나뉜다. 없는 id 면 어긋남.
+//       ["tg", id, x, y, w, fs]                글상자 옮기기·폭 바꾸기. 없는 id 면 어긋남.
+//       ["tx", [id, …]]                        글상자 빼기. 없는 id 는 건너뛴다.
+//     옛 뷰어는 t·ta·tg·tx 를 모르는 연산으로 건너뛴다(글상자만 보이지 않는다).
 //     획·그림의 id 는 1 이상 안전한 정수이고 한 reset 안에서만 뜻이 있다(reset 은 앞 id 를 모두 버린다). 모르는 이름의 연산은 건너뛴다(뒤 판이 더한 연산).
 //   · 읽을 때(parseBatch) 파일 형식과 같은 수치 범위(좌표·굵기·색·필압·그림 w·h·mime)를 보고, 하나라도 틀리면 그 묶음 전체를 거부한다.
 //     v 가 1 이 아니거나 k 를 모르면 거부한다(v 는 형식이 바뀔 때만 올린다). 판 상한(LIMIT)은 묶음을 적용하는 쪽이 본다(whiteboard.js viewer).
@@ -286,8 +302,12 @@
   const BGS = ["dark", "light", "grid"];
   // LIMIT 은 판 하나의 상한이다(잠정 — 화이트보드 기획 ④). 넘는 파일은 읽지 않고, 표면은 넘게 그리거나 넣지 않는다(whiteboard.js room·imgRoom).
   // images 는 그림 수, imageBytes 는 그림 바이트(base64 를 푼 크기) 합이다.
-  const LIMIT = { strokes: 50000, points: 3000000, images: 200, imageBytes: 24 * 1024 * 1024 };
-  const KNOWN = ["format", "v", "name", "bg", "view", "strokes", "images"];
+  const LIMIT = { strokes: 50000, points: 3000000, images: 200, imageBytes: 24 * 1024 * 1024, texts: 1000, textChars: 2000000 };
+  const KNOWN = ["format", "v", "name", "bg", "view", "strokes", "images", "texts"];
+  // 글상자(머리 주석 「texts」)
+  const TEXT_KINDS = ["plain", "code", "md", "rich"], TEXT_MAX = 20000, FS_MIN = 0.05, FS_MAX = 10000, Z_SPAN = [0.25, 4];
+  const LANG_RE = /^[A-Za-z0-9+#._-]{1,32}$/, THEME_RE = /^[a-z0-9-]{1,32}$/, KIND_RE = /^[a-z0-9-]{1,16}$/, COLOR_RE = /^#[0-9a-f]{6}$/;
+  const FONT_RE = /^[\p{L}\p{N} ,'"._-]{1,100}$/u;
   const MIMES = ["image/png", "image/jpeg"], IMG_MIN = 0.01; // 그림의 mime·w·h 하한(머리 주석 「images」)
   const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000;
   const rv = x => r2(clamp(x, -COORD_MAX, COORD_MAX)), rw = w => clamp(r3(w), W_MIN, W_MAX); // 보기·굵기 — 범위 안으로 끌어 맞춘 반올림(serialize)
@@ -327,7 +347,167 @@
     return p;
   }
 
-  // serialize 는 판 b = { name, bg, view: {x, y, z}, strokes: [{ tool, color, w, pts }], images: [{ x, y, w, h, mime, data }], extra } 를
+  // ---- 글상자(머리 주석 「texts」)
+  // checkSpans 는 조각 배열 a 를 검사해 아는 키만 남긴 새 배열을 돌려준다(틀리면 null). len 은 원문 길이(UTF-16) — n 의 합이 이를 넘으면 틀리다.
+  function checkSpans(a, len) {
+    if (a == null) return [];
+    if (!Array.isArray(a) || a.length > Math.max(1, len)) return null;
+    const out = [];
+    let sum = 0;
+    for (const g of a) {
+      if (!g || typeof g !== "object" || Array.isArray(g) || !Number.isSafeInteger(g.n) || g.n < 1) return null;
+      sum += g.n;
+      if (sum > len) return null;
+      const s = { n: g.n };
+      if (g.k != null) { if (typeof g.k !== "string" || !KIND_RE.test(g.k)) return null; s.k = g.k; }
+      for (const key of ["c", "bg"]) if (g[key] != null) { if (typeof g[key] !== "string" || !COLOR_RE.test(g[key])) return null; s[key] = g[key]; }
+      if (g.f != null) { if (typeof g.f !== "string" || !FONT_RE.test(g.f)) return null; s.f = g.f; }
+      if (g.z != null) { if (!fin(g.z) || g.z < Z_SPAN[0] || g.z > Z_SPAN[1]) return null; s.z = g.z; }
+      for (const key of ["b", "i", "u", "s"]) if (g[key] != null) { if (g[key] !== 1 && g[key] !== 0 && g[key] !== true && g[key] !== false) return null; if (g[key] === 1 || g[key] === true) s[key] = 1; }
+      out.push(s);
+    }
+    return out;
+  }
+  // checkText 는 글상자 하나의 값을 검사해 { x, y, w, fs, kind, lang, theme, src, spans } 또는 까닭 문자열(틀림)을 돌려준다. 파일 형식과 중계가 같이 쓴다.
+  function checkText(x, y, w, fs, kind, lang, theme, src, spans) {
+    if (!fin(x) || !fin(y) || Math.abs(x) > COORD_MAX || Math.abs(y) > COORD_MAX) return "x·y 가 좌표 범위(±" + COORD_MAX + ")의 유한수가 아니다";
+    if (!fin(w) || w < IMG_MIN || w > COORD_MAX) return "w 가 " + IMG_MIN + "~" + COORD_MAX + " 의 유한수가 아니다";
+    if (!fin(fs) || fs < FS_MIN || fs > FS_MAX) return "fs 가 " + FS_MIN + "~" + FS_MAX + " 의 유한수가 아니다";
+    if (!TEXT_KINDS.includes(kind)) return "kind 가 " + TEXT_KINDS.join("·") + " 가 아니다";
+    if (lang != null && lang !== "" && (typeof lang !== "string" || !LANG_RE.test(lang))) return "lang 이 언어 이름이 아니다";
+    if (theme != null && theme !== "" && (typeof theme !== "string" || !THEME_RE.test(theme))) return "theme 이 테마 이름이 아니다";
+    if (typeof src !== "string" || !src.length || src.length > TEXT_MAX) return "src 가 1~" + TEXT_MAX + " 글자 문자열이 아니다";
+    const sp = checkSpans(spans, src.length);
+    if (!sp) return "spans 가 조각 배열이 아니다";
+    return { x, y, w, fs, kind, lang: lang || "", theme: theme || "", src, spans: sp };
+  }
+  const rfs = v => clamp(r3(v), FS_MIN, FS_MAX);
+  // textOut 은 글상자 t 를 파일에 쓸 꼴로 만든다(lang·theme·spans 는 비었으면 쓰지 않는다). x·y 가 범위 밖이면 RangeError(rp).
+  function textOut(t) {
+    const o = { x: rp(t.x), y: rp(t.y), w: ri(t.w), fs: rfs(t.fs), kind: TEXT_KINDS.includes(t.kind) ? t.kind : "plain" };
+    if (t.lang) o.lang = t.lang;
+    if (t.theme) o.theme = t.theme;
+    o.src = String(t.src);
+    if (t.spans && t.spans.length) o.spans = t.spans.map(spanOut);
+    return o;
+  }
+  function spanOut(s) {
+    const o = { n: s.n };
+    for (const k of ["k", "c", "bg", "f"]) if (s[k]) o[k] = s[k];
+    if (s.z != null && s.z !== 1) o.z = r3(s.z);
+    for (const k of ["b", "i", "u", "s"]) if (s[k]) o[k] = 1;
+    return o;
+  }
+  // sliceSpans 는 조각 spans 를 원문 [a, b) 구간으로 자른다(중계가 긴 글상자를 t·ta 로 나눌 때).
+  function sliceSpans(spans, a, b) {
+    const out = [];
+    let at = 0;
+    for (const s of spans || []) {
+      const s0 = at, s1 = at + s.n;
+      at = s1;
+      const lo = Math.max(a, s0), hi = Math.min(b, s1);
+      if (hi > lo) out.push(Object.assign({}, s, { n: hi - lo }));
+      if (at >= b) break;
+    }
+    return out;
+  }
+
+  // ---- 붙여넣기 판정의 순수 부분(whiteboard.js onPaste — 차례: 그림 > VS Code > 코드 HTML > 펜스 > md > rich > plain·코드처럼 보이는 글)
+  // fenceCode 는 글 전체가 ``` 펜스 하나뿐인가다 — 앞뒤 빈 줄을 뺀 첫 줄이 ```(또는 ~~~)+언어, 마지막 줄이 같은 펜스이고 사이에 펜스 줄이 없으면 { lang, src }, 아니면 null.
+  function fenceCode(text) {
+    const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (lines.length < 2) return null;
+    const m = /^\s{0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/.exec(lines[0]);
+    if (!m) return null;
+    const fence = m[1], close = new RegExp("^\\s{0,3}" + (fence[0] === "`" ? "`" : "~") + "{" + fence.length + ",}\\s*$");
+    if (!close.test(lines[lines.length - 1])) return null;
+    const body = lines.slice(1, -1);
+    if (body.some(l => /^\s{0,3}(`{3,}|~{3,})/.test(l))) return null;
+    const lang = LANG_RE.test(m[2]) ? m[2] : "";
+    return { lang, src: body.join("\n") };
+  }
+  // mdScore 는 md 표지의 점수다 — 줄마다 제목(#~###### 뒤 공백)·펜스(```)·표(| … | 와 구분 줄 |---|) 는 2점, 목록(- * + 1. 1) 뒤 공백)·인용(>)·
+  // 굵게(**…**)·링크([글](주소)) 는 1점(줄 하나에 가장 높은 것 하나만). looksMd 는 점수 2 이상이다(목록 한 줄·굵게 한 군데만으로는 md 가 아니다).
+  function mdScore(text) {
+    const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+    let score = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if (/^\s{0,3}#{1,6}\s+\S/.test(l) || /^\s{0,3}(`{3,}|~{3,})/.test(l)) score += 2;
+      else if (/^\s*\|.*\|\s*$/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(lines[i + 1])) score += 2;
+      else if (/^\s*([-*+]|\d{1,9}[.)])\s+\S/.test(l) || /^\s{0,3}>\s?/.test(l) || /\*\*[^*\s][^*]*\*\*/.test(l) || /\[[^\]\n]+\]\([^)\s]+\)/.test(l)) score += 1;
+    }
+    return score;
+  }
+  const looksMd = text => mdScore(text) >= 2;
+  // looksCode 는 일반 글이 코드처럼 보이는가다 — 두 줄 이상이고, 줄의 30% 이상이 ; { } ) 로 끝나거나, 코드 첫 낱말(def·class·import·func·function·
+  // const·let·var·return·#include·package·public·private·fn·SELECT 등)로 시작하는 줄이 두 줄 이상이거나, 들여쓴 줄이 절반 넘고 기호(=(){}[];<>) 비율이 6% 이상.
+  function looksCode(text) {
+    const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n").filter(l => l.trim());
+    if (lines.length < 2) return false;
+    const ends = lines.filter(l => /[;{})]\s*$/.test(l)).length;
+    const kw = lines.filter(l => /^\s*(def|class|import|from|func|function|const|let|var|return|if|for|while|#include|package|public|private|fn|async|export|SELECT|INSERT|UPDATE)\b/.test(l)).length;
+    const ind = lines.filter(l => /^(\t| {2,})\S/.test(l)).length;
+    const all = lines.join(""), sym = (all.match(/[=(){}[\];<>]/g) || []).length / Math.max(1, all.length);
+    return ends / lines.length >= 0.3 || kw >= 2 || (ind / lines.length > 0.5 && sym >= 0.06);
+  }
+  // vscodeLang 은 클립보드 vscode-editor-data(JSON — { mode }) 의 언어다(읽지 못하면 null — VS Code 복사가 아니다, 언어를 모르면 "").
+  function vscodeLang(json) {
+    if (typeof json !== "string" || !json) return null;
+    let j;
+    try { j = JSON.parse(json); } catch (e) { return null; }
+    if (!j || typeof j !== "object") return null;
+    const m = typeof j.mode === "string" ? j.mode : "";
+    return LANG_RE.test(m) && m !== "plaintext" ? m : "";
+  }
+
+  // ---- 색(rich 붙여넣기의 대비 보정 — whiteboard.js). parseColor 는 CSS 색 글자(#rgb·#rrggbb·rgb()·rgba()·이름 몇 개)를 #rrggbb 로(모르면 null, 투명은 null).
+  const NAMED = { black: "#000000", white: "#ffffff", red: "#ff0000", green: "#008000", blue: "#0000ff", gray: "#808080", grey: "#808080", yellow: "#ffff00",
+    orange: "#ffa500", purple: "#800080", navy: "#000080", maroon: "#800000", teal: "#008080", silver: "#c0c0c0", olive: "#808000", lime: "#00ff00",
+    aqua: "#00ffff", fuchsia: "#ff00ff", darkgray: "#a9a9a9", darkgrey: "#a9a9a9", lightgray: "#d3d3d3", lightgrey: "#d3d3d3", windowtext: "#000000" };
+  const hex2 = v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0");
+  function parseColor(s) {
+    if (typeof s !== "string") return null;
+    s = s.trim().toLowerCase();
+    if (NAMED[s]) return NAMED[s];
+    let m = /^#([0-9a-f]{3})$/.exec(s);
+    if (m) return "#" + m[1].split("").map(c => c + c).join("");
+    if ((m = /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/.exec(s))) return s.length === 9 && s.slice(7) === "00" ? null : "#" + m[1];
+    m = /^rgba?\(\s*([\d.]+)%?\s*[, ]\s*([\d.]+)%?\s*[, ]\s*([\d.]+)%?\s*(?:[,/]\s*([\d.]+)(%?)\s*)?\)$/.exec(s);
+    if (m) {
+      if (m[4] != null && Number(m[4]) === 0) return null;
+      return "#" + hex2(+m[1]) + hex2(+m[2]) + hex2(+m[3]);
+    }
+    return null;
+  }
+  const rgbOf = c => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+  function luminance(c) {
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const [r, g, b] = rgbOf(c);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  }
+  // contrast 는 두 색의 WCAG 대비비(1~21)다.
+  function contrast(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  // CONTRAST_MIN 은 대비 보정의 기준이다 — 글자 색과 그 뒤 바탕의 대비가 3:1(WCAG 큰 글자·그래픽 기준) 아래면 fixContrast 가 바탕의 반대쪽(어두운 바탕이면 흰색,
+  // 밝은 바탕이면 검정)으로 섞어 3:1 이 되는 가장 가까운 색을 돌려준다(색상 기운은 남는다). 기준 안이면 그대로다.
+  // 방향은 양 끝(흰색·검정)과 바탕의 실제 대비로 고른다 — 한쪽만 기준을 넘으면 그쪽, 둘 다면 위 밝기 규칙, 둘 다 못 넘으면 더 큰 쪽
+  // (흰색·검정 대비의 곱은 늘 21 이라 더 큰 쪽은 √21 ≈ 4.58 이상 — 기준 3 에 늘 닿는다).
+  const CONTRAST_MIN = 3;
+  function fixContrast(c, bg) {
+    if (contrast(c, bg) >= CONTRAST_MIN) return c;
+    const cw = contrast("#ffffff", bg), ck = contrast("#000000", bg), okW = cw >= CONTRAST_MIN, okK = ck >= CONTRAST_MIN;
+    const white = okW && okK ? luminance(bg) < 0.4 : okW || okK ? okW : cw >= ck;
+    const to = white ? [255, 255, 255] : [0, 0, 0], from = rgbOf(c);
+    for (let k = 1; k <= 20; k++) {
+      const t = k / 20, m = "#" + from.map((v, i) => hex2(v + (to[i] - v) * t)).join("");
+      if (contrast(m, bg) >= CONTRAST_MIN) return m;
+    }
+    return to[0] ? "#ffffff" : "#000000";
+  }
+
+  // serialize 는 판 b ={ name, bg, view: {x, y, z}, strokes: [{ tool, color, w, pts }], images: [{ x, y, w, h, mime, data }], extra } 를
   // 파일 본문(JSON 문자열)으로 만든다(그림이 없으면 images 키를 쓰지 않는다).
   // extra(모르는 최상위 키)는 아는 키 뒤에 그대로 싣는다 — 아는 키와 이름이 겹치면 아는 키가 이긴다.
   // 획의 점 좌표가 범위 밖이면 RangeError 를 던진다(부르는 쪽은 저장을 멈추고 판을 메모리에 둔다 — whiteboard.js snapshot).
@@ -338,6 +518,8 @@
     for (const s of b.strokes || []) out.strokes.push({ t: s.tool === "hl" ? "hl" : "pen", c: s.color, w: rw(s.w), p: roundPts(s.pts) });
     const imgs = b.images || [];
     if (imgs.length) out.images = imgs.map(im => ({ x: rp(im.x), y: rp(im.y), w: ri(im.w), h: ri(im.h), mime: im.mime, data: im.data }));
+    const txts = b.texts || [];
+    if (txts.length) out.texts = txts.map(textOut);
     const extra = b.extra || {};
     for (const k of Object.keys(extra)) if (!KNOWN.includes(k)) out[k] = extra[k];
     return JSON.stringify(out);
@@ -400,9 +582,25 @@
         images.push({ x: g.x, y: g.y, w: g.w, h: g.h, mime: g.mime, data: g.data });
       }
     }
+    const texts = [];
+    if (j.texts != null) {
+      const maxN = lim.texts != null ? lim.texts : LIMIT.texts, maxC = lim.textChars != null ? lim.textChars : LIMIT.textChars;
+      if (!Array.isArray(j.texts)) return { ok: false, error: "texts 가 배열이 아니다" };
+      if (j.texts.length > maxN) return { ok: false, error: "글상자가 상한(" + maxN + ")을 넘는다" };
+      let chars = 0;
+      for (let k = 0; k < j.texts.length; k++) {
+        const g = j.texts[k];
+        if (!g || typeof g !== "object" || Array.isArray(g)) return { ok: false, error: "글상자 " + k + ": 객체가 아니다" };
+        const t = checkText(g.x, g.y, g.w, g.fs, g.kind, g.lang, g.theme, g.src, g.spans);
+        if (typeof t === "string") return { ok: false, error: "글상자 " + k + ": " + t };
+        chars += t.src.length;
+        if (chars > maxC) return { ok: false, error: "글상자 글자 합이 상한(" + maxC + ")을 넘는다" };
+        texts.push(t);
+      }
+    }
     const extra = {};
     for (const key of Object.keys(j)) if (!KNOWN.includes(key)) extra[key] = j[key];
-    const board = { name: j.name || "", bg: BGS.includes(j.bg) ? j.bg : "dark", view, strokes, images, extra };
+    const board = { name: j.name || "", bg: BGS.includes(j.bg) ? j.bg : "dark", view, strokes, images, texts, extra };
     return { ok: true, board, readOnly: j.v > VERSION, v: j.v };
   }
 
@@ -415,6 +613,8 @@
   const wireStroke = (id, s) => ["s", id, s.tool === "hl" ? "hl" : "pen", s.color, rw(s.w), roundPts(s.pts)];
   const wireImage = (id, im, hash) => ["i", id, rp(im.x), rp(im.y), ri(im.w), ri(im.h), im.mime, hash];
   const wireGeom = (id, im) => ["g", id, rp(im.x), rp(im.y), ri(im.w), ri(im.h)];
+  const wireText = (id, t) => { const o = textOut(t); return ["t", id, o.x, o.y, o.w, o.fs, o.kind, o.lang || "", o.theme || "", o.src, o.spans || []]; };
+  const wireTextGeom = (id, t) => ["tg", id, rp(t.x), rp(t.y), ri(t.w), rfs(t.fs)];
   const wireView = (v, W, H) => ["v", rv(v.x), rv(v.y), r4(clamp(v.z, ZMIN, ZMAX)), clamp(Math.round(W) || 1, 1, VIEW_PX), clamp(Math.round(H) || 1, 1, VIEW_PX)];
   // batchText 는 미리 JSON 으로 만든 연산 문자열들(opStrs)로 묶음 한 줄을 만든다 — JSON.stringify({ v, k, ops }) 와 같은 글자다.
   const batchText = (k, opStrs) => '{"v":' + BATCH_V + ',"k":' + JSON.stringify(k) + ',"ops":[' + opStrs.join(",") + "]}";
@@ -498,6 +698,26 @@
         const [, x, y, z, W, H] = o;
         if (![x, y, z, W, H].every(fin) || z <= 0 || W < 1 || H < 1 || W > VIEW_PX || H > VIEW_PX) return bad("보기가 유한한 x·y·z(>0)·W·H(1~" + VIEW_PX + ") 가 아니다");
         ops.push({ op: "v", x: clamp(x, -COORD_MAX, COORD_MAX), y: clamp(y, -COORD_MAX, COORD_MAX), z: clamp(z, ZMIN, ZMAX), W, H });
+      } else if (t === "t") {
+        if (!safeId(o[1])) return bad("id 가 1 이상 정수가 아니다");
+        const g = checkText(o[2], o[3], o[4], o[5], o[6], o[7], o[8], o[9], o[10]);
+        if (typeof g === "string") return bad(g);
+        ops.push(Object.assign({ op: "t", id: o[1] }, g));
+      } else if (t === "ta") {
+        if (!safeId(o[1])) return bad("id 가 1 이상 정수가 아니다");
+        if (typeof o[2] !== "string" || !o[2].length || o[2].length > TEXT_MAX) return bad("이을 원문이 1~" + TEXT_MAX + " 글자 문자열이 아니다");
+        const sp = checkSpans(o[3], o[2].length);
+        if (!sp) return bad("spans 가 조각 배열이 아니다");
+        ops.push({ op: "ta", id: o[1], src: o[2], spans: sp });
+      } else if (t === "tg") {
+        if (!safeId(o[1])) return bad("id 가 1 이상 정수가 아니다");
+        const [, , x, y, w, fs] = o;
+        if (!imgGeomOk(x, y, w, IMG_MIN) || !fin(fs) || fs < FS_MIN || fs > FS_MAX) return bad("x·y·w·fs 가 글상자 범위가 아니다");
+        ops.push({ op: "tg", id: o[1], x, y, w, fs });
+      } else if (t === "tx") {
+        const ids = batchIds(o[1]);
+        if (!ids) return bad("id 목록이 1 이상 정수의 배열이 아니다");
+        ops.push({ op: "tx", ids });
       } // 모르는 이름은 건너뛴다(머리 주석)
     }
     if (j.k === "off" && ops.length) return { ok: false, error: "off 묶음에 연산이 있다" };
@@ -544,5 +764,7 @@
     penRadius, speedPressure, outline, curve, strokeBox, boxHit, segDist, strokeRadius, hitStroke,
     Grid, tileWorld, tileBox, tilesFor,
     FORMAT, VERSION, COLORS, BGS, LIMIT, MIMES, IMG_MIN, serialize, parse, b64Ok, b64Bytes, b64Decode, imageBox,
+    TEXT_KINDS, TEXT_MAX, FS_MIN, FS_MAX, Z_SPAN, LANG_RE, THEME_RE, KIND_RE, FONT_RE, checkText, checkSpans, textOut, sliceSpans, wireText, wireTextGeom,
+    fenceCode, mdScore, looksMd, looksCode, vscodeLang, parseColor, contrast, fixContrast, CONTRAST_MIN, luminance,
   };
 });
