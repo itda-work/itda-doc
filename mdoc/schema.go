@@ -78,6 +78,9 @@ var FrontmatterSchema = []MetaKey{
 	{Key: "font-scale", Group: "slides", Kind: "숫자", Range: "0.6~1.5", Default: "0.9",
 		Desc: "슬라이드 글자 배율", Aliases: []string{"fontscale", "font_scale"},
 		Input: "number", Min: 0.6, Max: 1.5, Step: 0.05},
+	{Key: "text-size", Group: "slides", Kind: "숫자(pt)", Range: "10~32", Default: "테마 값(기본 17)",
+		Desc: "슬라이드 본문 글자 크기", Aliases: []string{"textsize", "text_size"},
+		Input: "number", Min: 10, Max: 32, Step: 0.5},
 
 	{Key: "line-numbers", Group: "code", Kind: "참·거짓", Default: "true(켬)",
 		Desc: "코드 블록 줄 번호", Aliases: []string{"linenumbers", "line_numbers"}, Input: "bool"},

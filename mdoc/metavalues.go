@@ -63,6 +63,9 @@ func MetaValues(m Meta) map[string]string {
 		if s.FontScale > 0 {
 			out["slides.font-scale"] = strconv.FormatFloat(s.FontScale, 'g', -1, 64)
 		}
+		if s.TextSize > 0 {
+			out["slides.text-size"] = strconv.FormatFloat(s.TextSize, 'g', -1, 64)
+		}
 	}
 	if c := m.Code; c != nil && c.LineNumbers != nil {
 		out["code.line-numbers"] = strconv.FormatBool(*c.LineNumbers)

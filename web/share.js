@@ -2177,7 +2177,7 @@
         motionScope: $("pages"), motionDoc: tocDocKey(source, v), enter: !fol.holdsLook() });
     } else if (state.look === "slides") {
       const org = (flow.querySelector(".cover-org, .title-org") || {}).textContent || "";
-      const r = window.ItdaSlides.build(flow, target, { ratio: state.ratio, level: sv.level, incremental: sv.incremental, fontScale: sv.font_scale, logo: v.logo, footer: org.trim(), info: v.info });
+      const r = window.ItdaSlides.build(flow, target, { ratio: state.ratio, level: sv.level, incremental: sv.incremental, fontScale: sv.font_scale, textSize: sv.text_size, logo: v.logo, footer: org.trim(), info: v.info });
       // 노트는 호스트가 「노트 함께 보이기」 를 켰을 때만 온다 — 오지 않았으면 컨트롤을 숨기고 칸도 없다
       state.slideNotes = r.notes || [];
       state.hasNotes = state.slideNotes.some(Boolean);

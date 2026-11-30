@@ -283,5 +283,27 @@ function run(blocks, o) {
   ok("fitBodyScale: 재기는 상한·하한 + 6번", n === 8, n);
   ok("fitBodyScale: 상한이 하한보다 작으면 상한", F(0.5, 0.6, byCap(1000)) === 0.5, F(0.5, 0.6, byCap(1000)));
 }
+// 10. 본문 글자 크기(slides.text-size, itda-hyve#1140) — 잴 대상과 모든 쪽에 --slide-text-size, 범위 밖·없음이면 걸지 않음, 값이 바뀌면 다시 만듦
+{
+  const textOf = el => el.style.getPropertyValue("--slide-text-size");
+  const flow = () => h("div", {}, h("h2", { "data-line": "3" }, "글자 장"), P(150));
+  const target = h("div");
+  win.ItdaSlides.build(flow(), target, { level: 2, fontScale: DOC, textSize: 18 });
+  const pgs = target.querySelectorAll(":scope > .page");
+  ok("text-size 18: 대상에 18pt", textOf(target) === "18pt", textOf(target));
+  ok("text-size 18: 「(계속)」 장까지 모든 쪽에 18pt", pgs.length === 2 && pgs.every(p => textOf(p) === "18pt"), pgs.map(textOf));
+  for (const bad of [9, 33, "big", 0, undefined]) {
+    const t = h("div");
+    win.ItdaSlides.build(flow(), t, { level: 2, fontScale: DOC, textSize: bad });
+    ok("text-size " + bad + ": 걸지 않음(테마 값)", textOf(t) === "" && t.querySelectorAll(":scope > .page").every(p => textOf(p) === ""), textOf(t));
+  }
+  const memo = {};
+  const once = ts => win.ItdaSlides.build(flow(), h("div"), { level: 2, fontScale: DOC, textSize: ts, memo });
+  once(18);
+  const same = once(18);
+  ok("text-size 이어 만들기: 같은 값이면 그대로 씀", same.made === 0 && same.reused === 2, [same.made, same.reused]);
+  const changed = once(20);
+  ok("text-size 이어 만들기: 값이 바뀌면 다시 만듦", changed.made === 2 && changed.reused === 0 && changed.pages.every(p => textOf(p) === "20pt"), [changed.made, changed.pages.map(textOf)]);
+}
 console.log("SLIDESCALE DONE cases=" + cases + " failed=" + failed);
 process.exitCode = failed ? 1 : 0;

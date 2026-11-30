@@ -214,6 +214,13 @@
     const fit = !!g.title.classList && g.title.classList.contains("fit");
     return scale || fit ? { scale, fit } : null;
   }
+  // textSizeOf 는 본문 글자 크기(slides.text-size, itda-hyve#1140)를 CSS 값으로 돌려준다 — 테마의 --slide-text-size 를 대신하고, 배율은 base.css 가
+  // 그 위에 곱한다. 대상(잴 때)과 쪽(옮겨진 뒤)에 건다. 10~32 밖·숫자 아님이면 "" — 걸지 않아 테마 값 그대로다
+  function textSizeOf(o) {
+    const ts = Number(o.textSize);
+    return ts >= 10 && ts <= 32 ? ts + "pt" : "";
+  }
+
   // docScale 은 장 맞춤의 상한이 될 문서 배율이다 — build 가 건 값(slides.font-scale), 없으면 쪽에 계산된 --slide-scale(base.css 기본 0.9·테마), 못 읽으면 0.9.
   function docScale(pageEl, scale) {
     if (scale) return Number(scale);
@@ -377,7 +384,7 @@
   }
 
   // build 는 flow(문서 흐름 HTML 이 든 요소)를 target 안의 슬라이드(.page.slide)로 나눈다.
-  // o = { ratio, level, incremental, fontScale(slides.font-scale — 0 이면 기본), logo, org, footer(글자), info, memo, key }.
+  // o = { ratio, level, incremental, fontScale(slides.font-scale — 0 이면 기본), textSize(slides.text-size pt — 0 이면 테마 값), logo, org, footer(글자), info, memo, key }.
   // 돌려주는 값: { slides, notes[], overflow, ms, pages[], made, reused }
   // notes[i] 는 슬라이드 i 에 붙은 노트 HTML 이다(없으면 "") — 노트는 원문에서 놓인 자리의 장에 붙는다(notePage, itda-hyve#518). 넘쳐 생긴
   // 「(계속)」 장도 제 노트만 갖고, 노트가 붙지 않은 장은 미리보기 노트 칸·발표 N 칸·공유 보는 화면 모두 「노트 없음」이다.
@@ -399,6 +406,8 @@
     const fs = Number(o.fontScale);
     const scale = fs >= 0.6 && fs <= 1.5 ? String(fs) : "";
     if (scale) target.style.setProperty("--slide-scale", scale);
+    const text = textSizeOf(o);
+    if (text) target.style.setProperty("--slide-text-size", text);
     const gs = groups(flow, o.level || 0);
     const memo = o.memo || null;
     const I = memo && window.ItdaIncr;
@@ -441,7 +450,7 @@
 
   // boardKey 는 장 모양을 정하는 build 옵션 전부다(묶음 서명 밖의 값). o.key 는 호출자가 더하는 값(테마·용지 같은 화면 쪽 조건)이다.
   function boardKey(o) {
-    return JSON.stringify([o.ratio, o.level || 0, !!o.incremental, o.fontScale || 0, o.logo || "", o.footer || "", o.info || null,
+    return JSON.stringify([o.ratio, o.level || 0, !!o.incremental, o.fontScale || 0, o.textSize || 0, o.logo || "", o.footer || "", o.info || null,
       document.documentElement.lang || "", o.key || ""]);
   }
   // groupEls 는 묶음이 장을 만들 때 읽는 원본 요소 전부다(서명과 위치 기준).
@@ -580,6 +589,8 @@
       // 잴 때 임시 상자(sub)에 걸린 값(그림 최대 높이·제목 높이)을 쪽으로 옮긴다 — sub 를 지우면 사라져 차트가 커지고 잘렸다
       for (const k of ["--img-max-h", "--slide-head-h", "--slide-body-scale"]) { const v = sub.style.getPropertyValue(k); if (v) pg.style.setProperty(k, v); }
       if (scale) pg.style.setProperty("--slide-scale", scale);
+      const text = textSizeOf(o);
+      if (text) pg.style.setProperty("--slide-text-size", text);
       pg.dataset.kind = g.kind;
       notes.push(noteHTML(slots[j].map(i => g.notes[i].el)));
       for (const im of pg.querySelectorAll("img")) if (!im.complete || !im.naturalWidth) ok = false;

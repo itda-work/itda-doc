@@ -3,6 +3,7 @@ package mdoc
 import (
 	"bytes"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -56,8 +57,10 @@ type SlidesMeta struct {
 	Level       int    `json:"level"`       // 슬라이드를 여는 제목 단계(1~6). 0 이면 문서에서 정한다(Result.SlideLevel)
 	Transition  string `json:"transition"`  // none(기본) · fade · slide · zoom · push · cover
 	Incremental bool   `json:"incremental"` // 모든 목록을 차례로
-	// FontScale 은 슬라이드 글자 배율(0.6~1.5)이다. 0 이면 기본(0.9 — base.css --slide-scale). 1 이면 글자 토큰 그대로(본문 23pt)
+	// FontScale 은 슬라이드 글자 배율(0.6~1.5)이다. 0 이면 기본(0.9 — base.css --slide-scale). 1 이면 글자 토큰 그대로(본문 17pt)
 	FontScale float64 `json:"font_scale"`
+	// TextSize 는 슬라이드 본문 글자 크기(pt, 10~32)다 — 테마의 --slide-text-size 를 대신하고 배율은 그 위에 곱한다. 0 이면 테마 값(itda-hyve#1140)
+	TextSize float64 `json:"text_size"`
 }
 
 // DashboardMeta 는 보드 설정이다(itda-work/itda-hyve#362). 모두 선택이고, 0 값은 "정하지 않음" 이다(화면이 기본을 쓴다 — page.BoardView).
@@ -599,14 +602,21 @@ func parseSlides(v *yaml.Node, srcs metaSrc) (*SlidesMeta, []Warning) {
 				continue
 			}
 			sm.FontScale = f
+		case "text-size", "textsize", "text_size":
+			f, ok := slideTextSize(vv)
+			if !ok {
+				bad(vv, kk.Value, "10~32 의 pt 숫자(예: 18 또는 18pt)")
+				continue
+			}
+			sm.TextSize = f
 		default:
 			if p, ok := folderWarnPrefix(srcs, "slides."+kk.Value, kk); ok {
 				warns = append(warns, Warning{Line: 0, Code: WarnFrontmatterValue, Key: "slides." + normalizeAlias("slides", kk.Value),
-					Message: p + fmt.Sprintf("frontmatter slides.%s 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale%s)", kk.Value, typoHint("slides", kk.Value))})
+					Message: p + fmt.Sprintf("frontmatter slides.%s 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size%s)", kk.Value, typoHint("slides", kk.Value))})
 				continue
 			}
 			warns = append(warns, Warning{Line: kk.Line + 1, Code: WarnFrontmatterValue, Key: "slides." + normalizeAlias("slides", kk.Value),
-				Message: fmt.Sprintf("frontmatter slides.%s 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale%s)", kk.Value, typoHint("slides", kk.Value))})
+				Message: fmt.Sprintf("frontmatter slides.%s 는 모르는 키라 무시함(ratio·level·transition·incremental·font-scale·text-size%s)", kk.Value, typoHint("slides", kk.Value))})
 		}
 	}
 	return sm, warns
@@ -771,4 +781,17 @@ func parseDashboard(v *yaml.Node, srcs metaSrc) (*DashboardMeta, []Warning) {
 		}
 	}
 	return dm, warns
+}
+
+// slideTextSize 는 slides.text-size 값(숫자 또는 "18pt")을 pt 로 읽는다. 10~32 밖이거나 다른 단위·글이면 거짓이다(itda-hyve#1140).
+func slideTextSize(v *yaml.Node) (float64, bool) {
+	if v.Kind != yaml.ScalarNode {
+		return 0, false
+	}
+	t := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(v.Value), "pt"))
+	f, err := strconv.ParseFloat(t, 64)
+	if err != nil || !(f >= 10 && f <= 32) {
+		return 0, false
+	}
+	return f, true
 }
