@@ -283,7 +283,7 @@ func taskBox(li *ast.ListItem) *extast.TaskCheckBox {
 // firstLineOf 는 블록 b(문단·글 블록)의 첫 줄 글이다 — 글자만(plainText 와 같은 규칙), 첫 줄바꿈에서 멈춘다. 문단이 아니면 "".
 func firstLineOf(b ast.Node, src []byte) string {
 	switch b.(type) {
-	case *ast.Paragraph, *ast.TextBlock:
+	case *ast.Paragraph, *ast.TextBlock, *AlertHeading: // 제목이 있는 할 일 알림은 제목이 항목 글이다
 	default:
 		return ""
 	}

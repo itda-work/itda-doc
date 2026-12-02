@@ -23,7 +23,12 @@ func TestTodoAlert(t *testing.T) {
 	contains(t, r.HTML, "<div class=\"markdown-alert markdown-alert-todo\" data-line=\"1\">\n<p class=\"markdown-alert-title\">할 일</p>\n<p>예산 확정</p>\n</div>")
 	notContains(t, r.HTML, "[!", "<blockquote", ` id="todo-`) // 모음 자리가 없으면 id 를 달지 않는다
 	contains(t, render(t, "> [!todo]\n> a").HTML, "markdown-alert-todo")
-	contains(t, render(t, "> [!TODO] 글\n> a").HTML, "<blockquote") // 표시가 혼자가 아니면 인용
+	contains(t, render(t, "> [!TODO]글\n> a").HTML, "<blockquote") // 표시에 글이 붙으면 인용
+	// 제목이 있으면(itda-doc#169) 모음의 항목 글은 본문 첫 줄이 아니라 제목이다
+	r = render(t, "> [!TODO] 단가 `확정`\n> 자세한 글\n\n:::todos\n:::\n")
+	contains(t, r.HTML, `<p class="markdown-alert-title">할 일 · <span class="markdown-alert-heading">단가 <code>확정</code></span></p>`,
+		`<li class="todos-alert"><a href="#todo-1"><span class="todos-text">단가 확정</span></a></li>`)
+	notContains(t, r.HTML, `<span class="todos-text">자세한 글`)
 	contains(t, render(t, "---\nlang: en\n---\n\n> [!TODO]\n> a").HTML, `<p class="markdown-alert-title">Todo</p>`)
 }
 

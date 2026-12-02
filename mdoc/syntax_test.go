@@ -311,13 +311,59 @@ func TestAlerts(t *testing.T) {
 			want: []string{"<p>첫 문단</p>\n<ul>\n<li>목록</li>\n</ul>\n</div>"}},
 		{name: "표시만 있는 알림", src: "> [!TIP]", want: []string{"<p class=\"markdown-alert-title\">팁</p>\n</div>"}},
 		{name: "모르는 종류는 인용", src: "> [!DANGER]\n> a", want: []string{"<blockquote", "[!DANGER]"}},
-		{name: "표시 뒤에 글이 붙으면 인용", src: "> [!NOTE] 글\n> a", want: []string{"<blockquote"}},
+		{name: "표시에 글이 붙으면 인용", src: "> [!NOTE]글\n> a", want: []string{"<blockquote", "[!NOTE]글"}, not: []string{"markdown-alert"}},
+		{name: "접기 표시는 인용", src: "> [!NOTE]- 글\n> a", want: []string{"<blockquote"}, not: []string{"markdown-alert"}},
 		{name: "보통 인용", src: "> 인용", want: []string{"<blockquote"}, not: []string{"markdown-alert"}},
 	})
 	t.Run("영어 lang", func(t *testing.T) {
 		r := render(t, "---\nlang: en-US\n---\n\n> [!CAUTION]\n> a")
 		contains(t, r.HTML, `<p class="markdown-alert-title">Caution</p>`)
 		contains(t, render(t, "---\nlang: en\n---\n\n> [!QUESTION]\n> a").HTML, `<p class="markdown-alert-title">Question</p>`)
+	})
+}
+
+// 1.6 알림 제목 — 표시 뒤 같은 줄의 글(itda-doc#169)
+func TestAlertHeading(t *testing.T) {
+	const title = `<p class="markdown-alert-title">`
+	runCases(t, []syntaxCase{
+		{name: "제목과 본문", src: "> [!NOTE] 되지 않는 것\n> 본문",
+			want: []string{"<div class=\"markdown-alert markdown-alert-note\" data-line=\"1\">\n" + title + "참고 · <span class=\"markdown-alert-heading\">되지 않는 것</span></p>\n<p>본문</p>\n</div>"},
+			not:  []string{"[!", "<blockquote"}},
+		{name: "제목만", src: "> [!WARNING] 제목", want: []string{title + "주의 · <span class=\"markdown-alert-heading\">제목</span></p>\n</div>"}},
+		{name: "소문자 표시·여러 빈칸", src: "> [!tip] \t 제목\n> a", want: []string{title + "팁 · <span class=\"markdown-alert-heading\">제목</span></p>\n<p>a</p>"}},
+		{name: "인라인 서식", src: "> [!TIP] **굵게** `코드` [링크](https://example.com) 끝\n> 본문\n> 둘째",
+			want: []string{`<span class="markdown-alert-heading"><strong>굵게</strong> <code>코드</code> <a href="https://example.com">링크</a> 끝</span></p>` + "\n<p>본문\n둘째</p>"}},
+		{name: "제목이 서식으로 끝나도 다음 줄은 본문", src: "> [!NOTE] `a`\n> `b` c",
+			want: []string{`<span class="markdown-alert-heading"><code>a</code></span></p>` + "\n<p><code>b</code> c</p>"}},
+		{name: "줄 끝 강제 줄바꿈은 제목에 남지 않는다", src: "> [!NOTE] 제목  \n> 본문",
+			want: []string{`<span class="markdown-alert-heading">제목</span></p>` + "\n<p>본문</p>"}, not: []string{"<br"}},
+		{name: "다음 줄로 이어진 서식은 통째로 제목", src: "> [!NOTE] *가\n> 나* 다",
+			want: []string{`<span class="markdown-alert-heading"><em>가` + "\n" + `나</em></span></p>` + "\n<p>다</p>"}},
+		{name: "제목 뒤 빈 줄·목록", src: "> [!NOTE] 제목\n>\n> - 목록", want: []string{"제목</span></p>\n<ul>\n<li>목록</li>\n</ul>\n</div>"}},
+		{name: "표시 뒤가 줄바꿈 표시뿐이면 제목 없음", src: "> [!NOTE] \\\n> 본문", want: []string{title + "참고</p>\n<p>본문</p>"}, not: []string{"markdown-alert-heading"}},
+		{name: "표시가 링크면 인용", src: "> [!note] 제목\n> 본문\n\n[!note]: https://example.com", want: []string{"<blockquote", `<a href="https://example.com">!note</a> 제목`}, not: []string{"markdown-alert"}},
+		{name: "제목의 HTML 은 글자만", src: "> [!NOTE] <script>alert(1)</script> 끝\n> 본문", want: []string{`<span class="markdown-alert-heading">alert(1) 끝</span>`}, not: []string{"<script"},
+			warn: WarnRawHTML},
+		{name: "목록 안", src: "- 항목\n  > [!CAUTION] 제목\n  > 본문", want: []string{title + "경고 · <span class=\"markdown-alert-heading\">제목</span></p>\n<p>본문</p>"}},
+		{name: "모르는 종류는 인용", src: "> [!DANGER] 제목\n> a", want: []string{"<blockquote", "[!DANGER] 제목"}},
+	})
+	t.Run("영어 lang", func(t *testing.T) {
+		contains(t, render(t, "---\nlang: en\n---\n\n> [!NOTE] Title\n> a").HTML, title+`Note · <span class="markdown-alert-heading">Title</span></p>`)
+	})
+	t.Run("문서 모델", func(t *testing.T) {
+		d := parseDoc(t, "> [!NOTE] 제목 `코드`\n> 본문\n\n> [!TIP]\n> 본문\n")
+		var got []string
+		for n := d.Root().FirstChild(); n != nil; n = n.NextSibling() {
+			a := n.(*Alert)
+			if h := a.Heading(); h != nil {
+				got = append(got, d.PlainText(h))
+			} else {
+				got = append(got, "-")
+			}
+		}
+		if strings.Join(got, "|") != "제목 코드|-" {
+			t.Errorf("알림 제목 = %q", got)
+		}
 	})
 }
 

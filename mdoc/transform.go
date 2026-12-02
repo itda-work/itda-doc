@@ -446,52 +446,125 @@ func hasChild[T ast.Node](n ast.Node) bool {
 
 // ---- 알림 (1.6)
 
-var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo|question)\]$`)
+var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo|question)\](?:[ \t]+(\S.*))?$`)
 
-// alert 는 첫 줄이 [!NOTE] 뿐인 인용을 알림으로 바꾼다. 표시 줄은 지운다.
+// alert 는 첫 줄이 [!NOTE] 로 시작하는 인용을 알림으로 바꾼다. 표시는 지우고, 표시 뒤 같은 줄에 글이 있으면(빈칸으로 띄운다)
+// 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-doc#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
 func (st *state) alert(q *ast.Blockquote) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	if !ok || p.Lines().Len() == 0 {
 		return
 	}
 	first := p.Lines().At(0)
-	m := alertRe.FindStringSubmatch(strings.TrimSpace(string(first.Value(st.src))))
+	line := first.Value(st.src)
+	m := alertRe.FindStringSubmatch(strings.TrimSpace(string(line)))
 	if m == nil {
 		return
 	}
-	// 첫 줄의 인라인이 모두 글자일 때만(링크 정의로 [!note] 가 링크가 된 경우는 알림이 아니다)
-	for c := p.FirstChild(); c != nil; c = c.NextSibling() {
+	// 표시를 덮는 인라인이 모두 글자일 때만(링크 정의로 [!note] 가 링크가 된 경우는 알림이 아니다)
+	markEnd := first.Start + bytes.IndexByte(line, ']') + 1
+	ft, ok := p.FirstChild().(*ast.Text)
+	if !ok {
+		return
+	}
+	for c := ast.Node(ft); ; c = c.NextSibling() {
 		t, ok := c.(*ast.Text)
 		if !ok {
-			if c.Pos() < first.Stop {
-				return
-			}
-			break
+			return
 		}
-		if t.Segment.Start >= first.Stop {
+		if t.Segment.Stop >= markEnd {
 			break
 		}
 	}
-	for c := p.FirstChild(); c != nil; {
-		next := c.NextSibling()
-		t, ok := c.(*ast.Text)
-		if !ok || t.Segment.Start >= first.Stop {
-			break
+	var h *AlertHeading
+	if m[2] == "" {
+		for c := p.FirstChild(); c != nil; {
+			next := c.NextSibling()
+			t, ok := c.(*ast.Text)
+			if !ok || t.Segment.Start >= first.Stop {
+				break
+			}
+			p.RemoveChild(p, c)
+			c = next
 		}
-		p.RemoveChild(p, c)
-		c = next
+	} else {
+		cut := markEnd
+		for cut < first.Stop && (st.src[cut] == ' ' || st.src[cut] == '\t') {
+			cut++
+		}
+		cutFront(p, ft, cut)
+		h = &AlertHeading{}
+		// 제목은 표시 줄에서 시작한 인라인까지다 — 그 줄에서 열린 서식(강조·코드)이 다음 줄로 이어지면 그 서식 전체가 제목에 든다
+		for c := p.FirstChild(); c != nil; {
+			next := c.NextSibling()
+			if inlineStart(c) >= first.Stop {
+				break
+			}
+			h.AppendChild(h, c)
+			if t, ok := c.(*ast.Text); ok && (t.SoftLineBreak() || t.HardLineBreak()) {
+				t.SetSoftLineBreak(false)
+				t.SetHardLineBreak(false)
+				break
+			}
+			c = next
+		}
+		if blankInlines(h, st.src) { // 표시 뒤가 줄바꿈 표시(\)뿐이면 제목이 없는 것이다
+			h = nil
+		}
+		// 다음 줄로 이어진 서식을 제목이 가져가면 본문 첫 글자 앞에 그 사이 빈칸이 남는다
+		if t, ok := p.FirstChild().(*ast.Text); ok {
+			v := t.Segment.Value(st.src)
+			t.Segment = t.Segment.WithStart(t.Segment.Start + len(v) - len(bytes.TrimLeft(v, " \t")))
+		}
 	}
 	if p.ChildCount() == 0 {
 		q.RemoveChild(q, p)
 	}
 	a := &Alert{AlertType: strings.ToLower(m[1])}
 	a.SetPos(q.Pos())
+	if h != nil {
+		a.AppendChild(a, h)
+	}
 	for c := q.FirstChild(); c != nil; {
 		next := c.NextSibling()
 		a.AppendChild(a, c)
 		c = next
 	}
 	q.Parent().ReplaceChild(q.Parent(), q, a)
+}
+
+// blankInlines 는 n 의 자식이 빈 글자 노드뿐인지다(자식이 없어도 참).
+func blankInlines(n ast.Node, src []byte) bool {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		t, ok := c.(*ast.Text)
+		if !ok || len(bytes.TrimSpace(t.Segment.Value(src))) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// inlineStart 는 인라인 노드가 원문에서 시작하는 자리다 — 글자 노드는 제 자리, 그 밖은 안에 든 첫 글자 노드·인라인 HTML 조각의 자리.
+// 알 수 없으면 -1.
+func inlineStart(n ast.Node) int {
+	pos := -1
+	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch c := c.(type) {
+		case *ast.Text:
+			pos = c.Segment.Start
+			return ast.WalkStop, nil
+		case *ast.RawHTML:
+			if c.Segments.Len() > 0 {
+				pos = c.Segments.At(0).Start
+				return ast.WalkStop, nil
+			}
+		}
+		return ast.WalkContinue, nil
+	})
+	return pos
 }
 
 // ---- 이미지 width·슬라이드 배치·그림 (1.7, itda-hyve#550)
