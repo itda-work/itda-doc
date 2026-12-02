@@ -110,6 +110,8 @@
 // 목차 칸(T)은 노트 카드와 같은 규칙의 왼쪽 칸이다: 기본은 왼쪽 위 떠 있는 카드(슬라이드 제자리·제 크기), 머리 끌기로 옮기고
 // 오른쪽 경계 끌기로 너비(창의 16~40%, 두 번 누르면 22%), 머리 단추·Shift+D 로 왼쪽에 붙인 칸(무대 왼쪽이 칸만큼 준다). 항목은
 // 구역 → 슬라이드 2단(넘쳐 생긴 「(계속)」 장은 한 항목), 누르면 그 슬라이드로 간다. 모드·너비는 부른 쪽이 기억한다(켬은 기억하지 않는다).
+// 노트·목차 머리 오른쪽 끝의 닫기 단추(.pr-close, 「×」 — itda-doc#159)는 setNotes(false)·setToc(false) 와 같다(키보드 없는 터치 기기의 닫는 길).
+// 누르기는 넘김·판서·머리 끌기·크게 보기가 아니고(칸 안이라 onMouse·ink.js BLOCKED 가 빼고, onHeadDrag 는 단추를 건너뛴다) 포커스를 남기지 않는다.
 // 노트가 있는 슬라이드는 목차 항목·진행 막대 눈금·한눈에 보기 썸네일에 점이 붙고, 노트 칸 머리에 「노트 k/n」 이 보인다(노트가 하나도
 // 없는 문서면 그리지 않는다).
 // 노트 표지 점(itda-doc#126 — .pr-note-hint, 슬라이드 발표의 발표자 화면에만): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 우상단에 작은 점을 보인다
@@ -306,6 +308,7 @@
     fsVal = head.appendChild(el("span", "pr-fs-val"));
     fsBtn("A+", 1, "노트 글자 크게(+)");
     paintFont();
+    closeBtn(head, "노트 닫기", "N", () => setNotes(false));
     buildNext(notes, w, h); // 머리 아래·노트 위
     notesBody = notes.appendChild(el("div", "pr-notes-body"));
     const grip = root.appendChild(el("div", "pr-notes-grip"));
@@ -902,6 +905,18 @@
     root.style.setProperty("--pr-card-y", y + "px");
     root.style.setProperty("--pr-card-h", h + "px");
   }
+  // closeBtn 은 칸 머리 끝에 닫기 단추(×)를 단다(itda-doc#159 — 머리 주석 「닫기 단추」). mousedown 의 기본 동작(포커스 받기)을 막고, 누른 뒤에도
+  // blur 한다 — 숨은 칸의 단추에 포커스가 남아 Enter·Space 가 그 몫으로 가지 않게(표지 점과 같다). 거품은 click 만 막는다: mousedown 은 칸 안이라
+  // onMouse 가 넘김·크게 보기에서 빼고, 머리 끌기(onHeadDrag·onTocHeadDrag)는 단추 위 누르기를 건너뛴다.
+  function closeBtn(head, label, key, close) {
+    const b = head.appendChild(el("button", "pr-close", "×"));
+    b.type = "button";
+    b.title = label + " (" + key + ")";
+    b.setAttribute("aria-label", label);
+    b.addEventListener("mousedown", ev => ev.preventDefault());
+    b.addEventListener("click", ev => { ev.stopPropagation(); close(); if (b.blur) b.blur(); });
+    return b;
+  }
   // onHeadDrag 는 카드 머리(단추 밖) 끌기다 — 카드를 옮긴다(화면 안에 가둔다). 도킹이면 옮기지 않는다. 발표의 누르기(다음 슬라이드)가 아니다.
   function onHeadDrag(e) {
     if (e.button !== 0 || P.noteDock || e.target.closest("button")) return;
@@ -1032,6 +1047,7 @@
     tocDockBtn.type = "button";
     tocDockBtn.addEventListener("click", ev => { ev.stopPropagation(); setTocDock(!P.tocDock); tocDockBtn.blur && tocDockBtn.blur(); });
     paintTocDock();
+    closeBtn(head, "목차 닫기", "T", () => setToc(false));
     head.addEventListener("mousedown", onTocHeadDrag);
     tocBody = toc.appendChild(el("div", "pr-toc-body"));
     const showDots = notedCount() > 0;

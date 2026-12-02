@@ -120,7 +120,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35); }
 #present.pr-dock .pr-notes { top: 0; right: 0; bottom: 0; background: #15181d; border-left: 1px solid #2a2f37; }
 #present.pr-notes-on .pr-notes { display: block; }
-.pr-notes-head { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #a3acba; margin-bottom: 12px; line-height: 1; }
+.pr-notes-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #a3acba; margin-bottom: 12px; line-height: 1; }
 /* 카드 머리(단추 밖)를 끌어 옮긴다 — 붙인 칸은 옮기지 않는다 */
 /* 머리는 카드를 굴려도 위에 남는다(sticky — 카드 위 여백을 머리 안에 두어 내용 상자 위끝이 카드 위끝이다) */
 #present:not(.pr-dock) .pr-notes-head { cursor: grab; margin: 0 -22px 10px; padding: 14px 22px 10px; position: sticky; top: 0; z-index: 1;
@@ -134,6 +134,10 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
   padding: 4px 7px; cursor: pointer; }
 .pr-notes-head button:hover { background: #2c323d; }
 .pr-notes-head .pr-fs-val { min-width: 2.4em; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+/* 닫기 단추(×, itda-doc#159 — present.js closeBtn): 머리 끝. 좁은 칸(노트 22%)에서는 머리가 넘치지 않고 다음 줄로 접힌다(flex-wrap).
+   보이는 크기는 이웃 단추와 맞추고, 누르는 자리는 ::after 로 사방을 넓혀 터치 대상 44pt 근처로 한다(머리 여백 안) */
+.pr-notes-head .pr-close, .pr-toc-head .pr-close { position: relative; margin-left: 4px; padding: 3px 7px 4px; font-size: 15px; }
+.pr-close::after { content: ""; position: absolute; inset: -10px -8px; }
 /* N 칸 왼쪽 경계 — 끌어 너비를 바꾼다(창의 22~60%, 두 번 누르면 34%). 칸과 형제라 칸의 글을 굴려도 그 자리에 있다.
    떠 있는 카드면 카드의 왼쪽 경계를 따라다닌다(--pr-card-x·y·h — present.js layoutCard) */
 .pr-notes-grip { position: absolute; width: 10px; cursor: col-resize; z-index: 8; display: none; }
@@ -154,14 +158,15 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35); }
 #present.pr-toc-dock .pr-toc { top: 0; left: 0; bottom: 0; background: #15181d; border-right: 1px solid #2a2f37; }
-.pr-toc-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 14px 18px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+.pr-toc-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 14px 18px 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
   color: #a3acba; line-height: 1; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 #present:not(.pr-toc-dock) .pr-toc-head { cursor: grab; }
 #present.pr-moving .pr-toc-head { cursor: grabbing; }
 .pr-toc-head .pr-toc-title { margin-right: 2px; }
-.pr-toc-head button { margin-right: auto; font: 600 12px/1 var(--ui-font); letter-spacing: 0; color: #c9d0da; background: #232832; border: 1px solid #39404b;
+.pr-toc-head button { font: 600 12px/1 var(--ui-font); letter-spacing: 0; color: #c9d0da; background: #232832; border: 1px solid #39404b;
   border-radius: 5px; padding: 4px 7px; cursor: pointer; }
 .pr-toc-head button:hover { background: #2c323d; }
+.pr-toc-head .pr-toc-dock-btn { margin-right: auto; }
 .pr-toc-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 6px 8px 10px; }
 .pr-toc-item { display: flex; align-items: baseline; gap: 8px; width: 100%; box-sizing: border-box; border: 0; border-radius: 6px; padding: 5px 8px; margin: 1px 0;
   background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

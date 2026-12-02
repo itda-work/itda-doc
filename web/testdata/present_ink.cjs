@@ -2639,6 +2639,107 @@ async function repeatCases(pump) {
   H.stop();
 }
 
+// ---- 16b. 노트·목차 닫기 단추(itda-doc#159 — present.js 머리 주석 「닫기 단추」·closeBtn): 머리 끝의 × 는 setNotes(false)·setToc(false) 와 같다.
+// 누르기는 넘김(오른쪽 가장자리 자리여도)·판서 획·머리 끌기가 아니고, 포커스를 받지 않고 남기지도 않는다. 닫은 뒤 N·T 로 다시 연다.
+// 청중 열기·보드 발표에는 노트·목차가 없어 단추도 없다. 판정은 P.showNotes·P.showToc·뿌리 클래스·P.idx·획 수·끌기 리스너다.
+{
+  const w = world(), { P, H } = w;
+  const pages = [slide([]), slide([]), slide([])];
+  H.start({ pages, notes: ["<p>영</p>", "<p>일</p>", ""], index: 0, ratio: "16:9", onExit() {} });
+  const root = rootOf(w);
+  const nClose = root.querySelector(".pr-notes-head .pr-close"), tClose = root.querySelector(".pr-toc-head .pr-close");
+  ok("닫기 단추: 노트·목차 머리에 하나씩(button·type button)", root.querySelectorAll(".pr-close").length === 2 && !!nClose && !!tClose
+    && nClose.tag === "button" && nClose.type === "button" && tClose.tag === "button" && tClose.type === "button", root.querySelectorAll(".pr-close").length);
+  ok("닫기 단추: 접근성 이름 「노트 닫기」·「목차 닫기」, title 에 단축키(N·T)", nClose.getAttribute("aria-label") === "노트 닫기" && nClose.title === "노트 닫기 (N)"
+    && tClose.getAttribute("aria-label") === "목차 닫기" && tClose.title === "목차 닫기 (T)", [nClose.title, tClose.title]);
+  ok("닫기 단추: 머리의 마지막 자식(오른쪽 끝)", nClose.parentNode.kids[nClose.parentNode.kids.length - 1] === nClose && tClose.parentNode.kids[tClose.parentNode.kids.length - 1] === tClose);
+  let blurs = 0;
+  for (const b of [nClose, tClose]) b.blur = () => { blurs++; if (w.doc.activeElement === b) w.doc.activeElement = w.body; };
+  const moves = () => (w.doc.on.mousemove || []).length;
+  // 노트: N 으로 열고 × 를 오른쪽 가장자리 자리에서 누른다
+  key(w, "n", "KeyN");
+  ok("닫기 단추(노트): N 으로 연다", P.showNotes && root.classList.contains("pr-notes-on"));
+  const at = P.idx, card = JSON.stringify(P.card), m0 = moves();
+  w.doc.activeElement = w.body;
+  const md = fire(nClose, "mousedown", { button: 0, buttons: 1, clientX: 1260, clientY: 20 });
+  if (!md.defaultPrevented) w.doc.activeElement = nClose; // 브라우저 규칙 흉내 — 막지 않으면 단추가 포커스를 받는다
+  ok("닫기 단추(노트) mousedown: 포커스 받기를 막고 머리 끌기를 시작하지 않는다", md.defaultPrevented && w.doc.activeElement !== nClose && moves() === m0 && !root.classList.contains("pr-moving"),
+    { dp: md.defaultPrevented, moves: moves() - m0 });
+  fire(nClose, "mouseup", { button: 0, clientX: 1260, clientY: 20 });
+  const eaten = tap(w, nClose, { clientX: 1260, clientY: 20 });
+  fire(nClose, "click", { clientX: 1260, clientY: 20 });
+  ok("닫기 단추(노트) 누르기: 노트가 닫힌다(P.showNotes 거짓·pr-notes-on 없음)", !P.showNotes && !root.classList.contains("pr-notes-on"), P.showNotes);
+  ok("닫기 단추(노트) 누르기: 넘기지 않는다(오른쪽 가장자리 자리여도)", P.idx === at && P.step === 0, [P.idx, P.step]);
+  ok("닫기 단추(노트) 누르기: 뒤따르는 click 을 창 붙잡기 단계가 먹지 않는다", !eaten);
+  ok("닫기 단추(노트) 누르기: 카드가 옮겨지지 않고 끌기 리스너가 남지 않는다", JSON.stringify(P.card) === card && moves() === m0 && !root.classList.contains("pr-moving"));
+  ok("닫기 단추(노트) 누르기: 누른 뒤 blur 한다", blurs === 1, blurs);
+  ok("닫기 단추(노트): 닫은 장에 노트가 있으면 표지 점이 다시 켜진다", root.querySelector(".pr-note-hint").classList.contains("on"));
+  key(w, "n", "KeyN");
+  ok("닫기 단추(노트): 닫은 뒤 N 으로 다시 연다", P.showNotes && root.classList.contains("pr-notes-on"));
+  // 오른쪽 단추 누르기는 이전이 아니다
+  H.jump(1);
+  fire(nClose, "mousedown", { button: 2, buttons: 2, clientX: 1260, clientY: 20 });
+  ok("닫기 단추(노트) 위 오른쪽 단추: 이전으로 넘기지 않는다", P.idx === 1 && P.showNotes, P.idx);
+  // 붙인 칸(도킹)에서도 같다
+  H.setDock(true);
+  fire(nClose, "click", {});
+  ok("닫기 단추(노트): 붙인 칸에서도 닫는다", !P.showNotes && P.noteDock);
+  H.setDock(false);
+  // 판서 펜이 켜진 동안: 단추 위 끌기는 획이 아니고 누르면 닫힌다(비교 — 슬라이드 위 끌기는 획이다)
+  H.setNotes(true);
+  key(w, "p", "KeyP");
+  const n0 = page(w, P.idx).length;
+  drag(w, nClose, line(1250, 20, 4));
+  fire(nClose, "click", { clientX: 1280, clientY: 20 });
+  ok("닫기 단추(노트) + 펜: 단추 위 끌기는 획을 남기지 않고 노트를 닫는다", page(w, P.idx).length === n0 && !P.showNotes && P.idx === 1, [page(w, P.idx).length, n0, P.idx]);
+  drag(w, P.slides[P.idx], line(300, 300, 4));
+  ok("닫기 단추(노트) + 펜(비교): 슬라이드 위 끌기는 획이다", page(w, P.idx).length === n0 + 1, page(w, P.idx).length);
+  key(w, "p", "KeyP");
+  // 목차: T 로 열고 × 로 닫는다
+  key(w, "t", "KeyT");
+  ok("닫기 단추(목차): T 로 연다", P.showToc && root.classList.contains("pr-toc-on"));
+  const at2 = P.idx, tcard = JSON.stringify(P.tocCard), m1 = moves(), b0 = blurs;
+  const tmd = fire(tClose, "mousedown", { button: 0, buttons: 1, clientX: 1260, clientY: 20 });
+  ok("닫기 단추(목차) mousedown: 포커스 받기를 막고 머리 끌기를 시작하지 않는다", tmd.defaultPrevented && moves() === m1 && !root.classList.contains("pr-moving"), moves() - m1);
+  fire(tClose, "mouseup", { button: 0, clientX: 1260, clientY: 20 });
+  const teaten = tap(w, tClose, { clientX: 1260, clientY: 20 });
+  fire(tClose, "click", { clientX: 1260, clientY: 20 });
+  ok("닫기 단추(목차) 누르기: 목차가 닫힌다(P.showToc 거짓·pr-toc-on 없음)", !P.showToc && !root.classList.contains("pr-toc-on"), P.showToc);
+  ok("닫기 단추(목차) 누르기: 넘기지 않고 click 을 먹지 않으며 카드가 옮겨지지 않는다", P.idx === at2 && P.step === 0 && !teaten && JSON.stringify(P.tocCard) === tcard && moves() === m1,
+    [P.idx, teaten]);
+  ok("닫기 단추(목차) 누르기: 누른 뒤 blur 한다", blurs === b0 + 1, blurs - b0);
+  key(w, "t", "KeyT");
+  ok("닫기 단추(목차): 닫은 뒤 T 로 다시 연다", P.showToc && root.classList.contains("pr-toc-on"));
+  H.setTocDock(true);
+  fire(tClose, "click", {});
+  ok("닫기 단추(목차): 붙인 칸에서도 닫는다", !P.showToc && P.tocDock);
+  H.setTocDock(false);
+  // 펜이 켜진 동안 목차 단추 위 끌기도 획이 아니다
+  H.setToc(true);
+  key(w, "p", "KeyP");
+  const n1 = page(w, P.idx).length;
+  drag(w, tClose, line(40, 20, 4));
+  fire(tClose, "click", {});
+  ok("닫기 단추(목차) + 펜: 단추 위 끌기는 획을 남기지 않고 목차를 닫는다", page(w, P.idx).length === n1 && !P.showToc, page(w, P.idx).length);
+  key(w, "p", "KeyP");
+  // 노트·목차를 함께 연 채 하나만 닫으면 다른 하나는 그대로다
+  H.setNotes(true); H.setToc(true);
+  fire(nClose, "click", {});
+  ok("닫기 단추: 노트를 닫아도 목차는 그대로", !P.showNotes && P.showToc);
+  H.setNotes(true);
+  fire(tClose, "click", {});
+  ok("닫기 단추: 목차를 닫아도 노트는 그대로", P.showNotes && !P.showToc);
+  H.stop();
+  ok("닫기 단추: stop 뒤 떨어진 단추 click 은 던지지 않는다", (() => { try { fire(nClose, "click", {}); fire(tClose, "click", {}); return true; } catch (e) { return false; } })());
+  // 청중 열기·보드 발표에는 노트·목차가 없어 닫기 단추도 없다
+  H.start({ pages: [slide([]), slide([])], notes: ["<p>영</p>", "<p>일</p>"], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+  ok("닫기 단추: 청중 열기에는 노트·목차·닫기 단추가 없다", !rootOf(w).querySelector(".pr-close") && !rootOf(w).querySelector(".pr-notes") && !rootOf(w).querySelector(".pr-toc"));
+  H.stop();
+  H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
+  ok("닫기 단추: 보드 발표에는 노트·목차·닫기 단추가 없다", !rootOf(w).querySelector(".pr-close") && !rootOf(w).querySelector(".pr-notes") && !rootOf(w).querySelector(".pr-toc"));
+  H.stop();
+}
+
 // ---- 17. 꺼내기·되살리기(ink.js 「꺼내기·되살리기」): dump 는 장별 지금 획(판 번호 v)을 JSON 글로, load 는 모두 맞을 때만 그 키의 판서를 갈아 끼운다.
 {
   const w = world(), { H, I, P } = w;
