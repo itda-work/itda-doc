@@ -14,6 +14,16 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 #present.pr-audience [data-pr-overlay] { cursor: auto; }
 /* 발표에서는 섹션 묻기 단추를 숨긴다. 청중 화면에서는 코드 복사 단추도 숨긴다. */
 #present .itda-section-ask, #present.pr-audience .pr-deck .itda-codecopy { display: none !important; }
+/* 검은 화면 동안 덱 안 복사 단추도 숨긴다 — 덮개(.pr-black)는 누르기를 통과시키므로 단추가 남으면 가려진 코드를 복사한다. 그 자리 누르기는 발표의 「다음」이다.
+   덮개 위에 따로 보이는 노트 칸의 단추는 그대로다(itda-doc#160) */
+#present.pr-black-on .pr-deck .itda-codecopy { display: none !important; }
+/* 코드 복사 알림(itda-doc#160 — codecopy.js presentStatus): 발표 중에는 body 의 토스트가 가려지므로 #present 안 상태 칸에 같은 글을 잠깐 보인다.
+   누르기를 가리지 않는다(pointer-events: none). 청중 화면에는 만들지 않는다 */
+#present .itda-codecopy-status { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 60; max-width: 80vw;
+  padding: 8px 14px; border-radius: 8px; background: rgba(20, 22, 26, .92); color: #e9edf3; font-size: 13px; line-height: 1.4;
+  pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .45); }
+#present .itda-codecopy-status.bad { color: #ffb4b4; }
+#present .itda-codecopy-status[hidden] { display: none; }
 .pr-stage { position: absolute; inset: 0; overflow: hidden; }
 /* 노트를 오른쪽에 붙였을 때(.pr-dock)만 무대·아래 줄이 칸 너비만큼 줄어든다 — 떠 있는 카드(기본)는 슬라이드 위에 겹친다 */
 #present.pr-notes-on.pr-dock .pr-stage { right: var(--pr-notes-w, 34%); }
