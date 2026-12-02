@@ -450,6 +450,7 @@ var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|to
 
 // alert 는 첫 줄이 [!NOTE] 로 시작하는 인용을 알림으로 바꾼다. 표시는 지우고, 표시 뒤 같은 줄에 글이 있으면(빈칸으로 띄운다)
 // 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-doc#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
+// rawInline(인라인 HTML 거르기) 뒤에 부른다.
 func (st *state) alert(q *ast.Blockquote) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
 	if !ok || p.Lines().Len() == 0 {
@@ -493,28 +494,41 @@ func (st *state) alert(q *ast.Blockquote) {
 			cut++
 		}
 		cutFront(p, ft, cut)
-		h = &AlertHeading{}
-		// 제목은 표시 줄에서 시작한 인라인까지다 — 그 줄에서 열린 서식(강조·코드)이 다음 줄로 이어지면 그 서식 전체가 제목에 든다
-		for c := p.FirstChild(); c != nil; {
-			next := c.NextSibling()
-			if inlineStart(c) >= first.Stop {
-				break
+		// 제목은 표시 줄 하나다. 맨 위 인라인의 줄 끝에는 늘 줄바꿈 표시를 단 글자 노드가 온다(빈 것이라도) — 표시 줄 안에 그것이 없으면
+		// 그 줄에서 연 서식(강조·코드)이 다음 줄로 이어진 것이라 제목으로 떼지 못한다. 그때는 제목 없는 알림이고 그 줄 글은 본문이다.
+		var end ast.Node // 제목의 마지막 인라인(문단이 한 줄이면 마지막 자식)
+		if p.Lines().Len() == 1 {
+			end = p.LastChild()
+		} else {
+			for c := p.FirstChild(); c != nil; c = c.NextSibling() {
+				if t, ok := c.(*ast.Text); ok && (t.SoftLineBreak() || t.HardLineBreak()) {
+					if t.Segment.Start < first.Stop {
+						end = c
+					}
+					break
+				}
 			}
-			h.AppendChild(h, c)
-			if t, ok := c.(*ast.Text); ok && (t.SoftLineBreak() || t.HardLineBreak()) {
+		}
+		if end != nil {
+			h = &AlertHeading{}
+			for c := p.FirstChild(); c != nil; {
+				next := c.NextSibling()
+				h.AppendChild(h, c)
+				if c == end {
+					break
+				}
+				c = next
+			}
+			if t, ok := end.(*ast.Text); ok {
 				t.SetSoftLineBreak(false)
 				t.SetHardLineBreak(false)
-				break
 			}
-			c = next
-		}
-		if blankInlines(h, st.src) { // 표시 뒤가 줄바꿈 표시(\)뿐이면 제목이 없는 것이다
-			h = nil
-		}
-		// 다음 줄로 이어진 서식을 제목이 가져가면 본문 첫 글자 앞에 그 사이 빈칸이 남는다
-		if t, ok := p.FirstChild().(*ast.Text); ok {
-			v := t.Segment.Value(st.src)
-			t.Segment = t.Segment.WithStart(t.Segment.Start + len(v) - len(bytes.TrimLeft(v, " \t")))
+			// 허용 인라인 HTML 의 짝(rawInline)은 부모마다 본다 — 제목과 본문으로 갈린 짝(<u>제목 ⏎ 본문</u>)은 둘 다 버린다
+			st.rawInline(h)
+			st.rawInline(p)
+			if blankInlines(h, st.src) { // 표시 뒤가 줄바꿈 표시(\)뿐이면 제목이 없는 것이다
+				h = nil
+			}
 		}
 	}
 	if p.ChildCount() == 0 {
@@ -542,29 +556,6 @@ func blankInlines(n ast.Node, src []byte) bool {
 		}
 	}
 	return true
-}
-
-// inlineStart 는 인라인 노드가 원문에서 시작하는 자리다 — 글자 노드는 제 자리, 그 밖은 안에 든 첫 글자 노드·인라인 HTML 조각의 자리.
-// 알 수 없으면 -1.
-func inlineStart(n ast.Node) int {
-	pos := -1
-	_ = ast.Walk(n, func(c ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering {
-			return ast.WalkContinue, nil
-		}
-		switch c := c.(type) {
-		case *ast.Text:
-			pos = c.Segment.Start
-			return ast.WalkStop, nil
-		case *ast.RawHTML:
-			if c.Segments.Len() > 0 {
-				pos = c.Segments.At(0).Start
-				return ast.WalkStop, nil
-			}
-		}
-		return ast.WalkContinue, nil
-	})
-	return pos
 }
 
 // ---- 이미지 width·슬라이드 배치·그림 (1.7, itda-hyve#550)
