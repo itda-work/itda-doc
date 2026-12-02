@@ -118,6 +118,40 @@ body.look-slides #pages .page { border-radius: 2px; }
 #pages.notes-right ~ #notes .slide-note { overflow: auto; }
 @media screen { #pages.notes-below > .page { margin-bottom: var(--sn-after, 0px); } }
 
+/* ---- 코드 블록 복사 단추(itda-doc#160 — codecopy.js). 이 파일은 웹 뷰어와, 호스트 창 틀(app.css) 자리에 이 파일을 거는 호스트의 창 틀이다 —
+   자기 app.css·codecopy.js 를 내는 데스크톱 호스트에는 실리지 않아 그 모양을 바꾸지 않는다. 화면에서만: 평소 옅고, 블록에 올리거나 포커스가 닿으면
+   또렷하다. 터치 기기(hover: none)는 늘 보이고 누를 자리를 44px 로 넓힌다(::after). 길게 누르기의 기본 메뉴(callout·선택)는 막는다.
+   색은 창 토큰(--ui-*)이 아니라 밝은 코드 바탕 기준(종이·밝은 노트 칸은 창 모양과 상관없이 밝다), 어두운 발표 노트 칸(.pr-notes-body)만 어두운 바탕용.
+   발표 한눈에 보기 썸네일(.pr-static)·축소본(#side-thumbs)에는 없고, 청중 화면은 present.css 가 숨긴다. 인쇄에는 없다(아래 @media print). */
+@media screen {
+  :where(.page-body, .sn-body, .pr-notes-body) pre { position: relative; }
+  button.itda-codecopy { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--code-title-fg, #596579); cursor: pointer;
+    opacity: .35; transition: opacity .12s; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button.itda-codecopy .ic { width: 16px; height: 16px; pointer-events: none; }
+  :where(.page-body, .sn-body, .pr-notes-body) pre:hover > button.itda-codecopy,
+  :where(.page-body, .sn-body, .pr-notes-body) pre:focus-within > button.itda-codecopy,
+  button.itda-codecopy:focus-visible, button.itda-codecopy.copied, button.itda-codecopy.failed { opacity: 1; }
+  button.itda-codecopy.failed { color: #c62828; }
+  button.itda-codecopy:hover { color: var(--ink, #23272f); background: color-mix(in srgb, currentColor 12%, transparent); }
+  button.itda-codecopy:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  button.itda-codecopy.copied { color: #2563eb; }
+  /* 길게 누르기 문턱을 넘긴 단추(codecopy.js held — 호스트 쓰기가 없을 때): 「뗄 때 전체를 복사한다」 — 진하게, 눌린 바탕 */
+  button.itda-codecopy.held { opacity: 1; color: #2563eb; background: color-mix(in srgb, currentColor 18%, transparent); transform: scale(.92); }
+  .pr-notes-body pre button.itda-codecopy.held { color: #8db4ff; }
+  .pr-notes-body pre button.itda-codecopy { color: #9aa3b0; }
+  .pr-notes-body pre button.itda-codecopy:hover { color: #e6e9ee; }
+  .pr-notes-body pre button.itda-codecopy:focus-visible { outline-color: #8db4ff; }
+  .pr-notes-body pre button.itda-codecopy.copied { color: #8fdfb2; }
+  .pr-notes-body pre button.itda-codecopy.failed { color: #ff9b9b; }
+  .pr-static button.itda-codecopy, #side-thumbs button.itda-codecopy { display: none; }
+}
+@media screen and (hover: none) {
+  button.itda-codecopy { opacity: .8; }
+  button.itda-codecopy::after { content: ""; position: absolute; inset: -6px; }
+}
+
 /* ---- 메뉴·알림 */
 .menu { position: fixed; z-index: 40; min-width: 180px; background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 9px;
   box-shadow: var(--ui-shadow); padding: 5px; display: flex; flex-direction: column; }
@@ -150,7 +184,7 @@ body.dropping .viewer { outline: 3px dashed var(--ui-accent); outline-offset: -8
 @media print {
   :root:root:root { color-scheme: light; }
   html, body { height: auto; overflow: visible; background: #fff; display: block; }
-  .bar, .sidebar, .toc-back, .toast, .stage, .menu, .warn-panel, .viewer-empty, .share-err, .follow-back, .paste-dlg { display: none !important; }
+  .bar, .sidebar, .toc-back, .toast, .stage, .menu, .warn-panel, .viewer-empty, .share-err, .follow-back, .paste-dlg, button.itda-codecopy { display: none !important; }
   .main, .viewer { display: block; overflow: visible; }
   .pages { display: block; padding: 0 !important; gap: 0; transform: none !important; margin: 0 !important; }
   .pages-box { width: auto !important; height: auto !important; overflow: visible !important; }

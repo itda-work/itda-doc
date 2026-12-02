@@ -53,6 +53,7 @@
 // 호스트 부품: 표 복사·표 정렬·코드 복사·코드 줄·YouTube 재생(share.html 이 share.js 앞에 싣는 호스트의 script)은 정식 이름 window.Itda*(ItdaTableCopy·
 // ItdaTableSort·ItdaCodeCopy·ItdaCodeLines·ItdaYT)로 찾고, 없으면 옛 이름 window.Hyve* 로 물러선다(hostPart·extInit — 둘 다 pick). 이 파일은 window.ItdaShare 로
 // 내보내고 옛 이름 window.HyveShare 도 같은 객체다. 호스트 부품이 없으면(설치 없는 뷰어 — web/viewer) 그 기능만 빠지고 그리기는 이어 간다.
+// 코드 복사(ItdaCodeCopy)는 itda-doc 이 기본판(web/codecopy.js — itda-doc#160)을 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다.
 // 강의 MCP와 번들 문서 id를 받은 경우 ask.js가 원문 제목에 서비스별 단추를 단다.
 // YouTube 재생 부품(ItdaYT)의 꼴: init(o)(o = { inScope(a), src(id, start), referrerPolicy, noSrc() } — 누른 블록 a 를 그 자리 틀로 바꾼다)·
 // stop()(지금 틀을 떼고 대표 그림을 되살린다). 부품이 없으면 YouTube 블록은 보통 링크다.
@@ -2722,7 +2723,8 @@
     copy: (kind, tables) => TableCopy.copy(kind, tables, $("pages-box")) });
   for (const b of document.querySelectorAll("[data-table-copy]")) b.addEventListener("click", () => { copyFromMenu(b.dataset.tableCopy); });
   // ---- 코드 블록 복사 단추(itda-hyve#413 — codecopy.js): 위임 클릭 하나를 문서(document)에 단다 — 본문을 다시 그려도 살아 있다.
-  // 이 화면은 http(비보안 컨텍스트)라 navigator.clipboard 가 없다 — 누른 처리 안에서 바로 execCommand 로 쓴다(tablecopy.js write).
+  // 이 화면은 http(비보안 컨텍스트)라 navigator.clipboard 가 없다 — 누른 처리 안에서 바로 execCommand 로 쓴다(호스트판은 tablecopy.js write,
+  // itda-doc 기본판 web/codecopy.js 는 write — 셸 블록은 $ 명령만, 길게 누르기·Alt+누르기는 전체 — itda-doc#160).
   if (CodeCopy) document.addEventListener("click", CodeCopy.handler({ toast }));
 
   if (Ask) document.addEventListener("click", Ask.handler());

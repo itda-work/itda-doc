@@ -496,9 +496,18 @@
         el.appendChild(document.createTextNode("\n"));
       }
     };
+    // 줄 번호가 없는 pre(인용·목록 안 — mdoc 은 문서 바로 아래 블록에만 data-line 을 단다)는 조각마다 블록 표지를 단다(itda-doc#160 — codecopy.js 가 잇는다):
+    //   data-split-of = 원래 블록(언어 class + 글자)의 FNV-1a 32비트 지문(16진) — 같은 입력이면 예비 나눔·다시 나눔·전체 재생성에서도 같은 값,
+    //   data-split-at = 이 조각의 첫 줄이 원래 블록에서 몇째 줄인가(0부터). 뒷조각을 다시 나누면 받은 두 값에서 이어 센다.
+    // 잇기는 줄 번호 규칙과 같은 꼴이다(뒷조각 b 는 a 와 지문이 같고 b.at == a.at + a 의 줄 수) — 글자가 같은 두 블록도 한 블록의 끝 조각 바로 뒤에
+    // 다른 블록의 「이어지는 줄」 조각이 올 때만 섞일 수 있는데, 다른 블록의 첫 조각(cont 아님)이 늘 그 사이에 온다.
+    const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); };
+    const splitOf = base ? "" : (node.getAttribute("data-split-of") || fnv(((code && code.getAttribute("class")) || "") + "\n" + text));
+    const splitAt = splitOf ? (parseInt(node.getAttribute("data-split-at") || "0", 10) || 0) : 0;
     const make = (from, to) => {
       const p = shallow(node, from > 0);
       if (code) { const c = code.cloneNode(false); fill(c, from, to); p.appendChild(c); } else fill(p, from, to);
+      if (splitOf) { p.setAttribute("data-split-of", splitOf); p.setAttribute("data-split-at", String(splitAt + from)); }
       if (base) {
         p.setAttribute("data-body-line", String(base + from));
         if (from > 0) p.setAttribute("data-line", String(base + from));
