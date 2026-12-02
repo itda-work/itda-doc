@@ -1,4 +1,5 @@
 // 판서 — 슬라이드 발표(present.js) 위의 레이저·펜·형광펜·지우개·되돌리기·전부 지우기·도구 막대.
+// 전부 지우기: 단추 짧게 누르기·X 는 이 장, 단추 길게 누르기(터치·펜)·⇧X 는 확인 뒤 모든 장이다(itda-doc#162 — 아래 「모든 장 지우기」).
 // 판서는 메모리에만 있고 md 원문·저장 상태를 건드리지 않는다. 발표 슬라이드는 복제본이라 모델은 DOM 밖에(슬라이드 번호 + 설계 px) 둔다 — 공유 중계(relay)가 그대로 쓴다.
 // 보관: 호스트가 dump(key) 로 판서를 JSON 글로 꺼내고 load(key, json) 으로 되살린다(아래 「꺼내기·되살리기」). 어디에 둘지는 호스트 몫이다 — 이 파일은 쓰지 않는다.
 //   언제 꺼낼지는 watch(key, fn) 가 알린다(보이는 목록이 바뀐 뒤 — 입력 이벤트로 짐작하지 않는다).
@@ -24,7 +25,12 @@
   const ERASE_R = 8;       // 지우개 반지름(설계 px)
   const UNDO_MAX = 200;    // 슬라이드마다 되돌리기 칸 수
   const LASER_DRAG = 6;    // 레이저: 이만큼(화면 px) 움직이면 클릭이 아니라 선이다
+  // 돋보기 누르기의 빠른 밀기(flicked — 장 넘김): 가로 이동 하한(화면 px)·세로/가로 비율 상한·누른 때부터 뗀 때까지 시간 상한(ms).
+  // 호스트 앱의 손가락 밀기(가로 60px 이상·세로 ≤ 가로 × 0.6·900ms 이내)보다 짧은 시간이다 — 돋보기는 천천히 옮기며 읽는 도구라 느린 가로 이동은 밀기가 아니다
+  const LOUPE_FLICK_PX = 80, LOUPE_FLICK_RATIO = 0.5, LOUPE_FLICK_MS = 250;
   const RELAY_MS = 33;     // 중계 묶음 간격(ms)
+  // 모든 장 지우기(itda-doc#162): 「전부 지우기」 길게 누르기 문턱(터치·펜, ms)·문턱 뒤 뒤따르는 click 을 먹는 시간(뗀 때부터, ms)·확인이 저절로 닫히는 시간(ms)
+  const HOLD_MS = 500, HOLD_EAT_MS = 800, HOLD_MOVE = 10, ASK_MS = 4000;
   const SVG_NS = "http://www.w3.org/2000/svg";
   // 판서가 받지 않는 자리 — 노트·목차·막대·코드 단추 등은 present.js onMouse 의 제외 목록과 같고, YouTube 재생(a.yt·.yt-play)은 호스트가 mousedown 을 창 단계에서 가로채므로 여기서 뺀다.
   // 호스트의 겹침 층([data-pr-overlay] — present.js 머리 주석 「호스트 계약」)도 판서 자리가 아니다. 노트 표지 점(.pr-note-hint — itda-doc#126) 위에서는
@@ -34,11 +40,13 @@
   const RELAY_NOTE = "판서가 공유 상한을 넘어 보는 사람에게 보내지 못합니다 — 공유 패널의 「판서 함께 보이기」 를 껐다 켜면 다시 시도합니다";
 
   // ---- 모델: 슬라이드 번호 → 획 목록. 획은 {id(그 판서 안 번호), tool: "pen"|"hl", color(팔레트 번호), width(0~2), pts[x,y,…], press[0~1,…]|null, box[x0,y0,x1,y1]}.
-  // 되돌리기는 조작 전후의 목록(획 참조 — 복사가 아니다)을 쥔다. 추가·지우개·전부 지우기가 같은 꼴이다.
+  // 되돌리기는 조작 전후의 목록(획 참조 — 복사가 아니다)을 쥔다. 추가·지우개·전부 지우기가 같은 꼴이다. 모든 장 지우기(itda-doc#162)는 장마다 칸을
+  // 하나씩 쌓고 같은 묶음 표지(g)로 잇는다 — 어느 장에서 되돌리기·다시 실행을 해도 그 묶음이 맨 위인 장들이 한 번에 돌아간다(commitAll·step).
   // live·wiped 는 지금 그리는 획·지우개다(attach — reset 이 본다), out 은 나가는 길(relay), notice·paint 는 도구 막대에 남기는 중계 알림이다.
   // host 는 붙은 발표(attach)의 {settle, redraw} 다 — load 가 판서를 갈아 끼울 때 진행 중인 입력을 확정하고 층을 다시 그린다.
   // watch 는 그 판서의 보이는 목록이 바뀌면 부를 함수들이다(watch — 아래 「꺼내기·되살리기」).
-  function newBook() { return { pages: new Map(), strokes: 0, points: 0, nextId: 1, live: null, wiped: null, out: null, notice: "", paint: null, host: null, watch: new Set(), told: false }; }
+  // zoom·loupe 는 붙은 발표의 보기 상태(집어 확대·돋보기 — 아래 「보기 상태」)의 마지막 값이다 — 판서가 아니라 dump 에 담지 않고 발표를 떼면(detach) 비운다.
+  function newBook() { return { pages: new Map(), strokes: 0, points: 0, nextId: 1, live: null, wiped: null, out: null, notice: "", paint: null, host: null, watch: new Set(), told: false, zoom: null, loupe: null }; }
   function pageOf(book, i) {
     let p = book.pages.get(i);
     if (!p) { p = { list: [], undo: [], redo: [] }; book.pages.set(i, p); }
@@ -68,13 +76,27 @@
     p.redo = [];
     swapIn(book, p, list);
   }
+  // commitAll 은 여러 장을 한 조작으로 바꾼다(모든 장 지우기) — changes 는 [[장, 새 목록], …]. 장마다 되돌리기 칸에 같은 묶음 g 를 단다.
+  function commitAll(book, changes) {
+    const g = { pages: changes.map(c => c[0]) };
+    for (const [i, list] of changes) {
+      const p = pageOf(book, i);
+      p.undo.push({ before: p.list, after: list, g });
+      if (p.undo.length > UNDO_MAX) p.undo.shift();
+      p.redo = [];
+      swapIn(book, p, list);
+    }
+  }
   // step 은 되돌리기·다시 실행이다. 할 것이 없으면 "", 상한을 넘게 되면 "limit"(그대로 둔다), 했으면 "ok".
+  // 맨 위 칸이 묶음(g)이면 그 묶음이 맨 위인 장 모두를 함께 돌린다 — 그 뒤에 따로 고친 장(맨 위가 다른 칸)은 건드리지 않고, 나중에 그 장에서 되돌리면 그 장만 돈다.
   function step(book, i, from, to, side) {
-    const p = pageOf(book, i), op = p[from].pop();
-    if (!op) return "";
-    if (!room(book, op[side].length - p.list.length, pointsIn(op[side]) - pointsIn(p.list))) { p[from].push(op); return "limit"; }
-    p[to].push(op);
-    swapIn(book, p, op[side]);
+    const p = pageOf(book, i), top = p[from][p[from].length - 1];
+    if (!top) return "";
+    const at = top.g ? top.g.pages.map(k => book.pages.get(k)).filter(q => q && q[from].length && q[from][q[from].length - 1].g === top.g) : [p];
+    let ds = 0, dp = 0;
+    for (const q of at) { const op = q[from][q[from].length - 1]; ds += op[side].length - q.list.length; dp += pointsIn(op[side]) - pointsIn(q.list); }
+    if (!room(book, ds, dp)) return "limit";
+    for (const q of at) { const op = q[from].pop(); q[to].push(op); swapIn(book, q, op[side]); }
     return "ok";
   }
   const undo = (book, i) => step(book, i, "undo", "redo", "before");
@@ -161,12 +183,30 @@
   // 묶음은 {"k": "reset"|"clear"|"", "ops": […]} 한 줄 JSON 이다. k 가 허브가 보는 전부다 — reset 은 지금 상태 전체로 로그를 바꾸고, clear 는 기록에 전부 지우기를 남긴다.
   // 호스트의 보내기 호출이 순서를 보장한다고 보지 않으므로 묶음은 앞 호출이 끝난 뒤에야 보낸다 — 그 사이의 연산은 다음 묶음에 합쳐진다. 레이저도 같다(마지막 값 하나).
   // known 은 그 reset 뒤로 보는 쪽이 받은 획이다 — 그 밖의 획을 되살리면(reset 이 뺀 되돌리기 칸) id 로 가리킬 수 없어 reset 을 다시 보낸다.
+  // 보기 상태(itda-doc#161 — 발표의 집어 확대·돋보기. 판서가 아니라 모델·dump 에 남지 않는다)도 같은 길로 낸다:
+  //   ["z", 장, 배율, x, y] 그 장을 배율(1 초과)로 확대하고 (x, y)(설계 px — 원래 크기 덱 자리에서 확대한 덱의 왼쪽 위까지)만큼 옮겼다 · ["z"] 원래 크기
+  //   ["m", 장, x, y, r, 배율] 그 장의 (x, y)(설계 px)를 반지름 r(보이는 슬라이드 기준 설계 px)의 둥근 돋보기로 배율만큼 키워 보인다 · ["m"] 돋보기 없음
+  // 둘 다 마지막 값만 뜻이 있어 보낼 줄(q)에서 같은 종류의 맨 끝 연산을 덮어쓴다(emitView). reset 은 지금 값을 함께 싣는다(없으면 싣지 않는다 — 받는 쪽은 reset 에서 둘 다 비운다).
+  // 이 연산을 모르는 받는 쪽(옛 view)은 버린다(op1 default).
   function resetOps(book, o) {
     const ops = [], full = (i, s, done) => { o.known.add(s); ops.push(["s", i, s.id, s.tool, s.color, s.width, s.pts, s.press || 0, done]); };
     o.known.clear();
     for (const [i, p] of book.pages) for (const s of book.wiped && book.wiped.at === i ? book.wiped.list : p.list) full(i, s, 1);
     if (book.live) full(book.live.at, book.live, 0);
+    if (book.zoom) ops.push(["z"].concat(book.zoom));
+    if (book.loupe) ops.push(["m"].concat(book.loupe));
     return ops;
+  }
+  // emitView 는 보기 상태(kind "z" 확대·"m" 돋보기)의 마지막 값을 책에 두고 낸다 — v 는 연산의 나머지 칸(배열), 없으면 꺼짐이다.
+  function emitView(book, kind, v) {
+    const key = kind === "z" ? "zoom" : "loupe", was = book[key];
+    if (!v && !was) return;
+    book[key] = v || null;
+    const o = book.out;
+    if (!o) return;
+    const op = [kind].concat(v || []), last = o.q[o.q.length - 1];
+    if (last && last[0] === kind) o.q[o.q.length - 1] = op; else o.q.push(op);
+    wakeOut(book, o);
   }
   function emit(book, op) {
     const o = book.out;
@@ -360,6 +400,9 @@
   const vWeights = (a, n) => Array.isArray(a) && a.length === n && a.every(v => typeof v === "number" && v >= 0 && v <= 1);
   const vLook = (tool, color, width) => (tool === "pen" || tool === "hl") && vInt(color, COLORS.length - 1) && vInt(width, WIDTHS[tool].length - 1);
   const vIds = a => Array.isArray(a) && a.every(v => vInt(v, V_ID));
+  // 보기 상태(z·m — 위 「중계」)의 받는 범위: 배율은 1~V_ZOOM, 확대의 옮김은 0 이하(확대한 덱이 원래 자리를 덮는다 — 정확한 가두기는 발표가 한다), 돋보기 반지름은 0 초과.
+  const V_ZOOM = 8;
+  const vNum = (v, lo, hi) => typeof v === "number" && v >= lo && v <= hi;
   function view() {
     const strokes = new Map(), lists = new Map(); // id → {page, tool, color, width, pts, press|null, done} · 장 → [id…](그리는 차례)
     const live = new Set();                       // 끝나지 않은 획 id(받은 차례)
@@ -368,6 +411,10 @@
     const spot = { at: null, off: 0, trail: [], el: null, ctx: null, raf: 0 }; // off: 레이저 없음을 받은 시각(끝 빛이 옅어지는 중) · 0 이면 켜져 있다
     const removed = new Set(); // 지운 획 — 목록에서 빠진 끝난 획 id(빠진 차례 — 앞이 오래된 것). 보관 상한에 닿으면 앞에서부터 버린다
     let m = null, raf = 0, liveStale = false, points = 0, liveEl = null, lctx = null, stale = false;
+    // 받은 보기 상태(확대 {i, k, x, y}·돋보기 {i, x, y, r, k} — 없으면 null). 그리는 것은 붙인 발표다(mount 의 o.view() — 바뀔 때마다 부른다).
+    // 붙기 전에 받은 값도 남아, 붙이면 한 번 알린다.
+    let zoom = null, loupe = null;
+    function viewChanged() { if (m && m.view) m.view(); }
 
     // ---- 모델
     function add(page, id, s) {
@@ -485,6 +532,20 @@
           if (fits(1, pts.length / 2)) add(page, id, { tool, color, width, pts: pts.slice(), press: press === 0 ? null : press.slice(), done: done === 1 });
           return;
         }
+        case "z": { // 확대(보기 상태) — 칸이 없으면 원래 크기. 모양이 틀리면 그 연산만 버린다(앞 값 그대로)
+          if (op.length === 1) { zoom = null; return; }
+          const [, page, k, x, y] = op;
+          if (!vInt(page, V_PAGE) || !vNum(k, 1, V_ZOOM) || !vNum(x, -V_COORD * V_ZOOM, 0) || !vNum(y, -V_COORD * V_ZOOM, 0)) return;
+          zoom = k > 1 ? { i: page, k, x, y } : null;
+          return;
+        }
+        case "m": { // 돋보기(보기 상태) — 칸이 없으면 없음
+          if (op.length === 1) { loupe = null; return; }
+          const [, page, x, y, r, k] = op;
+          if (!vInt(page, V_PAGE) || !vNum(x, 0, V_COORD) || !vNum(y, 0, V_COORD) || !vNum(r, 0, V_COORD) || !r || !vNum(k, 1, V_ZOOM)) return;
+          loupe = { i: page, x, y, r, k };
+          return;
+        }
         default:
       }
     }
@@ -512,11 +573,15 @@
       }
       if (!b || typeof b !== "object" || !Array.isArray(b.ops)) return false;
       if (tooBig(b.ops)) { stale = true; return "reset"; } // 하나도 적용하지 않는다
-      if (b.k === "reset") { clearModel(); stale = false; }
+      const z0 = zoom, m0 = loupe;
+      if (b.k === "reset") { clearModel(); stale = false; zoom = loupe = null; }
       for (const op of b.ops) op1(op);
       queue();
+      // 보기 상태가 바뀌었으면 같은 묶음의 판서를 먼저 그린 뒤 알린다 — 돋보기는 그때의 장을 복사하므로, 판서가 다음 프레임에 그려지면 사본에 빠진다(리뷰 1회차)
+      if (!sameView(z0, zoom) || !sameView(m0, loupe)) { if (m) flush(); viewChanged(); }
       return stale ? "reset" : true;
     }
+    function sameView(a, b) { return a === b || !!(a && b && a.i === b.i && a.k === b.k && a.x === b.x && a.y === b.y && a.r === b.r); }
     function reset() {
       clearModel();
       stale = false;
@@ -524,6 +589,9 @@
       spot.at = null; // 다시 맞춤은 옅어지지 않고 곧바로 지운다
       spot.off = 0;
       laser(-1, 0, 0, false);
+      const had = zoom || loupe;
+      zoom = loupe = null;
+      if (had) viewChanged();
       queue();
     }
 
@@ -558,8 +626,10 @@
       }
     }
     const scaleNow = () => (m && m.scale()) || 1;
+    // 뒷버퍼 해상도는 확대(집어 확대)를 뺀 배율(m.res — 없으면 scale)로 잡는다 — 확대 배율까지 곱하면 canvas 넓이 한도를 넘는다. 레이저 굵기는 보이는 배율(scale)로 나눈다
+    const resNow = () => (m && m.res && m.res()) || scaleNow();
     function fitCanvas(c, x) {
-      const [W, H] = m.size, k = scaleNow() * (window.devicePixelRatio || 1), bw = Math.round(W * k), bh = Math.round(H * k);
+      const [W, H] = m.size, k = resNow() * (window.devicePixelRatio || 1), bw = Math.round(W * k), bh = Math.round(H * k);
       if (c.width !== bw || c.height !== bh) { c.width = bw; c.height = bh; }
       x.setTransform(k, 0, 0, k, 0, 0);
     }
@@ -595,9 +665,12 @@
     function frame() {
       raf = 0;
       if (!m) return;
+      const drawn = new Set(dirty); // SVG 층이 바뀌는 장 — 끝에 붙인 발표에 알린다(m.painted)
       for (const id of ended) {
         const s = strokes.get(id);
-        if (!s || dirty.has(s.page)) continue;
+        if (!s) continue;
+        drawn.add(s.page);
+        if (dirty.has(s.page)) continue;
         const list = lists.get(s.page) || [], l = list[list.length - 1] === id ? layerOf(s.page) : null;
         if (l) (s.tool === "hl" ? l.hl : l.pen).appendChild(pathFor(id, s));
         else dirty.add(s.page);
@@ -606,6 +679,7 @@
       for (const i of dirty) paintPage(i);
       dirty.clear();
       if (liveStale) paintLive();
+      if (drawn.size && m.painted) m.painted(drawn); // 장의 사본을 쥔 쪽(돋보기)이 새 판서로 다시 만든다
     }
     function queue() {
       if (!m || raf) return;
@@ -667,7 +741,9 @@
       if (spot.trail.length || (at && spot.off)) wakeSpot();
     }
 
-    // ---- 붙이기. o = { slides()(장 .page 들 — 장 번호 차례), size: [w, h](설계 px), scale()(화면 배율), idx()(지금 장), paused()(검은 화면 등 — 레이저를 숨긴다) }
+    // ---- 붙이기. o = { slides()(장 .page 들 — 장 번호 차례), size: [w, h](설계 px), scale()(화면 배율 — 확대 포함), idx()(지금 장), paused()(검은 화면 등 — 레이저를 숨긴다),
+    //   res()(canvas 뒷버퍼 배율 — 확대를 뺀 값, 없으면 scale), view()(받은 보기 상태 — zoom()·loupe() — 가 바뀌면 부른다, 없어도 된다),
+    //   painted(장 번호 Set)(그 장들의 끝난 획 SVG 층을 그린 뒤 부른다, 없어도 된다) }
     function unmount() {
       if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
       if (spot.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(spot.raf);
@@ -687,26 +763,35 @@
       liveStale = true;
       queue();
       wakeSpot();
+      if (zoom || loupe) viewChanged(); // 붙기 전에 받은 보기 상태
     }
     // resize 는 배율이 바뀐 뒤(fit) — canvas 뒷버퍼를 맞춰 다시 그린다. wake 는 장·쉬는 화면이 바뀐 뒤 — 레이저를 다시 본다.
     function resize() { if (m) { paintLive(); wakeSpot(); } }
     // flush 는 기다리는 프레임을 지금 그린다(호스트가 곧바로 화면을 찍을 때).
     function flush() { if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf); raf = 0; frame(); }
     // needsReset 은 다시 맞춤을 기다리는가(apply 가 "reset" 을 돌려준 뒤 reset 묶음 전까지)다. held 는 보관량이다(시험·진단용).
+    // zoom·loupe 는 받은 보기 상태의 사본이다(없으면 null) — 어느 장의 것인지(i)는 부른 쪽이 지금 장과 견준다.
     return { apply, laser, reset, mount, unmount, resize, wake: wakeSpot, flush, ids: i => (lists.get(i) || []).slice(), mounted: () => !!m, needsReset: () => stale,
+      zoom: () => zoom && { ...zoom }, loupe: () => loupe && { ...loupe },
       held: () => ({ strokes: strokes.size, points, live: live.size, removed: removed.size, trail: spot.trail.length }) };
   }
 
   // ---- 발표에 붙이기. o = { root, deck, size: [w, h](설계 px), book, slides()(복제된 .page 들), idx(), scale(), paused()(라이트박스·한눈에 보기·검은 화면),
-  //   click(target, button, x)(레이저의 클릭 — 가장자리 넘김·링크·크게 보기, x 는 누른 자리의 창 x 좌표), eatClick()(뒤따르는 click 을 먹는다), wake()(도구가 바뀌면 커서 숨김을 다시 판단),
-  //   penOnly(참이면 pointerType "pen" 만 판서 — itda-doc#100. 시작 값이고 발표 중에는 돌려준 setPenOnly(b) 로 바꾼다), settleTransition()(진행 중인 장 넘김 전환을 곧바로 끝낸다 — itda-doc#105, 없어도 된다) }
+  //   click(target, button, x, own, y)(레이저의 클릭 — 가장자리 넘김·링크·크게 보기, x·y 는 누른 자리의 창 좌표, own 은 아래 onUp), eatClick()(뒤따르는 click 을 먹는다), wake()(도구가 바뀌면 커서 숨김을 다시 판단),
+  //   penOnly(참이면 pointerType "pen" 만 판서 — itda-doc#100. 시작 값이고 발표 중에는 돌려준 setPenOnly(b) 로 바꾼다), settleTransition()(진행 중인 장 넘김 전환을 곧바로 끝낸다 — itda-doc#105, 없어도 된다),
+  //   집어 확대·돋보기(itda-doc#161 — 모두 없어도 된다): scale() 은 확대를 곱한 보이는 배율이고 res() 는 canvas 뒷버퍼 배율(확대를 뺀 값 — 없으면 scale),
+  //   busy()(참이면 발표가 그 포인터를 쓴다 — 집기·확대 중 이동. 새 판서 입력을 시작하지 않는다), loupe(p)(돋보기 도구의 누른 자리 p(설계 px) — 뗐으면 null),
+  //   flick(dir)(돋보기 누르기를 빠르게 좌·우로 밀어 뗐다 — 1 다음·-1 이전. 돋보기는 그 전에 loupe(null) 로 거뒀다. 없으면 밀기를 재지 않는다) }
   function attach(o) {
     const { root, deck, book } = o, [W, H] = o.size;
     const mac = /Mac/.test(window.navigator ? window.navigator.platform : "");
     const pref = { pen: { color: 0, width: 1 }, hl: { color: 2, width: 1 } }; // 도구마다 색·굵기를 따로 기억한다(발표 하나 동안)
     const layers = new Map(), paths = new Map();
     let tool = "", stroke = null, smoothed = null, wiped = null, press = null, slideAt = -1, note = "", pointer = null, liveRaf = 0;
-    let barEl = null, noteEl = null, toolBtns = {}, swatches = [], widthBtns = [], undoBtn = null, redoBtn = null, clearBtn = null;
+    let lens = false, heldT = 0, heldKind = ""; // 돋보기 누르기({x, y(누른 창 좌표), at(누른 입력 시각 — stamp)} — 없으면 false) · 쥔 포인터를 잡은 시각·종류(pointerType)
+    let barEl = null, rowEl = null, noteEl = null, toolBtns = {}, swatches = [], widthBtns = [], undoBtn = null, redoBtn = null, clearBtn = null;
+    // 모든 장 지우기: 확인 칸·자동 닫힘 타이머, 「전부 지우기」 길게 누르기({id, x, y, fired, t})·뒤따르는 click 먹기
+    let askEl = null, askT = 0, hold = null, holdEat = false, holdEatT = 0;
     // cursor 는 끝 빛 자리다. tipFrom 은 끝 빛이 옅어지기 시작하는 시각(누르는 동안은 보지 않는다), tipUp 은 뗀 뒤 옅어지는 중인가다.
     let raf = 0, cursor = null, trail = [], tipFrom = 0, tipUp = false;
 
@@ -757,9 +842,10 @@
     }
 
     // ---- 진행 중인 획: canvas
+    // 뒷버퍼는 확대(집어 확대)를 뺀 배율로 잡는다(o.res) — 확대 배율까지 곱하면 canvas 넓이 한도를 넘는다. 확대 중 그리는 획은 끝나 SVG 가 되기 전까지 그만큼 덜 또렷하다
     function fitLive() {
       if (!ctx) return;
-      const k = (o.scale() || 1) * dpr(), bw = Math.round(W * k), bh = Math.round(H * k);
+      const k = ((o.res ? o.res() : o.scale()) || 1) * dpr(), bw = Math.round(W * k), bh = Math.round(H * k);
       if (live.width !== bw || live.height !== bh) { live.width = bw; live.height = bh; }
       ctx.setTransform(k, 0, 0, k, 0, 0);
       ctx.lineCap = "round";
@@ -930,19 +1016,25 @@
     // 손가락 획 도중 펜만으로 바꿔도 그 획은 떼기까지 이어지고, 바뀐 판정은 다음 누르기부터다.
     // 그 예외(쥔 포인터)는 진행 중 입력을 마치는 길(move·up·cancel·lostpointercapture — notPen)에만 둔다. 새 누르기(onDown)는 늘 지금 정책
     // (refused)으로 본다 — 떼기를 놓친 같은 id 의 새 down 은 앞 입력을 먼저 정리한 뒤 판정한다.
+    // 돋보기(loupe — itda-doc#161)는 판서가 아니라 penOnly 와 무관하다 — 손가락·마우스·펜 모두 받는다.
     let penOnly = !!o.penOnly;
-    const refused = e => penOnly && e.pointerType !== "pen";
+    const refused = e => penOnly && tool !== "loupe" && e.pointerType !== "pen";
     const notPen = e => refused(e) && e.pointerId !== pointer;
     function onDown(e) {
       if (pointer === e.pointerId) settle(); // 떼기를 놓쳤다 — 같은 포인터의 새 누르기이므로 앞 입력을 확정한다(다른 id 는 여기 오지 않는다)
       freed(e.pointerId); // 같은 포인터의 새 누르기다 — 앞 누르기는 이미 뗐다(아래 loose)
       if (refused(e)) return; // 진행 중인 펜 획은 그대로 — 다른 id 의 손바닥·손가락은 위 settle 에 닿지 않아 끊지 않는다
       if (!tool || pointer !== null || !canStart(e)) return; // 진행 중인 입력이 있으면 둘째 손가락은 받지 않는다
+      if (o.busy && o.busy()) return; // 발표가 그 포인터를 쓴다(집기·확대 중 이동 — present.js) — 획·지우개·레이저·돋보기를 시작하지 않는다
       if (e.button !== 0 && !(tool === "laser" && e.button === 2)) return;
       // 판서 입력을 받기 전에 장 넘김 전환을 끝낸다(itda-doc#105) — toDesign 은 멈춘 덱 기준이라, 움직이는 장 위 획은 펜 끝에서 어긋난다.
       // penOnly 의 펜 아닌 입력은 위(refused)에서 이미 돌아갔다 — 판서가 아니므로 전환을 끊지 않는다
       if (o.settleTransition) o.settleTransition();
-      if (tool === "laser") {
+      if (tool === "loupe") {
+        if (!o.loupe) return;
+        lens = { x: e.clientX, y: e.clientY, at: stamp(e) }; // 빠른 밀기(flicked)를 잴 시작 자리(창 좌표)·입력 시각
+        o.loupe(toDesign(e));
+      } else if (tool === "laser") {
         // state 는 이 누르기 자신의 터치 접촉이 기본 동작을 취소당했는가의 판정이다(아래 「터치 기본 동작 취소」): "pending"(아직 모름) →
         // "quiet"(자기 접촉을 취소했다 — 뒤따르는 click 이 없으므로 그 click 을 먹을 깃발을 세우지 않는다) 또는 "loud"(지금처럼 깃발을 세운다).
         // 한 번 정하면 바꾸지 않는다 — 뒤 접촉이 덮지 못한다. 마우스와 덱 밖에서 시작한 누르기(취소 대상이 아니다)는 여기서 바로 "loud" 다.
@@ -967,8 +1059,10 @@
         else if (inSlide(p)) begin(e, p);
         else return;
       }
-      if (!stroke && !wiped && !press) return; // 상한에 닿아 시작하지 못했다
+      if (!stroke && !wiped && !press && !lens) return; // 상한에 닿아 시작하지 못했다
       pointer = e.pointerId;
+      heldT = performance.now();
+      heldKind = e.pointerType || "";
       try { root.setPointerCapture(e.pointerId); } catch (err) { /* 합성 입력 — 끌기는 root 로 그대로 온다 */ }
     }
     const other = e => pointer !== null && e.pointerId !== pointer;
@@ -977,7 +1071,8 @@
       if (pointer !== null && (e.buttons === 0 || o.paused())) settle(); // 창 밖에서 놓아 pointerup 을 놓쳤거나 쉬는 화면으로 들어갔다 — 클릭으로 치지 않는다
       if (stroke) moveTo(e);
       else if (wiped) eraseAt(toDesign(e));
-      if (tool === "laser" && !o.paused()) {
+      else if (lens) o.loupe(toDesign(e));
+      if (tool === "laser" && !o.paused() && !(o.busy && o.busy())) { // 집기·옮기기 중인 손가락은 레이저 점을 끌고 다니지 않는다
         if (press && !press.line && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= LASER_DRAG) press.line = true;
         laserMove(e, toDesign(e));
       }
@@ -988,6 +1083,9 @@
     }
     function up(e) {
       if (other(e) || notPen(e)) return;
+      // 돋보기 누르기의 빠른 좌·우 밀기는 창을 거두고(settle — 청중에도 돋보기 없음) 장을 넘긴다(o.flick). 판정은 떼는 때 한 번이다(flicked)
+      const dir = lens && e.type === "pointerup" && !o.paused() && o.flick ? flicked(e) : 0;
+      if (dir) { settle(); o.flick(dir); return; }
       const p = press;
       if (e.type === "pointercancel") { settle(); hideTip(); return; }
       if (!p || e.type !== "pointerup" || o.paused()) { settle(); return; }
@@ -1008,6 +1106,24 @@
     // 그 포인터의 pointerup·pointercancel·새 pointerdown 이 오면 뗀 것으로 바꾼다(loose — 포인터 번호 → 주인). 그동안 다른 누르기는 그 깃발을 먹거나 내리지 못한다(리뷰 3회차)
     const loose = new Map();
     function freed(id) { const own = loose.get(id); if (own) { own.up = true; loose.delete(id); } }
+    // flicked 는 돋보기 누르기를 뗀 e 가 빠른 좌·우 밀기인가다 — 왼쪽으로 밀었으면 1(다음), 오른쪽이면 -1(이전), 아니면 0.
+    // 펜·손가락만이다(마우스는 아니다 — 키·단추가 있다). 누른 때부터 뗀 때까지 LOUPE_FLICK_MS 안에 가로로 LOUPE_FLICK_PX(화면 px) 넘게 움직였고
+    // 세로 움직임이 가로의 LOUPE_FLICK_RATIO 배 이하일 때다. 천천히 옮기는 돋보기(글 따라 읽기)는 시간이 넘어 밀기가 아니다.
+    // 시간은 처리기가 도는 때가 아니라 입력 시각(event.timeStamp)의 차다 — 바쁜 주 스레드가 down·up 을 늦게 연달아 배달해도 실제 누른 시간으로 잰다.
+    // 차가 0 이상 LOUPE_FLICK_MS 이하일 때만 밀기다 — 음수이거나 두 시각의 출처가 다르면(한쪽만 timeStamp — 서로 비교할 수 없다) 밀기가 아니다.
+    function flicked(e) {
+      if (heldKind !== "touch" && heldKind !== "pen") return 0;
+      const dx = e.clientX - lens.x, dy = e.clientY - lens.y, at = stamp(e), dt = at.t - lens.at.t;
+      if (!(Math.abs(dx) >= LOUPE_FLICK_PX) || Math.abs(dy) > Math.abs(dx) * LOUPE_FLICK_RATIO) return 0;
+      if (at.ev !== lens.at.ev || !(dt >= 0 && dt <= LOUPE_FLICK_MS)) return 0;
+      return dx < 0 ? 1 : -1;
+    }
+    // stamp 는 입력 e 의 시각이다 → { t(ms), ev(event.timeStamp 인가) }. 유한한 timeStamp 는 0 도 쓴다(브라우저가 늘 준다),
+    // 없으면(합성 입력) 지금 시각(ev 거짓).
+    function stamp(e) {
+      const s = e ? e.timeStamp : undefined;
+      return typeof s === "number" && isFinite(s) ? { t: s, ev: true } : { t: performance.now(), ev: false };
+    }
     // settle 은 진행 중인 입력을 끝내는 한 곳이다 — 슬라이드가 바뀌거나 쉬는 화면으로 들어가거나 도구가 바뀌거나 포인터를 잃으면 부른다. 획과 지우개는 그때까지 한
     // 만큼 확정하고(그린 것을 버리지 않는다), 레이저 누르기는 클릭이 되지 않게 거두고 뒤따르는 click 도 먹는다. 포인터를 놓으므로 그 뒤 움직임·떼기는 아무것도 하지 않는다.
     function settle() {
@@ -1019,6 +1135,7 @@
         press = null;
         if (q.state !== "quiet") { const own = { up: false }; loose.set(q.id, own); o.eatClick(own); }
       }
+      if (lens) { lens = false; o.loupe(null); } // 돋보기는 떼면 사라진다
       const id = pointer;
       pointer = null;
       if (id !== null) try { root.releasePointerCapture(id); } catch (err) { /* 이미 놓였다 */ }
@@ -1027,7 +1144,34 @@
     function unpress(p) {
       if (!p.line) { trail = trail.filter(t => t.press !== p); wakeLaser(); }
     }
+    // abort 는 진행 중인 입력을 남기지 않고 거둔다(itda-doc#161 — 두 손가락 집기가 시작되면 발표가 부른다): 그리던 획은 버리고(취소 — Esc 와 같다),
+    // 지우개는 지우기 전으로 되돌리고, 레이저 누르기·돋보기는 거둔다. 포인터도 놓는다. 레이저 누르기는 click 을 먹을 깃발 없이 거둔다 —
+    // 두 손가락 누르기에는 뒤따르는 click 이 없어, 세우면 남은 깃발이 다음 별개 click 을 먹는다.
+    function abort() {
+      cancel();
+      if (press) {
+        // 합칠 때 정함(itda-doc#157 과 #161): 자기 접촉을 취소하지 못한 누르기("quiet" 아님)는 뒤따르는 click 이 올 수 있어 onUp 처럼 주인 깃발을 세운다 — 판정 못 한("pending") 누르기는 세우지 않는다(두 손가락 집기는 click 을 만들지 않는다)
+        const q = press;
+        unpress(q);
+        if (q.state === "loud") { const own = { up: false }; loose.set(q.id, own); o.eatClick(own); }
+      }
+      press = null;
+      settle();
+    }
     // pause 는 한눈에 보기·검은 화면으로 들어갈 때 부른다 — 레이저 자취는 drawLaser 가 쉬는 동안 지운다. 라이트박스는 누르기로만 열려 진행 중인 입력이 없다.
+    // end 는 진행 중인 입력을 거기까지 끝낸다(itda-doc#161 — 발표의 화면 상태가 바뀔 때 present.js endInputs 가 부른다): 획·지우개는 확정하고, 레이저 누르기·
+    // 돋보기는 거둔다(settle). 쥔 입력이 없으면 아무것도 하지 않는다.
+    function end() { settle(); }
+    // moved 는 슬라이드가 화면에서 옮겨지거나 크기가 달라진 뒤 부른다(present.js — 확대·옮김이 바뀜, 맞춤이 바뀜). 레이저 점과 자취를 지운다 — 발표자 화면과
+    // 받는 쪽 모두. 점은 슬라이드 좌표로 쥐고 있어, 포인터가 멈춘 채 슬라이드만 움직이면 점이 포인터에서 벗어난 자리에 남는다(누르고 있든 아니든).
+    // 다음 포인터 움직임이 점을 포인터 자리에 다시 그린다.
+    function moved() {
+      if (!cursor && !trail.length) return;
+      cursor = null;
+      trail = [];
+      emitLaser(book, null);
+      wakeLaser();
+    }
     function pause() {
       settle();
       hideTip();
@@ -1113,6 +1257,7 @@
     const canColor = i => !(tool === "hl" && HL_SKIP.includes(i));
     function setTool(t) {
       settle();
+      closeAsk(); // 도구를 바꾸거나 끄면 모든 장 지우기 확인은 취소다
       tool = t === tool ? "" : t;
       cursor = null;
       emitLaser(book, null);
@@ -1120,10 +1265,11 @@
       setNote("");
       paintBar();
       root.classList.toggle("pr-ink-on", !!tool);
-      for (const n of ["laser", "pen", "hl", "erase"]) root.classList.toggle("pr-ink-" + n, tool === n);
+      for (const n of ["laser", "pen", "hl", "erase", "loupe"]) root.classList.toggle("pr-ink-" + n, tool === n);
       if (tool === "laser") fitLaser();
       wakeLaser();
       o.wake();
+      if (o.toolSet) o.toolSet(); // 발표가 진행 중인 집기·옮기기를 끝낸다(present.js dropTouches — itda-doc#161)
     }
     function setColor(i) { if ((tool === "pen" || tool === "hl") && canColor(i)) { pref[tool].color = i; paintBar(); } }
     function setWidth(i) { if (tool === "pen" || tool === "hl") { pref[tool].width = i; paintBar(); } }
@@ -1133,12 +1279,18 @@
       do { i = (i + dir + COLORS.length) % COLORS.length; } while (!canColor(i));
       setColor(i);
     }
+    // history 는 되돌리기·다시 실행이다 — 묶음(모든 장 지우기)이면 여러 장이 바뀌므로 바뀐 장마다 층을 맞추고 중계한다.
     function history(fn) {
       settle();
-      const i = o.idx(), was = pageOf(book, i).list;
+      const i = o.idx();
+      pageOf(book, i);
+      const was = new Map([...book.pages].map(([k, p]) => [k, p.list]));
       const r = fn(book, i);
       if (r === "limit") setNote(LIMIT_NOTE);
-      else if (r === "ok") { setNote(""); sync(i); emitList(book, i, was, pageOf(book, i).list); }
+      else if (r === "ok") {
+        setNote("");
+        for (const [k, before] of was) { const now = book.pages.get(k).list; if (now !== before) { sync(k); emitList(book, k, before, now); } }
+      }
       paintBar();
     }
     function clearPage() {
@@ -1151,6 +1303,37 @@
       sync(i);
       paintBar();
     }
+    // ---- 모든 장 지우기(itda-doc#162). 「전부 지우기」 길게 누르기(터치·펜 HOLD_MS)·⇧X 가 막대 안 확인(.pr-ink-ask — 「모든 장 지우기? 지우기·취소」)을 띄운다.
+    // 판서가 하나도 없으면 띄우지 않는다. ASK_MS 안에 고르지 않거나 Esc·도구 바꿈·발표 뗌이면 취소다(아무것도 지우지 않는다). 「지우기」 는 판서가 있는 장마다
+    // 빈 목록으로 바꾸고(commitAll — 되돌리기·다시 실행 한 번에 모두) 중계에는 장마다 ["c", 장] 을 같은 차례에 내어 한 묶음(k "clear")으로 보낸다.
+    // 받는 쪽(view op1 "c")은 장 하나 지우기와 같은 연산이라 바꾸지 않았다.
+    function hasInk() { for (const p of book.pages.values()) if (p.list.length) return true; return false; }
+    function clearAll() {
+      closeAsk();
+      settle();
+      const changes = [...book.pages].filter(([, p]) => p.list.length).map(([k]) => [k, []]);
+      if (!changes.length) return;
+      commitAll(book, changes);
+      for (const [k] of changes) { emit(book, ["c", k]); sync(k); }
+      setNote("");
+      paintBar();
+    }
+    function askAll() {
+      settle();
+      if (!askEl || !hasInk()) return false;
+      clearTimeout(askT);
+      askT = setTimeout(closeAsk, ASK_MS);
+      barEl.classList.add("asking");
+      return true;
+    }
+    // closeAsk 는 확인을 닫는다 — 열려 있었으면 참.
+    function closeAsk() {
+      if (!barEl || !barEl.classList.contains("asking")) return false;
+      clearTimeout(askT);
+      askT = 0;
+      barEl.classList.remove("asking");
+      return true;
+    }
     function setNote(t) {
       note = t = t || book.notice; // 중계 알림은 다른 알림이 없는 동안 남는다
       if (noteEl) noteEl.textContent = t;
@@ -1161,6 +1344,7 @@
     // 도구가 꺼져 있으면 도구를 켜는 키(L·P·H·E)만 받는다 — 나머지는 지금처럼 삼켜진다.
     function key(e) {
       if (e.key === "Escape") {
+        if (closeAsk()) return true; // 모든 장 지우기 확인이 먼저 닫힌다(취소)
         if (cancel()) return true;
         if (tool) { setTool(tool); return true; }
         return false;
@@ -1171,8 +1355,10 @@
         history(e.shiftKey ? redo : undo);
         return true;
       }
+      // ⇧X 는 모든 장 지우기 확인이다(도구가 켜진 동안 — X 와 같다)
+      if (tool && e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey && e.code === "KeyX") { askAll(); return true; }
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return false;
-      const t = { KeyL: "laser", KeyP: "pen", KeyH: "hl", KeyE: "erase" }[e.code];
+      const t = { KeyL: "laser", KeyP: "pen", KeyH: "hl", KeyE: "erase", KeyM: o.loupe ? "loupe" : "" }[e.code];
       if (t) { setTool(t); return true; }
       if (!tool) return false;
       switch (e.code) {
@@ -1184,34 +1370,90 @@
     }
 
     // ---- 도구 막대
+    // 막대(.pr-ink-bar)는 단추 행(.pr-ink-row)과 그 아래 안내(.pr-ink-note — 용량·중계)로 나뉜다. 터치 화면에서 단추 행은 한 줄로 두고
+    // 넘치면 가로로 굴린다(present.css @media (hover: none)) — 안내는 행 밖이라 굴림 끝에 묻히지 않는다(itda-doc#161).
+    // 행이 넘치면 막대에 more-l·more-r 를 걸어 굴릴 쪽 가장자리를 흐리게 보인다(paintMore — 행의 scroll·크기 바뀜).
     function buildBar() {
       barEl = root.appendChild(el("div", "pr-ink-bar"));
+      rowEl = barEl.appendChild(el("div", "pr-ink-row"));
       const btn = (cls, text, title, fn) => {
-        const b = barEl.appendChild(el("button", cls, text));
+        const b = rowEl.appendChild(el("button", cls, text));
         b.type = "button";
         b.title = title;
         b.addEventListener("click", ev => { ev.stopPropagation(); fn(); if (b.blur) b.blur(); });
         return b;
       };
       for (const [t, label, k] of [["laser", "레이저", "L"], ["pen", "펜", "P"], ["hl", "형광펜", "H"], ["erase", "지우개", "E"]]) toolBtns[t] = btn("pr-ink-tool", label, label + "(" + k + ")", () => setTool(t));
-      barEl.appendChild(el("span", "pr-ink-gap"));
+      // 돋보기(itda-doc#161) — 발표가 그리는 길(o.loupe)을 줬을 때만 단추를 둔다
+      if (o.loupe) toolBtns.loupe = btn("pr-ink-tool pr-ink-loupe-btn", "돋보기", "돋보기(M) — 누른 자리를 둥근 창으로 키워 보인다. 켠 채 두 손가락으로 집으면 창 크기가 바뀐다", () => setTool("loupe"));
+      rowEl.appendChild(el("span", "pr-ink-gap"));
       COLORS.forEach((c, i) => {
         const b = btn("pr-ink-sw", null, "색 바꾸기(C·[·])", () => setColor(i));
         b.style.backgroundColor = c;
         swatches.push(b);
       });
-      barEl.appendChild(el("span", "pr-ink-gap"));
+      rowEl.appendChild(el("span", "pr-ink-gap"));
       for (let i = 0; i < 3; i++) {
         const b = btn("pr-ink-w w" + i, null, "굵기 " + (i + 1), () => setWidth(i));
         b.appendChild(el("i"));
         widthBtns.push(b);
       }
-      barEl.appendChild(el("span", "pr-ink-gap"));
+      rowEl.appendChild(el("span", "pr-ink-gap"));
       undoBtn = btn("pr-ink-act", "되돌리기", mac ? "되돌리기(⌘Z)" : "되돌리기(Ctrl+Z)", () => history(undo));
       redoBtn = btn("pr-ink-act", "다시", mac ? "다시 실행(⇧⌘Z)" : "다시 실행(Ctrl+Shift+Z)", () => history(redo));
-      clearBtn = btn("pr-ink-act", "전부 지우기", "이 장 전부 지우기(X) — 되돌리기로 복구", clearPage);
+      clearBtn = btn("pr-ink-act", "전부 지우기", "이 장 전부 지우기(X) · 길게 누르기·⇧X 는 모든 장(확인 뒤) — 되돌리기로 복구", () => {
+        if (holdEat) { holdEat = false; clearTimeout(holdEatT); return; } // 길게 누른 누르기의 뒤따르는 click — 이 장 지우기가 아니다
+        clearPage();
+      });
+      armHold(clearBtn);
       btn("pr-ink-act", "끄기", "도구 끄기(Esc)", () => setTool(tool));
+      // 모든 장 지우기 확인 — 막대 안(행 아래). 보이는 것은 막대의 asking 표지다(present.css)
+      askEl = barEl.appendChild(el("div", "pr-ink-ask"));
+      askEl.setAttribute("role", "alertdialog");
+      askEl.setAttribute("aria-label", "모든 장 지우기 확인");
+      askEl.appendChild(el("span", "pr-ink-ask-q", "모든 장의 판서를 지울까요?"));
+      for (const [cls, text, fn] of [["pr-ink-ask-yes", "지우기", clearAll], ["pr-ink-ask-no", "취소", closeAsk]]) {
+        const b = askEl.appendChild(el("button", cls, text));
+        b.type = "button";
+        b.addEventListener("click", ev => { ev.stopPropagation(); fn(); if (b.blur) b.blur(); });
+      }
       noteEl = barEl.appendChild(el("span", "pr-ink-note"));
+      rowEl.addEventListener("scroll", paintMore, { passive: true });
+      if (typeof ResizeObserver === "function") new ResizeObserver(paintMore).observe(rowEl);
+    }
+    // armHold 는 「전부 지우기」 단추 b 의 길게 누르기다 — 주 포인터(터치·펜)의 기본 단추 누르기가 HOLD_MS 동안 HOLD_MOVE(화면 px) 안에 머물면
+    // 확인을 띄우고(askAll), 그 누르기의 뒤따르는 click 은 한 번 먹는다(뗀 때부터 HOLD_EAT_MS — 새 누르기가 오면 내린다). 짧게 떼면 지금처럼 click 이
+    // 이 장을 지운다. 마우스는 길게 누르기가 없다(⇧X). 길게 누르기의 기본 메뉴(contextmenu)는 발표 root 가 이미 막는다(present.js — 막대도 그 안이다),
+    // 말풍선(-webkit-touch-callout)은 present.css 가 끈다.
+    function armHold(b) {
+      b.addEventListener("pointerdown", e => {
+        holdEat = false;
+        clearTimeout(holdEatT);
+        if (e.pointerType === "mouse" || e.isPrimary === false || (e.button || 0) !== 0 || hold) return;
+        const h = { id: e.pointerId, x: e.clientX, y: e.clientY, fired: false, t: 0 };
+        h.t = setTimeout(() => { if (hold !== h) return; h.fired = true; holdEat = true; askAll(); }, HOLD_MS);
+        hold = h;
+      });
+      b.addEventListener("pointermove", e => {
+        if (hold && e.pointerId === hold.id && !hold.fired && (Math.abs(e.clientX - hold.x) > HOLD_MOVE || Math.abs(e.clientY - hold.y) > HOLD_MOVE)) endHold();
+      });
+      const up = e => { if (hold && e.pointerId === hold.id) endHold(); };
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointercancel", up);
+    }
+    // endHold 는 진행 중인 길게 누르기를 끝낸다 — 문턱을 넘겼으면 그때부터 뒤따르는 click 을 먹을 시간을 센다.
+    function endHold() {
+      if (!hold) return;
+      clearTimeout(hold.t);
+      if (hold.fired) { clearTimeout(holdEatT); holdEatT = setTimeout(() => { holdEat = false; }, HOLD_EAT_MS); }
+      hold = null;
+    }
+    // paintMore 는 단추 행이 가로로 넘쳐 왼쪽(more-l)·오른쪽(more-r)에 가려진 단추가 있는지 막대에 건다 — 굴릴 단서다(present.css).
+    function paintMore() {
+      if (!barEl || !rowEl) return;
+      const x = rowEl.scrollLeft || 0, w = rowEl.clientWidth || 0, sw = rowEl.scrollWidth || 0;
+      barEl.classList.toggle("more-l", x > 1);
+      barEl.classList.toggle("more-r", sw - w - x > 1);
     }
     function paintBar() {
       for (const t in toolBtns) toolBtns[t].classList.toggle("on", t === tool);
@@ -1221,7 +1463,8 @@
       const p = book.pages.get(o.idx());
       undoBtn.disabled = !p || !p.undo.length;
       redoBtn.disabled = !p || !p.redo.length;
-      clearBtn.disabled = !p || !p.list.length;
+      // 이 장이 비어도 다른 장에 판서가 있으면 켠다 — 길게 누르기(모든 장)를 받아야 한다(꺼진 단추는 누르기를 받지 않는다). 그때 짧은 탭은 아무것도 하지 않는다
+      clearBtn.disabled = !(p && p.list.length) && !hasInk();
     }
 
     // ---- present.js 가 부르는 것
@@ -1252,7 +1495,14 @@
     }
     function detach() {
       cancel();
+      closeAsk();
+      if (hold) { clearTimeout(hold.t); hold = null; }
+      clearTimeout(holdEatT);
+      holdEat = false;
+      if (lens) { lens = false; o.loupe(null); }
       emitLaser(book, null);
+      emitView(book, "z", null); // 보기 상태는 발표와 함께 끝난다 — 받는 쪽도 원래 크기·돋보기 없음으로
+      emitView(book, "m", null);
       book.paint = null;
       if (book.host === host) book.host = null;
       press = null;
@@ -1283,7 +1533,11 @@
     setNote("");
     paintBar();
     // setPenOnly 는 펜만 판서를 켜고 끈다(present.js setPenOnly 가 부른다). 진행 중인 입력은 끊지 않는다(notPen).
-    return { tool: () => tool, setTool, setColor, setWidth, undo: () => history(undo), redo: () => history(redo), clearPage, key, takes, slide, pause, resize, detach,
+    // heldBy 는 쥔 포인터({id, kind(pointerType), t(잡은 시각 — performance.now)}) — 없으면 null. abort 는 위. view(kind, v) 는 발표의 보기 상태를 중계에 싣는다(emitView).
+    // askAll 은 모든 장 지우기 확인을 띄운다(띄웠으면 참 — 판서가 없으면 거짓), asking 은 확인이 떠 있는가다.
+    return { tool: () => tool, setTool, setColor, setWidth, undo: () => history(undo), redo: () => history(redo), clearPage, askAll, clearAll, closeAsk,
+      asking: () => !!(barEl && barEl.classList.contains("asking")), key, takes, slide, pause, resize, detach,
+      abort, end, moved, heldBy: () => (pointer === null ? null : { id: pointer, kind: heldKind, t: heldT }), view: (kind, v) => emitView(book, kind, v),
       drawing: () => !!(stroke || wiped), held: () => pointer !== null, note: () => note, book,
       setPenOnly: b => { penOnly = !!b; }, penOnly: () => penOnly };
   }

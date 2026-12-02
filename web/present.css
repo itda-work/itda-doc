@@ -88,16 +88,49 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 목록 항목은 visibility 를 물려받는다 — 멈춤 뒤 목록처럼 감싼 블록이 아직 숨어 있으면 항목도 숨는다 */
 .pr-deck [data-step].pr-pending { visibility: hidden; opacity: 0; }
 .pr-deck li[data-step].pr-pending { visibility: inherit; opacity: 0.3; }
+/* 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-doc#161).
+   무대(슬라이드 자리)의 터치는 웹뷰가 굴리기·집어 확대로 가져가지 않는다 — 두 손가락 집기·확대 중 끌기가 Pointer Events 로 온다. 보드 발표는 무대가 굴림 칸이라 뺀다.
+   touch-action 은 조상과의 교집합이라 호스트가 뿌리에 pan-y 를 걸어도 무대는 none 이고, 노트·목차 칸(무대 밖)의 세로 굴리기는 그대로다 */
+#present:not(.pr-board) .pr-stage { touch-action: none; }
+/* 「원래 크기」 단추 — 확대 중에만(한눈에 보기·크게 보기·검은 화면에서는 숨는다). 왼쪽 아래(아래 줄 위), 목차를 왼쪽에 붙였으면 칸 오른쪽 */
+.pr-zoom-reset { position: absolute; left: 14px; bottom: 50px; z-index: 6; display: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: rgba(20, 22, 26, 0.88); color: #e9edf3; font: 600 13px/1 var(--ui-font); font-variant-numeric: tabular-nums; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
+#present.pr-zoom-on:not(.pr-grid-on, .lb-on, .pr-black-on) .pr-zoom-reset { display: block; }
+#present.pr-toc-on.pr-toc-dock .pr-zoom-reset { left: calc(var(--pr-toc-w, 22%) + 14px); }
+.pr-zoom-reset:hover { background: rgba(44, 50, 61, 0.95); }
+/* 확대 중에는 가장자리 넘김이 없다(누르기는 옮기기다) — 표시도 숨긴다. 판서 도구가 꺼져 있으면 끌어 옮기는 손 모양 커서 */
+#present.pr-zoom-on .pr-edge { display: none; }
+#present.pr-zoom-on:not(.pr-ink-on, .pr-idle) .pr-stage { cursor: grab; }
+/* 확대 중 덱의 링크·YouTube 블록·플레이어·틀은 누르기를 받지 않는다(pointer-events 는 자손이 물려받는다) — 누른 자리의 대상이 그 밖의 요소가 되어,
+   창 붙잡기 단계에서 링크·플레이어를 먼저 받는 호스트 처리기(발표의 mousedown 보다 앞선다)가 그 누르기를 링크 열기·재생으로 보지 않는다. 누르기는 옮기기다.
+   노트 칸의 링크는 덱 밖이라 그대로다 */
+#present.pr-zoom-on .pr-deck :is(a, .yt-play, iframe) { pointer-events: none; }
+/* 돋보기 사본에서 미디어(video·iframe 등 — present.js copyStill) 자리에 놓는 빈 자리표시자 */
+.pr-loupe-media { display: inline-block; vertical-align: top; background: #1d1d1f; }
+.pr-loupe-media[hidden] { display: none; } /* 위 display 가 UA 의 [hidden] 을 이기므로 다시 건다 — 원본이 숨은 미디어면 자리표시자도 숨는다 */
+/* 돋보기 창: 둥근 자르기 상자 안에 지금 장의 사본을 키워 놓는다(자리·크기·배율은 present.js paintLoupe 가 건다). 누르기를 받지 않는다. 판서 층·가장자리 표시 위, 검은 화면 아래 */
+.pr-loupe { position: absolute; z-index: 4; overflow: hidden; border-radius: 50%; pointer-events: none; background: #000;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 0 3px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.55); }
+.pr-loupe-deck.pages { position: absolute; left: 0; top: 0; display: block; padding: 0; gap: 0; transform-origin: 0 0; }
+.pr-loupe-deck .page { position: absolute; left: 0; top: 0; visibility: visible; box-shadow: none !important; animation: none !important; }
+.pr-loupe-deck [data-step].pr-pending { visibility: hidden; opacity: 0; }
+.pr-loupe-deck li[data-step].pr-pending { visibility: inherit; opacity: 0.3; }
+.pr-loupe-deck .ink-live { display: none; }
 .pr-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 5; }
 #present.pr-black-on .pr-black { opacity: 1; }
 /* 가장자리 넘김(present.js edgeAt·머리 주석 「조작」 누르기): 무대 왼쪽·오른쪽 가장자리의 흐린 ‹ ›·화살표 커서. 폭은 present.js
    EDGE_FRAC·EDGE_MIN·EDGE_MAX 와 같다(무대 너비의 7%, 48~96px). 넘김 판정은 누른 자리(edgeAt)로 하고 이 상자는 모양뿐이다. 덱 위·검은 화면(5) 아래다.
-   마우스가 그 가장자리에 있을 때만 보이고, 커서를 숨긴 동안(pr-idle)·판서 도구가 켜진 동안·검은 화면·크게 보기·한눈에 보기에서는 없다 */
+   마우스가 그 가장자리에 있을 때만 보이고, 커서를 숨긴 동안(pr-idle)·판서 도구가 켜진 동안·검은 화면·크게 보기·한눈에 보기에서는 없다.
+   상자는 누르기를 받지 않는다(pointer-events: none) — 덱 위 층이라 받으면 띠 안의 코드 복사 단추·링크를 덮는다(실기 2026-12-02: 탭의 대상이 모두
+   .pr-edge 였다). 그래서 :hover 가 없고, 마우스가 띠에 있는 동안 present.js edgeHover 가 root 에 거는 pr-edge-at-prev·pr-edge-at-next 로
+   표시를 진하게 하고 화살표 커서를 쓴다(단추·파일명 띠는 제 커서) */
 .pr-edge { position: absolute; top: 0; bottom: 0; width: clamp(48px, 7%, 96px); z-index: 3; display: flex; align-items: center; justify-content: center;
-  cursor: default; font: 200 64px/1 var(--ui-font); color: #fff; text-shadow: 0 0 6px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.2s; }
+  pointer-events: none; font: 200 64px/1 var(--ui-font); color: #fff; text-shadow: 0 0 6px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.2s; }
 .pr-edge-prev { left: 0; }
 .pr-edge-next { right: 0; }
-.pr-edge:hover { opacity: 0.4; }
+#present.pr-edge-at-prev:not(.pr-idle) .pr-edge-prev, #present.pr-edge-at-next:not(.pr-idle) .pr-edge-next { opacity: 0.4; }
+#present:is(.pr-edge-at-prev, .pr-edge-at-next):not(.pr-idle, .pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on, .pr-zoom-on) .pr-stage
+  :not(.itda-codecopy, .itda-codecopy *, .itda-codetitle, .itda-codetitle *) { cursor: default; }
 #present.pr-idle .pr-edge { opacity: 0; cursor: none; }
 #present:is(.pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on) .pr-edge { display: none; }
 /* 아래: 진행 막대·번호·경과 시간·조작 안내. 마우스를 가만히 두면 숨는다. */
@@ -125,7 +158,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-notes { position: absolute; width: var(--pr-notes-w, 34%); box-sizing: border-box; padding: 22px 26px; overflow: auto; display: none; z-index: 7;
   font: calc(var(--note-fs, 17) * 1px)/1.65 var(--ui-font); color: #eef1f5; -webkit-user-select: text; user-select: text; }
 #present:not(.pr-dock) .pr-notes { left: var(--pr-card-x, calc(100% - 24px - var(--pr-notes-w, 34%))); top: var(--pr-card-y, 24px);
-  max-height: calc(100% - 88px); padding: 0 22px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12);
+  max-height: var(--pr-card-max, calc(100% - 88px)); padding: 0 22px 20px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(14, 16, 20, 0.9); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35); }
 #present.pr-dock .pr-notes { top: 0; right: 0; bottom: 0; background: #15181d; border-left: 1px solid #2a2f37; }
@@ -140,6 +173,9 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-notes-head .pr-notes-title { margin-right: 2px; }
 .pr-notes-head .pr-notes-count { letter-spacing: 0; color: #8db4ff; font-variant-numeric: tabular-nums; margin-right: 2px; }
 .pr-notes-head .pr-dock-btn { margin-right: auto; }
+/* 머리의 단추(닫기 밖)는 이웃 단추가 둘레로 넓힌 누르는 자리(닫기 ::after 등)보다 위다 — 좁은 칸에서 머리가 접혀 줄이 붙어도 제 상자 안의 누르기는
+   제 것이다(터치 칸 누르기 검사) */
+.pr-notes-head button:not(.pr-close), .pr-toc-head button:not(.pr-close) { position: relative; z-index: 1; }
 .pr-notes-head button { font: 600 12px/1 var(--ui-font); letter-spacing: 0; color: #c9d0da; background: #232832; border: 1px solid #39404b; border-radius: 5px;
   padding: 4px 7px; cursor: pointer; }
 .pr-notes-head button:hover { background: #2c323d; }
@@ -163,7 +199,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-toc { position: absolute; width: var(--pr-toc-w, 22%); box-sizing: border-box; display: none; flex-direction: column; z-index: 7;
   font: 14px/1.4 var(--ui-font); color: #dfe4ea; }
 #present.pr-toc-on .pr-toc { display: flex; }
-#present:not(.pr-toc-dock) .pr-toc { left: var(--pr-toc-x, 24px); top: var(--pr-toc-y, 24px); max-height: calc(100% - 88px);
+#present:not(.pr-toc-dock) .pr-toc { left: var(--pr-toc-x, 24px); top: var(--pr-toc-y, 24px); max-height: var(--pr-toc-max, calc(100% - 88px));
   border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(14, 16, 20, 0.9);
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35); }
@@ -251,11 +287,21 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 #present.pr-ink-on .pr-deck { touch-action: none; }
 #present.pr-ink-pen, #present.pr-ink-hl { cursor: crosshair; }
 #present.pr-ink-erase { cursor: cell; }
+#present.pr-ink-loupe { cursor: zoom-in; }
 #present.pr-ink-pen .pr-deck a, #present.pr-ink-hl .pr-deck a, #present.pr-ink-erase .pr-deck a { cursor: inherit; } /* 링크 위 누르기도 그리기다 — 손가락 커서를 띄우지 않는다 */
 #present.pr-ink-laser:not(.pr-grid-on, .lb-on) { cursor: none; }
-.pr-ink-bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6; display: none; align-items: center; gap: 4px; max-width: calc(100% - 24px);
-  flex-wrap: wrap; justify-content: center; padding: 5px 8px; border-radius: 8px; background: rgba(20, 22, 26, 0.88); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); font: 12px/1 var(--ui-font); color: #e9edf3; cursor: default; }
+/* 판서 막대는 무대(붙인 목차·노트 칸 사이) 위 가운데다. 왼쪽·오른쪽 끝(--ink-l·--ink-r)을 무대 끝 12px 안에 걸고 너비는 내용만큼(fit-content —
+   그 사이를 넘지 않는다, max-width)·margin auto 로 가운데 둔다. left: 50% + translateX 로 두면 줄바꿈 너비가 화면 절반에서 정해지고(transform 은
+   너비 계산 뒤라) 붙인 노트 칸 아래로도 들어간다. 위 행 오른쪽 끝은 노트 표지 점(.pr-note-hint — 보이는 동안 뿌리 .pr-hint-on)의 칸이라 그동안 비운다
+   (점 22px + 양쪽 12px). 막대는 단추 행(.pr-ink-row)과 그 아래 안내(.pr-ink-note)로 나뉜다(ink.js buildBar) */
+.pr-ink-bar { --ink-l: 12px; --ink-r: 12px; position: absolute; top: 12px; left: var(--ink-l); right: var(--ink-r); width: fit-content;
+  max-width: calc(100% - var(--ink-l) - var(--ink-r)); box-sizing: border-box; margin: 0 auto; z-index: 6; display: none; flex-direction: column; align-items: stretch;
+  padding: 5px 8px; border-radius: 8px; background: rgba(20, 22, 26, 0.88); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); font: 12px/1 var(--ui-font); color: #e9edf3; cursor: default; }
 #present.pr-ink-on:not(.pr-grid-on, .lb-on, .pr-black-on) .pr-ink-bar { display: flex; }
+#present.pr-toc-on.pr-toc-dock .pr-ink-bar { --ink-l: calc(var(--pr-toc-w, 22%) + 12px); }
+#present.pr-notes-on.pr-dock .pr-ink-bar { --ink-r: calc(var(--pr-notes-w, 34%) + 12px); }
+#present.pr-hint-on .pr-ink-bar { --ink-r: 46px; }
+.pr-ink-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; min-width: 0; }
 .pr-ink-bar button { height: 26px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; padding: 0 8px; cursor: pointer; }
 .pr-ink-bar button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
 .pr-ink-bar button:disabled { opacity: 0.32; cursor: default; }
@@ -269,14 +315,40 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-ink-w.w0 i { height: 2px; }
 .pr-ink-w.w1 i { height: 4px; }
 .pr-ink-w.w2 i { height: 7px; }
-.pr-ink-note { display: none; flex-basis: 100%; text-align: center; padding: 4px 0 2px; color: #ffd27a; }
+.pr-ink-note { display: none; text-align: center; padding: 4px 0 2px; color: #ffd27a; }
 .pr-ink-bar.has-note .pr-ink-note { display: block; }
+/* 모든 장 지우기 확인(ink.js askAll — itda-doc#162): 막대 안 행 아래 한 줄. 막대에 asking 이 걸린 동안만 보인다. 「전부 지우기」 단추는 길게 누르기를
+   받으므로 터치 기본 메뉴·말풍선을 끈다 */
+.pr-ink-ask { display: none; align-items: center; justify-content: center; gap: 6px; padding: 5px 0 2px; color: #ffd27a; }
+.pr-ink-bar.asking .pr-ink-ask { display: flex; }
+.pr-ink-bar .pr-ink-ask-yes { background: #b3261e; color: #fff; }
+.pr-ink-bar .pr-ink-ask-yes:hover:not(:disabled) { background: #c9362c; }
+.pr-ink-bar .pr-ink-act { -webkit-touch-callout: none; }
+/* 터치 기기(마우스 올리기가 없는 화면 — 태블릿·휴대폰)의 판서 막대 누르는 자리: 단추마다 가로·세로 44px 이상(Apple HIG 의 최소 표적).
+   글 단추·굵기 단추는 상자 자체를 44px 로 키운다. 색 표본은 그림(20px 동그라미)을 그대로 두고 둘레에 12px 여백을 두어, 그 여백을 덮는
+   가상 요소(::after — 단추의 일부라 누르기를 받는다)로 표적을 44px 로 넓힌다 — 여백 안이라 이웃 단추의 표적과 겹치지 않는다 */
+/* 단추 행은 한 줄(표적 44px + 막대 위아래 5px = 54px)로 두고 넘치면 가로로 굴린다 — 세로로 자라 아래 조작(호스트 단추 줄 등)과 겹치지 않게
+   (itda-doc#161). 단추는 줄이지 않고(flex-shrink 0), 왼쪽부터 놓는다(가운데 정렬이면 넘칠 때 첫 단추가 굴림 시작점 밖에 놓인다).
+   굴림 막대는 숨기고, 가려진 쪽 가장자리를 흐리게 덮어(more-l·more-r — ink.js paintMore, 누르기는 통과) 더 있다는 것을 보인다.
+   행은 가로 굴리기만 받는다(pan-x — 굴림 칸이라 그 위 뿌리의 touch-action 과 따로다). 막대는 판서·밀기·넘김의 제외 자리다(ink.js BLOCKED·present.js·호스트) */
+@media (hover: none) {
+  .pr-ink-row { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; touch-action: pan-x; scrollbar-width: none; }
+  .pr-ink-row::-webkit-scrollbar { display: none; }
+  .pr-ink-row > * { flex-shrink: 0; }
+  .pr-ink-bar.more-l::before, .pr-ink-bar.more-r::after { content: ""; position: absolute; top: 5px; height: 44px; width: 28px; pointer-events: none; z-index: 1; }
+  .pr-ink-bar.more-l::before { left: 8px; background: linear-gradient(to right, rgba(20, 22, 26, 0.95), rgba(20, 22, 26, 0)); }
+  .pr-ink-bar.more-r::after { right: 8px; background: linear-gradient(to left, rgba(20, 22, 26, 0.95), rgba(20, 22, 26, 0)); }
+  .pr-ink-bar button { height: 44px; min-width: 44px; }
+  .pr-ink-bar .pr-ink-w { width: 44px; }
+  .pr-ink-bar .pr-ink-sw { position: relative; min-width: 0; margin: 12px; }
+  .pr-ink-bar .pr-ink-sw::after { content: ""; position: absolute; inset: -12px; }
+}
 /* 노트 있는 슬라이드 썸네일의 점 */
 .pr-cell-note { position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; background: #4b86f5; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
 /* 노트 표지 점(present.js 머리 주석 「노트 표지 점」 — itda-doc#126): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 .on. 단추(22px — 누르는 자리)는 위·오른쪽
    12px 에 두고 그 가운데 9px 점(::before — 위·오른쪽 여백 약 18px)을 그린다. 누르기는 이 단추에만 닿는다(꺼지면 pointer-events: none).
    켜질 때 서서히 나타나고(opacity·scale 전환) 켜진 동안 느리게 숨 쉰다. 꺼질 때는 사라진 뒤 visibility 를 내린다. 커서 숨김(pr-idle)과 무관하게 보인다.
-   판서 도구 막대(.pr-ink-bar — 위 가운데, z 6)보다 앞에 놓여 같은 z 에서 막대가 위다. 동작 줄이기에서는 아래 미디어 규칙(#present *)이 전환·숨쉬기를 끈다 */
+   판서 도구 막대(.pr-ink-bar — 위 가운데, z 6)와 같은 위 행이고, 점이 보이는 동안(뿌리 .pr-hint-on) 막대는 오른쪽 46px 를 비워 점을 덮지 않는다. 동작 줄이기에서는 아래 미디어 규칙(#present *)이 전환·숨쉬기를 끈다 */
 .pr-note-hint { position: absolute; top: 12px; right: 12px; width: 22px; height: 22px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent;
   z-index: 6; cursor: pointer; opacity: 0; transform: scale(0.4); visibility: hidden; pointer-events: none;
   transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.22, 0.8, 0.26, 1), visibility 0s linear 0.6s; }
