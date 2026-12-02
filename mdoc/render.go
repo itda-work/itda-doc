@@ -36,6 +36,7 @@ func (r *htmlRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(KindContainer, r.container)
 	reg.Register(extast.KindFootnoteList, r.footnoteList)
 	reg.Register(KindAlert, r.alert)
+	reg.Register(KindAlertHeading, r.alertHeading)
 	reg.Register(KindFigure, r.figure)
 	reg.Register(KindFigureCaption, r.figureCaption)
 	reg.Register(KindPageBreak, r.pageBreak)
@@ -527,6 +528,9 @@ var alertTitles = map[string][2]string{
 	"question":  {"질문", "Question"},
 }
 
+// AlertHeadingSep 은 제목 줄에서 종류 이름과 제목 사이에 넣는 글자다(「참고 · 제목」).
+const AlertHeadingSep = " · "
+
 func (r *htmlRenderer) alertTitle(typ string) string {
 	t := alertTitles[typ]
 	if r.korean() {
@@ -552,7 +556,26 @@ func (r *htmlRenderer) alert(w util.BufWriter, src []byte, node ast.Node, enteri
 		attr(w, "id", id) // 할 일 모음이 가리키는 자리(todos.go)
 	}
 	dataAttrs(w, n)
-	_, _ = w.WriteString(">\n" + `<p class="markdown-alert-title">` + r.alertTitle(n.AlertType) + "</p>\n")
+	_, _ = w.WriteString(">\n")
+	if n.Heading() == nil { // 제목이 있으면 제목 줄은 alertHeading 이 쓴다
+		_, _ = w.WriteString(`<p class="markdown-alert-title">` + r.alertTitle(n.AlertType) + "</p>\n")
+	}
+	return ast.WalkContinue, nil
+}
+
+// alertHeading 은 제목이 있는 알림의 제목 줄이다(itda-doc#169):
+// <p class="markdown-alert-title">참고 · <span class="markdown-alert-heading">제목</span></p>. 종류 이름은 지우지 않는다 —
+// 종류를 색과 이름으로만 가르므로 이름이 없으면 흑백 인쇄·단색 테마에서 참고와 경고가 같아 보인다.
+func (r *htmlRenderer) alertHeading(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		_, _ = w.WriteString("</span></p>\n")
+		return ast.WalkContinue, nil
+	}
+	typ := ""
+	if a, ok := node.Parent().(*Alert); ok {
+		typ = a.AlertType
+	}
+	_, _ = w.WriteString(`<p class="markdown-alert-title">` + r.alertTitle(typ) + AlertHeadingSep + `<span class="markdown-alert-heading">`)
 	return ast.WalkContinue, nil
 }
 

@@ -421,6 +421,10 @@ h1 > .header-section-number::after { content: "."; }
   background: color-mix(in srgb, var(--c) var(--alert-bg-alpha), var(--paper)); border-radius: 0 3pt 3pt 0; }
 .markdown-alert > :last-child { margin-bottom: 0; }
 .markdown-alert-title { font-weight: 700; color: var(--c); margin: 0 0 2pt !important; font-size: 0.95em; }
+/* 알림 제목(> [!NOTE] 제목, itda-doc#169 — mdoc/render.go alertHeading): 종류 이름·사이 점은 종류 색 그대로, 제목 글은 본문 색.
+   제목만 있고 본문이 없는 알림은 제목 줄 아래 여백을 없앤다 */
+.markdown-alert-heading { color: var(--ink); letter-spacing: normal; }
+.markdown-alert-title:last-child { margin-bottom: 0 !important; }
 .markdown-alert-tip { --c: var(--alert-tip); } .markdown-alert-important { --c: var(--alert-important); }
 .markdown-alert-warning { --c: var(--alert-warning); } .markdown-alert-caution { --c: var(--alert-caution); }
 .markdown-alert-todo { --c: var(--alert-todo); } .markdown-alert-question { --c: var(--alert-question); }

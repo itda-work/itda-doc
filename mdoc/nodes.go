@@ -35,7 +35,8 @@ func (n *Container) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"Name": n.Name}, nil)
 }
 
-// Alert 는 GFM 알림 > [!NOTE] 이다(1.6). 원래 blockquote 의 자식을 그대로 가진다.
+// Alert 는 GFM 알림 > [!NOTE] 이다(1.6). 원래 blockquote 의 자식을 그대로 가진다 — 표시 줄에 제목이 있으면 그 앞에
+// AlertHeading 하나가 온다.
 type Alert struct {
 	ast.BaseBlock
 	AlertType string // note · tip · important · warning · caution · todo · question
@@ -46,6 +47,21 @@ var KindAlert = ast.NewNodeKind("Alert")
 func (n *Alert) Kind() ast.NodeKind { return KindAlert }
 func (n *Alert) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"Type": n.AlertType}, nil)
+}
+
+// AlertHeading 은 알림 표시와 같은 줄에 적은 제목이다(> [!NOTE] 제목 — itda-doc#169). Alert 의 첫 자식이고, 자식은 그 줄의
+// 인라인이다(서식이 산다). 제목이 없는 알림에는 이 노드가 없다. 종류 이름(참고·팁 …)은 여기 들지 않는다 — 렌더가 붙인다.
+type AlertHeading struct{ ast.BaseBlock }
+
+var KindAlertHeading = ast.NewNodeKind("AlertHeading")
+
+func (n *AlertHeading) Kind() ast.NodeKind         { return KindAlertHeading }
+func (n *AlertHeading) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
+
+// Heading 은 알림의 제목 노드다(없으면 nil).
+func (n *Alert) Heading() *AlertHeading {
+	h, _ := n.FirstChild().(*AlertHeading)
+	return h
 }
 
 // Figure 는 이미지 하나만 있는 문단이다(1.7). 자식은 원래 문단의 인라인이고, 그림 바로 다음의
