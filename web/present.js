@@ -120,6 +120,16 @@
 // Esc 는 그리는 중 → 취소, 도구 켜짐 → 도구 끔, 그다음에야 발표 끝. 펜·형광펜·지우개가 켜진 동안 왼쪽 클릭은 넘김·크게 보기가 아니고, 레이저가 켜진 동안
 // 넘김은 떼는 때로 미룬다(움직이지 않았으면 클릭, 끌었으면 사라지는 선). 도구가 켜진 동안 커서를 숨기지 않고, 라이트박스·한눈에 보기·검은 화면에서는 쉰다 —
 // 누른 채 그 화면으로 들어가면 획·지우개는 거기까지 확정하고 레이저 누르기는 거둔다(ink.js settle).
+// 도구가 켜진 동안(쉬는 화면 밖) 덱 위·판서 제외 자리(ink.js BLOCKED) 밖에서 시작한 터치 접촉 — 펜은 늘, 손가락은 펜만 판서가 아닐 때 — 은 touchstart·touchmove 의
+// 기본 동작을 취소한다(ink.js onTouchStart — itda-doc#157). 시작 때 기억한 번호가 든 touchmove 이벤트를 취소한다(한 이벤트에 펜과 손가락이 함께 들면
+// 손가락의 기본 동작도 함께 취소된다). 그 접촉에는 호환 mousedown·click 이 오지 않는다고 본다(미검증) — onMouse 가 보지 못한다: 펜·형광펜·지우개는
+// 원래 그 누르기를 먹었고, 레이저 클릭은 ink.js onUp 이 inkClick 을 직접 부른다(가장자리 넘김·링크·크게 보기 그대로). 그 레이저 누르기는 뒤따르는 click 을
+// 먹을 깃발(eats)을 세우지 않는다(inkClick own null·ink.js press.state "quiet") — 그 누르기 자신의 접촉을 취소했을 때만이다(ink.js pairTouch): 다른 접촉의 취소는
+// 진행 중인 레이저 누르기의 판정을 바꾸지 않고(판정은 한 번 정하면 그대로다), 마우스 레이저 끌기 뒤 click 은 지금처럼 먹는다. 클릭 억제 깃발은 세운 누르기(주인)의
+// 것이다 — 다른 누르기가 세우거나 내리지 못한다(eatClick 위 주석). 펜만 판서의 손가락(호스트 밀기)·
+// 덱 밖 여백·BLOCKED 위 누르기는 취소하지 않는다. 실기(iPad 웹뷰)에서 확인한 것: 판서 중 펜 획의 전달(시작 63회 중 58획 — 나머지는 막대·가장자리 누르기)과
+// 펜만 판서의 손가락 밀기, 관측한 펜 121쌍에서 pointerdown 과 touchstart 의 반올림 좌표 일치. 미검증: 반올림 전 좌표의 정확한 일치, 서로 다른 접촉의 식별,
+// 호환 mousedown·click 의 순서, 서로 다른 접촉이 겹치는 경우.
 (function () {
   "use strict";
 
@@ -127,7 +137,7 @@
     entered: 0, transition: "none" };
   let shareEl = null, shareSummary = ""; // 공유 미션 숫자 요약(setShareSummary)
   let root, deck, gridEl, notesBody, numEl, timeEl, barEl, gotoEl, fsVal, timer = 0, idleT = 0, digits = "", onExit = null, onSlide = null, sentIdx = -1;
-  let opts = {}, notesEl = null, dockBtn = null, cardRO = null, dragEnd = null, lb = null, lbEl = null, lbEat = false, linkDown = null;
+  let opts = {}, notesEl = null, dockBtn = null, cardRO = null, dragEnd = null, lb = null, lbEl = null, eats = [], linkDown = null;
   let tocEl = null, tocBody = null, tocDockBtn = null, tocItems = [];
   // 발표자 보조(머리 주석) — 다음 장 미리보기 칸·축소 상자·지금 담은 장 번호(-1 끝, -2 비었음)·현재 시각 칸
   let nextEl = null, nextBox = null, nextAt = -2, clockEl = null;
@@ -507,7 +517,7 @@
     window.removeEventListener("blur", endDrag);
     window.removeEventListener("click", eatClick, true);
     window.removeEventListener("auxclick", eatClick, true);
-    lbEat = false;
+    eats = [];
     if (ink) { ink.detach(); ink = null; }
     if (inkMounted) { inkView.unmount(); inkMounted = false; } // 층만 뗀다 — 받은 판서(모델)는 남는다
     linkDown = null;
@@ -548,7 +558,7 @@
     window.removeEventListener("resize", onResize);
     window.removeEventListener("click", eatClick, true);
     window.removeEventListener("auxclick", eatClick, true);
-    lbEat = false;
+    eats = [];
     linkDown = null;
     document.removeEventListener("keydown", onKey, true);
     hostCall("fullscreen", false);
@@ -1212,19 +1222,32 @@
   function closeLightbox() { if (lb) lb.close(); }
 
   // eatClick 은 라이트박스 안(복제본 — 표 안 링크 포함)에서 온 click·auxclick 과, 라이트박스를 열거나 닫은 누르기의 뒤따르는 click 을 먹는다.
-  // 닫는 순간 P.lightbox 가 비므로 상태가 아니라 자리(lbEl 안)·깃발(lbEat — 다음 누르기에서 내린다)로 가른다.
+  // 닫는 순간 P.lightbox 가 비므로 상태가 아니라 자리(lbEl 안)·깃발(eats — 아래)로 가른다.
   // 덱 안 링크의 click·auxclick 도 언제나 먹는다 — 창이 그 주소로 이동하지 않게. 링크는 그 링크 위에서 눌렀을 때(linkDown)만 연다:
   // 넘김으로 누른 자리에 늦게 나타난 링크(숨은 단계)는 뒤따르는 click 으로 열리지 않는다.
-  // 겹침 층(호스트 요소) 안의 click·auxclick 은 건드리지 않는다 — 깃발(lbEat)도 그대로 둔다(층 밖 다음 click 의 몫이다).
+  // 겹침 층(호스트 요소) 안의 click·auxclick 은 건드리지 않는다 — 깃발도 그대로 둔다(층 밖 다음 click 의 몫이다).
+  // 깃발(eats)은 뒤따르는 click 하나를 먹을 몫을 세운 누르기(주인 — { up: 그 누르기를 뗐는가 })마다 하나씩 든 목록이다(itda-doc#157 리뷰 3회차).
+  // 주인은 마우스 흐름(MOUSE — onMouse 의 mousedown 이 세운 것)이거나 판서 레이저 누르기(ink.js onUp·settle 이 넘긴 주인)다.
+  // click 은 떼기 뒤에 오므로 뗀 주인의 깃발 하나만 먹는다(eatOne — 먼저 세운 것부터). 누른 채 거둔 레이저 누르기의 깃발(up 거짓)은 그 누르기를 뗄 때까지
+  // 남의 click 에 쓰이지 않는다. 내리기: mousedown(onMouse)은 뗀 주인의 깃발을 내린다 — click 이 오지 않은(밖으로 끌어 놓음) 지난 누르기의 몫이다.
+  // 그 밖의 누르기는 남이 세운 깃발을 내리지 않는다 — 판서 레이저 탭이 깃발을 세우지 않는 것(inkClick own null)은 남의 깃발을 지우는 것이 아니다.
+  // 호환 mousedown 에는 출처가 없어(머리 주석 「펜만 판서」) 다른 접촉의 호환 mousedown 도 뗀 주인의 깃발을 내린다 — 떼지 않은 주인의 깃발은 남는다
+  const MOUSE = { up: true };
+  const eat = own => { if (own) eats.push(own); };
+  function eatOne() {
+    const i = eats.findIndex(o => o.up);
+    if (i < 0) return false;
+    eats.splice(i, 1);
+    return true;
+  }
   function eatClick(e) {
     if (!P.on) return;
     const t = e.target;
     if (inOverlay(t)) return;
     // 청중 열기: 덮개 안의 click·auxclick 은 모두 먹는다 — 덱 사본의 단추(섹션 묻기 단추 등)·링크가 아무것도 하지 않게(키보드 활성화도 click 으로 온다)
     if (P.audience) { if (root && root.contains(t)) { e.preventDefault(); e.stopPropagation(); } return; }
-    // 크게 보기 부품이 없으면 lbEl 이 없다 — 판서가 건 lbEat·덱 안 링크는 그대로 먹는다
-    if (lbEat || (lbEl && t && lbEl.contains(t))) {
-      lbEat = false;
+    // 크게 보기 부품이 없으면 lbEl 이 없다 — 판서가 건 깃발·덱 안 링크는 그대로 먹는다
+    if (eatOne() || (lbEl && t && lbEl.contains(t))) {
       e.preventDefault();
       e.stopPropagation();
       return;
@@ -1241,7 +1264,7 @@
   function onMouse(e) {
     if (inOverlay(e.target)) return; // 겹침 층은 호스트 몫 — 넘김·판서·링크·크게 보기·커서 깨우기 모두 아니다
     wake();
-    lbEat = false; // 지난 누르기의 깃발은 click 이 오지 않았어도(밖으로 끌어 놓음) 여기서 내린다 — 이 누르기의 click 을 잘못 먹지 않게
+    eats = eats.filter(o => !o.up); // 뗀 지난 누르기의 깃발은 click 이 오지 않았어도(밖으로 끌어 놓음) 여기서 내린다 — 이 누르기의 click 을 잘못 먹지 않게(떼지 않은 누르기의 깃발은 남긴다)
     linkDown = null; // 링크 표지도 같다 — 이 누르기의 click 만 그 링크를 연다
     // 라이트박스가 열린 동안 누르기(어느 단추든)는 닫기만 한다 — 넘기지 않는다. 라이트박스의 스크롤 막대를 누른 것은 닫기가 아니다.
     // 닫히는 페이드 동안(P.lightbox 는 이미 비었지만 라이트박스가 아직 보이고 누르기를 받는다 — 크게 보기 부품의 지연 visibility)의 누르기도
@@ -1249,24 +1272,24 @@
     // 이라 누르기가 라이트박스에 닿지 않는다.
     if (lbEl && lbEl.contains(e.target)) {
       if (lb.onScrollbar(e)) return;
-      lbEat = true;
+      eat(MOUSE);
       if (e.preventDefault) e.preventDefault();
       closeLightbox();
       return;
     }
-    if (P.lightbox) { lbEat = true; closeLightbox(); return; } // 라이트박스가 창을 덮으므로 밖에서 오는 누르기는 드물다(방어)
+    if (P.lightbox) { eat(MOUSE); closeLightbox(); return; } // 라이트박스가 창을 덮으므로 밖에서 오는 누르기는 드물다(방어)
     if (P.grid || e.target.closest(".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .itda-codecopy, .itda-codetitle")) return;
     // 판서가 링크보다 먼저다 — 펜·형광펜·지우개의 왼쪽 누르기는 링크 위에서도 그리기다: 뒤따르는 click 을 먹어 링크가 열리지 않는다.
     // 레이저는 떼는 때 ink.js 가 클릭인지 판단한다(inkClick). 보드 발표에는 판서가 없다(ink 없음)
     const inking = ink ? ink.takes(e) : "";
-    if (inking) { if (inking === "draw") lbEat = true; return; }
+    if (inking) { if (inking === "draw") eat(MOUSE); return; }
     // 가장자리 왼쪽 누르기는 넘김이다 — 링크·크게 보기보다 먼저(머리 주석 「조작」 누르기). 보드 발표·검은 화면에는 가장자리가 없다
     const side = e.button === 0 && !P.black && !P.board ? edgeAt(e.clientX) : 0;
     // 링크 위 왼쪽 클릭은 크게 보기가 아니라 링크 동작이다 — 여는 것은 뒤따르는 click(eatClick). 검은 화면에서는 아니다(어디든 다음)
     if (!side && e.button === 0 && !P.black) { const a = linkAt(e.target); if (a) { linkDown = a; return; } }
     // 보드 발표: 그림·표는 라이트박스, 그 밖의 누르기는 아무것도 하지 않는다(다음 장이 없다)
-    if (P.board) { if (e.button === 0 && !P.black) { const hit = zoomTarget(e.target); if (hit) { lbEat = true; openLightbox(hit); } } return; }
-    pressAt(e.target, e.button, side);
+    if (P.board) { if (e.button === 0 && !P.black) { const hit = zoomTarget(e.target); if (hit) { eat(MOUSE); openLightbox(hit); } } return; }
+    pressAt(e.target, e.button, side, MOUSE);
   }
   // edgeAt 은 창 x 좌표가 무대(.pr-stage) 왼쪽 가장자리면 -1, 오른쪽 가장자리면 1, 아니면 0 이다(폭 EDGE_FRAC·EDGE_MIN·EDGE_MAX).
   // 무대는 붙인 노트·목차 칸을 뺀 슬라이드 자리다 — 칸을 붙이면 가장자리도 칸 안쪽으로 온다(칸 위 누르기는 onMouse 가 먼저 뺀다)
@@ -1281,14 +1304,14 @@
   }
   // pressAt 은 슬라이드 위 누르기 하나다(링크는 부른 쪽이 먼저 갈랐다). side 는 edgeAt 의 값이다(왼쪽 단추일 때만 잰다).
   // 오른쪽 단추 = 이전. 왼쪽 단추: 검은 화면이면 어디든 다음(화면이 가려져 있다), 가장자리면 이전·다음, 그 밖은 크게 볼 대상(zoomTarget)이면
-  // 크게 보기, 아니면 아무것도 하지 않는다(가운데 빈 곳은 넘기지 않는다)
-  function pressAt(target, button, side) {
+  // 크게 보기, 아니면 아무것도 하지 않는다(가운데 빈 곳은 넘기지 않는다). own 은 크게 보기를 연 누르기의 뒤따르는 click 을 먹을 깃발의 주인이다(null 이면 세우지 않는다)
+  function pressAt(target, button, side, own) {
     if (button === 2) { prev(); return; }
     if (button !== 0) return;
     if (P.black) { next(); return; }
     if (side) { if (side < 0) prev(); else next(); return; }
     const hit = zoomTarget(target);
-    if (hit) { lbEat = true; openLightbox(hit); }
+    if (hit) { eat(own); openLightbox(hit); }
   }
   // attachInk 는 판서를 붙인다. 판서는 탭에 딸린다(opts.inkKey — ink.js bookFor) — 같은 탭에서 다시 발표해도 남는다.
   function attachInk(w, h) {
@@ -1296,15 +1319,17 @@
     if (!I) return;
     ink = I.attach({ root, deck, size: [w, h], book: I.bookFor(opts.inkKey), penOnly: P.penOnly,
       slides: () => P.slides, idx: () => P.idx, scale: () => P.scale, paused: () => !!(P.grid || P.lightbox || P.black || wbOn()),
-      click: inkClick, eatClick: () => { lbEat = true; }, wake, settleTransition });
+      click: inkClick, eatClick: own => eat(own || MOUSE), wake, settleTransition });
   }
   // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 가장자리 넘김이 먼저, 그다음 링크가 크게 보기보다 먼저다(x 는 누른 자리의 창 x 좌표).
-  // 다만 링크를 여는 것은 뒤따르는 click(eatClick)이 아니라 여기다: 레이저는 포인터를 잡고 있어 click 이 링크가 아니라 root 로 올 수 있다. 그 click 은 깃발로 먹는다
-  function inkClick(target, button, x) {
+  // 다만 링크를 여는 것은 뒤따르는 click(eatClick)이 아니라 여기다: 레이저는 포인터를 잡고 있어 click 이 링크가 아니라 root 로 올 수 있다. 그 click 은 깃발로 먹는다.
+  // own 은 그 깃발의 주인이다(ink.js onUp — 뗀 누르기). null 이면(그 누르기 자신의 터치 접촉을 취소했다, ink.js press.state "quiet") 뒤따르는 click 이
+  // 없으므로 깃발을 세우지 않는다 — 남은 깃발이 별개 단추의 mousedown 없는 click 을 먹지 않게(itda-doc#157). 다른 누르기가 세운 깃발은 건드리지 않는다(리뷰 3회차)
+  function inkClick(target, button, x, own) {
     const side = button === 0 ? edgeAt(x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
     const a = button === 0 && !side ? linkAt(target) : null;
-    if (!a) { pressAt(target, button, side); return; }
-    lbEat = true;
+    if (!a) { pressAt(target, button, side, own); return; }
+    eat(own);
     if (opts.onLink) opts.onLink(a.getAttribute("href"));
   }
 

@@ -914,6 +914,7 @@
     }
 
     // ---- 입력(Pointer Events — 펜 필압·getCoalescedEvents 가 여기서 온다. 뒤따르는 mousedown 은 present.js onMouse 가 takes 로 받는다)
+    // 판서 입력이 될 터치 접촉은 touchstart 에서 기본 동작을 취소한다(아래 onTouchStart — itda-doc#157). 그 접촉에는 뒤따르는 mousedown·click 이 오지 않는다고 본다(실기 미검증).
     function canStart(e) { return !o.paused() && !(e.target && e.target.closest && e.target.closest(BLOCKED)); }
     // penOnly(itda-doc#100)면 펜이 아닌 입력(손가락·마우스)은 판서가 아니다 — 획·지우개·레이저를 만들지도 움직이지도 않는다.
     // 그 누르기가 발표 입력이 되는가는 takes 가 정한다(도구가 켜진 동안은 먹는다).
@@ -926,6 +927,7 @@
     const notPen = e => refused(e) && e.pointerId !== pointer;
     function onDown(e) {
       if (pointer === e.pointerId) settle(); // 떼기를 놓쳤다 — 같은 포인터의 새 누르기이므로 앞 입력을 확정한다(다른 id 는 여기 오지 않는다)
+      freed(e.pointerId); // 같은 포인터의 새 누르기다 — 앞 누르기는 이미 뗐다(아래 loose)
       if (refused(e)) return; // 진행 중인 펜 획은 그대로 — 다른 id 의 손바닥·손가락은 위 settle 에 닿지 않아 끊지 않는다
       if (!tool || pointer !== null || !canStart(e)) return; // 진행 중인 입력이 있으면 둘째 손가락은 받지 않는다
       if (e.button !== 0 && !(tool === "laser" && e.button === 2)) return;
@@ -933,7 +935,17 @@
       // penOnly 의 펜 아닌 입력은 위(refused)에서 이미 돌아갔다 — 판서가 아니므로 전환을 끊지 않는다
       if (o.settleTransition) o.settleTransition();
       if (tool === "laser") {
-        press = { x: e.clientX, y: e.clientY, target: e.target, button: e.button, line: false };
+        // state 는 이 누르기 자신의 터치 접촉이 기본 동작을 취소당했는가의 판정이다(아래 「터치 기본 동작 취소」): "pending"(아직 모름) →
+        // "quiet"(자기 접촉을 취소했다 — 뒤따르는 click 이 없으므로 그 click 을 먹을 깃발을 세우지 않는다) 또는 "loud"(지금처럼 깃발을 세운다).
+        // 한 번 정하면 바꾸지 않는다 — 뒤 접촉이 덮지 못한다. 마우스와 덱 밖에서 시작한 누르기(취소 대상이 아니다)는 여기서 바로 "loud" 다.
+        // 그 밖은 같은 접촉의 touchstart 와 짝지어 정한다(pairTouch — 종류·좌표): touchstart 가 먼저 왔으면 여기서, pointerdown 이 먼저 왔으면 onTouchStart 가.
+        // 끝까지 "pending" 이면 "loud" 처럼 다룬다 — 지금까지처럼 뒤따르는 click 을 먹는다
+        press = { x: e.clientX, y: e.clientY, target: e.target, button: e.button, line: false, kind: e.pointerType, id: e.pointerId, state: "pending" };
+        if (e.pointerType === "mouse") press.state = "loud";
+        else {
+          const c = pairTouch(press, touches.values()); // 덱 밖이어도 짝은 지어 둔다 — 그 접촉이 뒤 누르기와 짝지어지지 않게
+          press.state = !deck.contains(e.target) ? "loud" : c ? (c.cancel ? "quiet" : "loud") : "pending";
+        }
       } else {
         const p = toDesign(e);
         if (tool === "erase") { wiped = book.wiped = { list: pageOf(book, o.idx()).list.slice(), at: o.idx() }; eraseAt(p); }
@@ -956,19 +968,35 @@
       }
     }
     function onUp(e) {
+      up(e);
+      if (e.type !== "lostpointercapture") freed(e.pointerId); // 뗐다(pointerup·pointercancel) — 포인터를 잃은 것(lostpointercapture)은 뗀 것이 아니다
+    }
+    function up(e) {
       if (other(e) || notPen(e)) return;
       const p = press;
       if (!p || e.type !== "pointerup" || o.paused()) { settle(); return; }
       press = null;
       settle();
-      if (p.line) o.eatClick(); else o.click(p.target, p.button, p.x); // x 는 누른 자리의 창 x 좌표 — 발표의 가장자리 넘김(present.js edgeAt)
+      // x 는 누른 자리의 창 x 좌표 — 발표의 가장자리 넘김(present.js edgeAt). 넷째 값은 뒤따르는 click 을 먹을 깃발의 주인이다(owner — 이미 뗐다).
+      // quiet 면 null 이다 — 이 누르기의 click 은 오지 않으므로 깃발을 세우지 않는다(남이 세운 깃발은 건드리지 않는다 — present.js inkClick)
+      const own = p.state === "quiet" ? null : { up: true };
+      if (p.line) { if (own) o.eatClick(own); } else o.click(p.target, p.button, p.x, own);
     }
+    // 깃발의 주인(owner — present.js eats)은 { up } 이다: 그 누르기를 뗐는가. present.js 는 뗀 누르기의 깃발로만 click 을 먹고(click 은 떼기 뒤에 온다),
+    // 다음 mousedown 에서 뗀 누르기의 깃발을 내린다. 누른 채 거둔 레이저 누르기(settle — 장 넘김·쉬는 화면·포인터 잃음)의 주인은 아직 떼지 않았다(up 거짓) —
+    // 그 포인터의 pointerup·pointercancel·새 pointerdown 이 오면 뗀 것으로 바꾼다(loose — 포인터 번호 → 주인). 그동안 다른 누르기는 그 깃발을 먹거나 내리지 못한다(리뷰 3회차)
+    const loose = new Map();
+    function freed(id) { const own = loose.get(id); if (own) { own.up = true; loose.delete(id); } }
     // settle 은 진행 중인 입력을 끝내는 한 곳이다 — 슬라이드가 바뀌거나 쉬는 화면으로 들어가거나 도구가 바뀌거나 포인터를 잃으면 부른다. 획과 지우개는 그때까지 한
     // 만큼 확정하고(그린 것을 버리지 않는다), 레이저 누르기는 클릭이 되지 않게 거두고 뒤따르는 click 도 먹는다. 포인터를 놓으므로 그 뒤 움직임·떼기는 아무것도 하지 않는다.
     function settle() {
       if (stroke) finish();
       if (wiped) endErase();
-      if (press) { press = null; o.eatClick(); }
+      if (press) {
+        const q = press;
+        press = null;
+        if (q.state !== "quiet") { const own = { up: false }; loose.set(q.id, own); o.eatClick(own); }
+      }
       const id = pointer;
       pointer = null;
       if (id !== null) try { root.releasePointerCapture(id); } catch (err) { /* 이미 놓였다 */ }
@@ -982,6 +1010,73 @@
     const on = [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp], ["lostpointercapture", onUp]];
     for (const [t, f] of on) root.addEventListener(t, f);
     window.addEventListener("blur", settle);
+
+    // ---- 터치 기본 동작 취소(itda-doc#157). iPad 웹뷰는 Pointer Events 만 듣는 판서에서 펜 접촉 일부를 페이지에 보내지 않는다(이슈의 실기 관찰 —
+    // 빠진 획은 touchstart·pointerdown 이 둘 다 오지 않았다). 그래서 판서 입력이 될 접촉의 touchstart 를 시작부터 취소한다(onTouchStart).
+    // 취소하는 접촉: 도구가 켜졌고(tool) 쉬는 화면이 아니며(o.paused() 거짓) 덱(deck — 판서 좌표의 슬라이드) 안, BLOCKED 밖에서 시작한 것.
+    // 펜(touchType "stylus")은 늘, 손가락은 penOnly 가 거짓일 때만이다 — 펜만 판서의 손가락은 호스트의 밀기라 취소하지 않는다.
+    // 판정은 접촉의 시작 때 한 번이다: touchstart 의 changedTouches 번호는 앞 판정(떼기를 놓친 같은 번호)을 먼저 지우고 다시 판정한다 —
+    // 취소하지 않는 시작(도구 꺼짐·쉬는 화면·cancelable 거짓 포함)이면 그 번호는 취소 대상이 아니다. touchend·touchcancel 은 그 번호를 지운다.
+    // touchmove 는 시작 때 취소한 번호(identifier — touches 의 cancel)가 changedTouches 에 든 이동 이벤트를 취소한다 — 취소는 이벤트 단위라,
+    // 한 이벤트에 그 번호와 취소하지 않은 접촉(펜만 판서의 손가락)이 함께 들면 손가락의 기본 동작도 함께 취소된다. 손가락만 바뀐 이벤트는 취소하지 않는다.
+    // e.cancelable 이 거짓이면 아무것도 하지 않는다.
+    // 덱 밖 여백·BLOCKED(노트·HUD·막대·코드 복사·YouTube·겹침 층) 위 누르기는 지금처럼 기본 동작(호환 mousedown·click)이 간다.
+    // 리스너는 attach 에서 창 붙잡기 단계(passive: false)로 걸고 detach 에서 뗀다 — 첫 획 전에 걸려 있어야 한다(이미 시작한 접촉에 늦게 다는 것은 효과가 없다고 본다 — 미검증).
+    // 취소한 접촉에는 호환 mousedown·click 이 오지 않는다고 본다(Touch Events 명세 — 실기 미검증). 펜·형광펜·지우개는 원래 그 누르기를 먹었고(takes "draw"),
+    // 레이저의 클릭은 onUp 의 o.click 이 pointerup 으로 부른다. 그 레이저 누르기 자신의 접촉을 취소했으면(press.state "quiet" — 아래 pairTouch 로 짝지은 접촉)
+    // 뒤따르는 click 을 먹을 깃발을 세우지 않는다(onUp·settle 의 o.eatClick, o.click 넷째 값 null) — 오지 않을 click 의 깃발이 남아 별개 단추의 click 을 먹지 않게.
+    // 깃발은 세운 누르기(주인)의 것이다 — 세우지 않는 것은 남이 세운 깃발을 내리는 것이 아니다(present.js eats·inkClick — 리뷰 3회차).
+    // 그래도 click 이 온다면 덱 안 링크의 click 은 present.js eatClick 이 늘 먹고, 라이트박스 위 click 은 lbEl 자리로 먹는다.
+    // 실기 확인 범위: 판서 중 펜 획의 전달(시작 63회 중 58획이 그려졌고, 나머지는 막대·가장자리 누르기)과 펜만 판서의 손가락 밀기는 확인했다.
+    // 관측한 펜 121쌍에서 pointerdown 과 touchstart 의 반올림한 clientX·clientY 가 일치함을 확인했다(pairTouch 의 전제).
+    // 미검증: 반올림 전 좌표의 정확한 일치, 같은 자리의 서로 다른 접촉의 식별, 호환 mousedown·click 의 순서, 서로 다른 접촉이 겹치는 경우(손가락 누르기 중 펜 접촉 등).
+    // touches 는 지금 닿아 있는 접촉의 번호 → 시작({ x, y, pen, cancel, paired })이다 — 취소한 접촉(cancel 참)만이 아니라 시작한 접촉을 다 적는다.
+    // 레이저 누르기(press)는 자기 접촉과 짝지어(pairTouch) state 를 정한다: 짝지은 접촉을 취소했으면 "quiet", 취소하지 않았으면 "loud".
+    // Pointer Events 와 Touch Events 에는 둘을 잇는 번호가 없으므로, 같은 접촉의 pointerdown 과 touchstart 를 종류(pen ↔ stylus, touch ↔ 그 밖)와
+    // 시작 좌표(clientX·clientY — PAIR_PX 안)로 짝짓는다. 두 축의 좌표가 모두 유한수가 아니면 짝짓지 않는다. 한 접촉은 한 누르기와만 짝짓는다(paired).
+    // 시각 창은 쓰지 않는다. 판정은 한 번 정하면 바꾸지 않으므로(press.state 가 "pending" 일 때만 짝짓는다) 뒤에 같은 자리에서 시작한 접촉이 덮지 못하고,
+    // 덱 밖에서 시작한 누르기는 시작 때 "loud" 다(리뷰 3회차 — 덱 위쪽 여백 손가락 끌기 중 덱 안 같은 자리 손가락 탭).
+    // 짝이 맞지 않는 접촉의 취소는 진행 중인 누르기의 판정을 바꾸지 않는다(리뷰 2회차). 판정이 아직 "pending" 인 누르기와 같은 종류의 다른 접촉이
+    // 같은 자리(PAIR_PX 안)에서 시작하면 잘못 짝지을 수 있다 — 그 접촉을 취소했으면 그 누르기의 click 깃발이 하나 덜 선다.
+    const touches = new Map();
+    const PAIR_PX = 2;
+    const finite = (...v) => v.every(Number.isFinite);
+    function pairTouch(p, list) {
+      if (!finite(p.x, p.y)) return null;
+      for (const c of list) {
+        if (c.paired || c.pen !== (p.kind === "pen") || !finite(c.x, c.y) || Math.abs(c.x - p.x) > PAIR_PX || Math.abs(c.y - p.y) > PAIR_PX) continue;
+        c.paired = true;
+        return c;
+      }
+      return null;
+    }
+    const touchInk = t => {
+      const x = t.target;
+      if (!x || !deck.contains(x) || (x.closest && x.closest(BLOCKED))) return false;
+      return t.touchType === "stylus" || !penOnly;
+    };
+    const touchList = l => Array.from(l || []); // TouchList 는 배열 꼴(length·번호)이다
+    function onTouchStart(e) {
+      const changed = touchList(e.changedTouches);
+      for (const t of changed) touches.delete(t.identifier); // 새 시작이다 — 같은 번호의 앞 판정(떼기를 놓친 접촉)은 버리고 아래에서 다시 판정한다
+      if (e.touches) { const now = new Set(touchList(e.touches).map(t => t.identifier)); for (const id of [...touches.keys()]) if (!now.has(id)) touches.delete(id); } // 떼기를 놓친 접촉은 버린다
+      const can = !!(e.cancelable && tool && !o.paused());
+      const recs = changed.map(t => {
+        const c = { x: t.clientX, y: t.clientY, pen: t.touchType === "stylus", cancel: can && touchInk(t), paired: false };
+        touches.set(t.identifier, c);
+        return c;
+      });
+      if (recs.some(c => c.cancel)) e.preventDefault();
+      // pointerdown 이 먼저 온 레이저 누르기 — 아직 판정 전이면 이번에 시작한 접촉 가운데 자기 것과 짝지어 정한다(pairTouch). 정한 판정은 바꾸지 않는다
+      if (press && press.state === "pending") { const c = pairTouch(press, recs); if (c) press.state = c.cancel ? "quiet" : "loud"; }
+    }
+    function onTouchMove(e) {
+      if (!e.cancelable || !touches.size) return;
+      if (touchList(e.changedTouches).some(t => { const c = touches.get(t.identifier); return !!(c && c.cancel); })) e.preventDefault();
+    }
+    function onTouchEnd(e) { for (const t of touchList(e.changedTouches)) touches.delete(t.identifier); }
+    const touchOn = [["touchstart", onTouchStart], ["touchmove", onTouchMove], ["touchend", onTouchEnd], ["touchcancel", onTouchEnd]];
+    for (const [t, f] of touchOn) window.addEventListener(t, f, { capture: true, passive: false });
 
     // ---- 도구·색·되돌리기
     const canColor = i => !(tool === "hl" && HL_SKIP.includes(i));
@@ -1133,6 +1228,9 @@
       pointer = null;
       for (const [t, f] of on) root.removeEventListener(t, f);
       window.removeEventListener("blur", settle);
+      for (const [t, f] of touchOn) window.removeEventListener(t, f, { capture: true });
+      touches.clear();
+      loose.clear();
       if (raf && window.cancelAnimationFrame) window.cancelAnimationFrame(raf);
       raf = 0;
     }

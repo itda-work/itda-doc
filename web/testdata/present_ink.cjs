@@ -57,8 +57,18 @@ class El {
   setAttribute(k, v) { this.attrs[k] = String(v); if (k === "class") this.className = v; }
   getAttribute(k) { return this.attrs[k]; }
   removeAttribute(k) { delete this.attrs[k]; }
-  addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); }
-  removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter(x => x !== f); }
+  // 등록 옵션은 opt[t] 에 on[t] 와 같은 차례로 적는다({capture, passive}). 해제는 브라우저처럼 함수와 capture 가 함께 맞는 것만 뗀다(passive 는 보지 않는다)
+  addEventListener(t, f, o) {
+    const cap = typeof o === "boolean" ? o : !!(o && o.capture), list = this.on[t] = this.on[t] || [], opt = (this.opt = this.opt || {})[t] = this.opt[t] || [];
+    if (list.some((x, i) => x === f && opt[i].capture === cap)) return;
+    list.push(f); opt.push({ capture: cap, passive: typeof o === "object" && o ? o.passive : undefined });
+  }
+  removeEventListener(t, f, o) {
+    const cap = typeof o === "boolean" ? o : !!(o && o.capture), list = this.on[t] || [], opt = (this.opt && this.opt[t]) || [];
+    const keep = list.map((x, i) => !(x === f && opt[i].capture === cap));
+    this.on[t] = list.filter((x, i) => keep[i]);
+    if (this.opt) this.opt[t] = opt.filter((x, i) => keep[i]);
+  }
   getBoundingClientRect() { return { left: 0, top: 0, right: 1280, bottom: 720, width: 1280, height: 720 }; }
   setPointerCapture(id) { if (!El.capture) throw new Error("합성 입력"); El.capture.add(id); }
   releasePointerCapture(id) { if (!El.capture) throw new Error("합성 입력"); El.capture.delete(id); }
@@ -804,6 +814,383 @@ function swipeBy(target, x0, x1, ev) {
   // 보드 발표에는 판서가 없다
   H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
   ok("setPenOnly: 보드 발표에는 듣지 않는다(false)", H.setPenOnly(true) === false && !P.penOnly);
+  H.stop();
+}
+
+// ---- 10-3. 판서 입력의 터치 기본 동작 취소(itda-doc#157 — ink.js onTouchStart): 도구가 켜졌고 쉬는 화면이 아니며 덱 안·BLOCKED 밖에서 시작한 접촉의
+// touchstart 를 취소한다. 펜(stylus)은 늘, 손가락은 penOnly 가 거짓일 때만. touchmove 는 시작에서 취소한 접촉만. 리스너는 창(붙잡기 단계)에 있고 stop 에서 뗀다.
+// touchEv 는 창의 리스너에 터치 이벤트를 준다(가짜 DOM 은 붙잡기·거품을 가르지 않는다 — 창 리스너만 부른다). 돌려주는 값은 기본 동작이 취소되었는가다.
+function touchEv(w, type, changed, ev) {
+  const e = Object.assign({ type, cancelable: true, changedTouches: changed, touches: changed, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } }, ev);
+  for (const f of [...(w.win.on[type] || [])]) f(e);
+  return e.defaultPrevented;
+}
+// x·y 는 접촉의 clientX·clientY 다 — 레이저 누르기는 같은 접촉의 pointerdown 과 이 좌표·종류로 짝짓는다(ink.js pairTouch).
+// pointer 이벤트와 함께 주는 실제 접촉에는 두 이벤트의 좌표를 다 준다. 주지 않으면(undefined) 유한수가 아니라 짝짓지 않는다 — 그 길은 10-5 가 따로 본다
+const stylusAt = (target, id, x, y) => ({ target, identifier: id, touchType: "stylus", clientX: x, clientY: y });
+const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "direct", clientX: x, clientY: y });
+{
+  const w = world(), { P, H } = w;
+  const TT = ["touchstart", "touchmove", "touchend", "touchcancel"];
+  const before = Object.fromEntries(TT.map(t => [t, (w.win.on[t] || []).length]));
+  // 가짜 DOM 의 해제가 브라우저처럼 capture 를 보는지(시험 전제) — 다른 capture 로 떼면 남는다
+  { const g = new El("div"), f = () => {}; g.addEventListener("touchstart", f, { capture: true, passive: false }); g.removeEventListener("touchstart", f);
+    const kept = g.on.touchstart.length === 1; g.removeEventListener("touchstart", f, true);
+    ok("터치 취소: 가짜 DOM 은 함수와 capture 가 함께 맞을 때만 뗀다(시험 전제)", kept && g.on.touchstart.length === 0); }
+  open(w, { penOnly: true, inkKey: "touch-cancel" });
+  const root = rootOf(w), deck = root.querySelector(".pr-deck"), s0 = () => P.slides[P.idx];
+  ok("터치 취소: 슬라이드는 덱 안이다(시험 전제)", deck.contains(s0()));
+  // 첫 입력 전에 창에 걸린 터치 리스너의 등록 옵션 — 붙잡기 단계, touchstart·touchmove 는 passive 거짓(preventDefault 가 듣는다)
+  const added = t => (w.win.on[t] || []).slice(before[t]).map((f, i) => w.win.opt[t][before[t] + i]);
+  ok("터치 취소: 첫 입력 전 창에 터치 리스너가 하나씩 걸려 있다", TT.every(t => added(t).length === 1), Object.fromEntries(TT.map(t => [t, added(t).length])));
+  ok("터치 취소: touchstart·touchmove 는 capture 참·passive 거짓으로 건다", ["touchstart", "touchmove"].every(t => added(t).every(o => o.capture === true && o.passive === false)), { s: added("touchstart"), m: added("touchmove") });
+  ok("터치 취소: touchend·touchcancel 도 capture 참으로 건다", ["touchend", "touchcancel"].every(t => added(t).every(o => o.capture === true)));
+  ok("터치 취소: 도구가 꺼져 있으면 펜 touchstart 도 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(s0(), 1)]));
+  touchEv(w, "touchend", [stylusAt(s0(), 1)], { touches: [] });
+  key(w, "p", "KeyP");
+  // 펜(stylus): 시작·움직임을 취소한다. 떼면 그 접촉의 움직임은 더 취소하지 않는다
+  ok("터치 취소: 펜 도구 + 펜 touchstart(덱 위)는 취소한다", touchEv(w, "touchstart", [stylusAt(s0(), 5)]));
+  ok("터치 취소: 시작에서 취소한 접촉의 touchmove 는 취소한다", touchEv(w, "touchmove", [stylusAt(s0(), 5)]));
+  // penOnly 의 손가락: 펜이 닿아 있는 동안에도 손가락 시작·움직임은 취소하지 않는다(호스트 밀기)
+  ok("터치 취소: penOnly 면 손가락 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [fingerAt(s0(), 6)], { touches: [stylusAt(s0(), 5), fingerAt(s0(), 6)] }));
+  ok("터치 취소: 시작에서 취소하지 않은 접촉(penOnly 손가락)의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [fingerAt(s0(), 6)], { touches: [stylusAt(s0(), 5), fingerAt(s0(), 6)] }));
+  ok("터치 취소: 손가락이 끼어든 뒤에도 펜 접촉의 touchmove 는 취소한다", touchEv(w, "touchmove", [stylusAt(s0(), 5)], { touches: [stylusAt(s0(), 5), fingerAt(s0(), 6)] }));
+  touchEv(w, "touchend", [fingerAt(s0(), 6)], { touches: [stylusAt(s0(), 5)] });
+  touchEv(w, "touchend", [stylusAt(s0(), 5)], { touches: [] });
+  ok("터치 취소: 뗀 접촉의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [stylusAt(s0(), 5)]));
+  // 취소한 접촉에는 호환 mousedown 이 오지 않는다 — pointer 만으로 획이 된다
+  touchEv(w, "touchstart", [stylusAt(s0(), 7, 100, 300)]);
+  const pen = { pointerType: "pen", pointerId: 1 };
+  fire(s0(), "pointerdown", { ...pen, buttons: 1, clientX: 100, clientY: 300 });
+  for (const [x, y] of line(110, 300, 5)) fire(s0(), "pointermove", { ...pen, buttons: 1, clientX: x, clientY: y });
+  fire(s0(), "pointerup", { ...pen, clientX: 150, clientY: 300 });
+  touchEv(w, "touchend", [stylusAt(s0(), 7, 150, 300)], { touches: [] });
+  ok("터치 취소: 취소한 펜 접촉도 pointer 로 획이 된다(mousedown 없이)", page(w, 0).length === 1 && P.idx === 0, { n: page(w, 0).length, idx: P.idx });
+  // BLOCKED·덱 밖은 취소하지 않는다
+  const copy = s0().appendChild(new El("button")); copy.className = "itda-codecopy";
+  ok("터치 취소: BLOCKED(코드 복사 단추) 위 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(copy, 8)]));
+  const ov = s0().appendChild(new El("div")); ov.attrs["data-pr-overlay"] = "";
+  ok("터치 취소: 겹침 층([data-pr-overlay]) 위 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(ov, 9)]));
+  ok("터치 취소: 덱 밖 여백(덮개) 위 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(root, 10)]));
+  const hud = root.querySelector(".pr-hud");
+  ok("터치 취소: 아래 줄(HUD) 위 펜 touchstart 는 취소하지 않는다", !!hud && !touchEv(w, "touchstart", [stylusAt(hud, 11)]));
+  touchEv(w, "touchend", [stylusAt(copy, 8), stylusAt(ov, 9), stylusAt(root, 10), stylusAt(hud, 11)], { touches: [] });
+  // cancelable 거짓이면 아무것도 하지 않는다 — 그 접촉의 움직임도 취소하지 않는다
+  ok("터치 취소: cancelable 거짓인 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(s0(), 12)], { cancelable: false }));
+  ok("터치 취소: cancelable 거짓으로 시작한 접촉의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [stylusAt(s0(), 12)]));
+  touchEv(w, "touchend", [stylusAt(s0(), 12)], { touches: [] });
+  // 쉬는 화면(검은 화면)에서는 취소하지 않는다
+  H.setBlack(true);
+  ok("터치 취소: 검은 화면(쉬는 화면)에서는 펜 touchstart 를 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(s0(), 13)]));
+  touchEv(w, "touchend", [stylusAt(s0(), 13)], { touches: [] });
+  H.setBlack(false);
+  // 손가락 판서(penOnly 거짓)면 손가락도 취소한다
+  ok("터치 취소: setPenOnly(false) 뒤 손가락 touchstart 는 취소한다", H.setPenOnly(false) && touchEv(w, "touchstart", [fingerAt(s0(), 14)]));
+  ok("터치 취소: 손가락 판서의 손가락 touchmove 도 취소한다", touchEv(w, "touchmove", [fingerAt(s0(), 14)]));
+  touchEv(w, "touchend", [fingerAt(s0(), 14)], { touches: [] });
+  H.setPenOnly(true);
+  // 떼기를 놓친 접촉은 다음 touchstart 의 touches 에 없으면 버린다 — 같은 번호의 손가락 움직임을 취소하지 않는다
+  touchEv(w, "touchstart", [stylusAt(s0(), 15)]);
+  touchEv(w, "touchstart", [fingerAt(s0(), 16)], { touches: [fingerAt(s0(), 16)] });
+  ok("터치 취소: 떼기를 놓친 펜 접촉 번호는 다음 touchstart 에서 버린다", !touchEv(w, "touchmove", [fingerAt(s0(), 15)], { touches: [fingerAt(s0(), 15), fingerAt(s0(), 16)] }));
+  touchEv(w, "touchend", [fingerAt(s0(), 16)], { touches: [] });
+  // 리뷰 1회차 P2: 떼기를 놓친 펜 번호를 손가락이 곧 다시 쓴다 — 새 시작은 앞 판정을 지우고 다시 판정한다(touches 에 같은 번호가 남아 있어도)
+  ok("터치 취소: 펜 20 시작은 취소한다(떼기를 놓친다)", touchEv(w, "touchstart", [stylusAt(s0(), 20)]));
+  ok("터치 취소: 같은 번호 20 으로 시작한 penOnly 손가락은 취소하지 않는다", !touchEv(w, "touchstart", [fingerAt(s0(), 20)], { touches: [fingerAt(s0(), 20)] }));
+  ok("터치 취소: 번호를 다시 쓴 손가락의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [fingerAt(s0(), 20)], { touches: [fingerAt(s0(), 20)] }));
+  touchEv(w, "touchend", [fingerAt(s0(), 20)], { touches: [] });
+  // 조기 반환 경로도 같다 — cancelable 거짓인 새 시작, 도구가 꺼진 새 시작은 앞 판정을 남기지 않는다
+  touchEv(w, "touchstart", [stylusAt(s0(), 21)]);
+  touchEv(w, "touchstart", [stylusAt(s0(), 21)], { cancelable: false });
+  ok("터치 취소: cancelable 거짓으로 다시 시작한 같은 번호의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [stylusAt(s0(), 21)]));
+  touchEv(w, "touchend", [stylusAt(s0(), 21)], { touches: [] });
+  touchEv(w, "touchstart", [stylusAt(s0(), 22)]);
+  key(w, "p", "KeyP");
+  touchEv(w, "touchstart", [stylusAt(s0(), 22)]);
+  ok("터치 취소: 도구를 끈 뒤 다시 시작한 같은 번호의 touchmove 는 취소하지 않는다", !touchEv(w, "touchmove", [stylusAt(s0(), 22)]) && !toolOf(w));
+  touchEv(w, "touchend", [stylusAt(s0(), 22)], { touches: [] });
+  key(w, "p", "KeyP");
+  // 레이저: 취소한 펜 누르기에는 mousedown·click 이 없다 — 떼는 pointerup 의 클릭(ink.js onUp → inkClick)이 가장자리 넘김을 한다
+  key(w, "l", "KeyL");
+  ok("터치 취소: 레이저 도구의 펜 touchstart 도 취소한다", touchEv(w, "touchstart", [stylusAt(s0(), 17, 1200, 100)]));
+  fire(s0(), "pointerdown", { ...pen, buttons: 1, clientX: 1200, clientY: 100 });
+  fire(s0(), "pointerup", { ...pen, clientX: 1200, clientY: 100 });
+  touchEv(w, "touchend", [stylusAt(s0(), 17, 1200, 100)], { touches: [] });
+  ok("터치 취소: 레이저 펜 누르기(오른쪽 가장자리)는 mousedown 없이 다음으로 넘긴다", P.idx === 1, P.idx);
+  ok("터치 취소: 짝지은 레이저 펜 누르기(가장자리 넘김) 뒤 root 의 mousedown 없는 click 은 간다(깃발을 세우지 않았다)", !clickEaten(w, root));
+  // stop 에서 리스너를 뗀다
+  H.stop();
+  ok("터치 취소: stop 뒤 창의 터치 리스너는 발표 전과 같다(같은 함수·capture 로 뗀다)", TT.every(t => (w.win.on[t] || []).length === before[t]), Object.fromEntries(TT.map(t => [t, (w.win.on[t] || []).length])));
+  const gone = new El("div"); deck.appendChild(gone);
+  ok("터치 취소: stop 뒤 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(gone, 18)]));
+  // 손가락 판서로 연 발표(penOnly 없음)는 처음부터 손가락도 취소한다
+  open(w, { inkKey: "touch-cancel-2" });
+  key(w, "p", "KeyP");
+  ok("터치 취소: penOnly 없이 연 발표의 펜 도구는 손가락 touchstart 를 취소한다", touchEv(w, "touchstart", [fingerAt(P.slides[0], 19)]));
+  touchEv(w, "touchend", [fingerAt(P.slides[0], 19)], { touches: [] });
+  H.stop();
+}
+
+// ---- 10-4. 레이저 누르기의 클릭 억제는 그 누르기 자신의 접촉에만 묶인다(itda-doc#157 리뷰 2회차 — ink.js pairTouch·press.quiet).
+// 같은 접촉의 pointerdown 과 touchstart 는 종류(pen ↔ stylus, touch ↔ direct)와 시작 좌표로 짝짓는다. 다른 접촉의 취소는 진행 중인 누르기의 억제를
+// 바꾸지 않고, 짝을 못 지은 누르기는 지금처럼 뒤따르는 click 을 먹는다. 가짜 DOM 은 실기의 이벤트 순서를 모사하지 않는다 — 두 순서를 다 준다.
+{
+  const w = world(), { P, H } = w;
+  open(w, { inkKey: "touch-mixed" }); // penOnly 없음 — 손가락 판서 허용
+  const root = rootOf(w), s0 = () => P.slides[P.idx];
+  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  key(w, "l", "KeyL");
+  ok("혼합 접촉: 레이저 도구다(시험 전제)", toolOf(w) === "laser");
+  const fp = { pointerType: "touch", pointerId: 3, button: 0 }, pp = { pointerType: "pen", pointerId: 7, button: 0 };
+  // 펜 한 번 대고 떼기(덱 위 640,300). first: "touch"(touchstart 먼저)·"pointer"(pointerdown 먼저). 돌려주는 값은 touchstart 를 취소했는가다
+  const penTap = (first, others) => {
+    const t = stylusAt(s0(), 51, 640, 300), all = [...others, t];
+    let c = false;
+    if (first === "touch") c = touchEv(w, "touchstart", [t], { touches: all });
+    fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 640, clientY: 300 });
+    if (first !== "touch") c = touchEv(w, "touchstart", [t], { touches: all });
+    fire(s0(), "pointerup", { ...pp, clientX: 640, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: others });
+    return c;
+  };
+  // 손가락 레이저 누르기를 덱 밖 무대 여백(root — 취소하지 않는다)에서 20,300 으로 시작해, pen 이면 누른 채 펜을 댔다 떼고, 20px 끌어 뗀다.
+  // 손가락의 호환 mousedown 은 pointerup 전에 준다(리뷰 r2 의 순서). 돌려주는 값은 뒤따르는 root click 이 먹혔는가다
+  const fingerDrag = pen => {
+    const f0 = fingerAt(root, 50, 20, 300), f1 = fingerAt(root, 50, 40, 300);
+    const cancelledStart = touchEv(w, "touchstart", [f0]);
+    fire(root, "pointerdown", { ...fp, buttons: 1, clientX: 20, clientY: 300 });
+    const penCancelled = pen ? penTap(pen, [f0]) : null;
+    fire(root, "mousedown", { button: 0, buttons: 1, clientX: 20, clientY: 300 });
+    fire(root, "pointermove", { ...fp, buttons: 1, clientX: 40, clientY: 300 });
+    touchEv(w, "touchmove", [f1]);
+    fire(root, "pointerup", { ...fp, clientX: 40, clientY: 300 });
+    touchEv(w, "touchend", [f1], { touches: [] });
+    fire(root, "mouseup", { button: 0, clientX: 40, clientY: 300 });
+    return { eaten: clickEaten(w, root), cancelledStart, penCancelled };
+  };
+  const ctl = fingerDrag(null);
+  ok("혼합 접촉 대조군: 덱 밖에서 시작한 손가락 레이저 끌기 — 시작은 취소하지 않고 뒤따르는 click 은 먹는다", !ctl.cancelledStart && ctl.eaten && P.idx === 0, { ...ctl, idx: P.idx });
+  ok("혼합 접촉 대조군 뒤: 막대 단추의 다음 click 은 간다", !clickEaten(w, barBtn));
+  for (const first of ["touch", "pointer"]) {
+    const r = fingerDrag(first);
+    ok(`혼합 접촉(펜 ${first} 먼저): 손가락 누르기 중 덱 위 펜 접촉은 취소한다`, r.penCancelled === true && !r.cancelledStart, r);
+    ok(`혼합 접촉(펜 ${first} 먼저): 다른 접촉(펜)의 취소는 손가락 누르기의 억제를 바꾸지 않는다 — 뒤따르는 click 은 먹는다`, r.eaten && P.idx === 0, { ...r, idx: P.idx });
+    ok(`혼합 접촉(펜 ${first} 먼저) 뒤: 막대 단추의 다음 click 은 간다`, !clickEaten(w, barBtn));
+  }
+  // 거꾸로: 취소한 펜 레이저 누르기 중 덱 밖 여백에 손가락을 댔다 떼도 펜 누르기는 자기 접촉의 판정(quiet) 그대로다
+  for (const first of ["touch", "pointer"]) {
+    const t = stylusAt(s0(), 52, 400, 300), f = fingerAt(root, 53, 20, 500);
+    if (first === "touch") touchEv(w, "touchstart", [t]);
+    fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 400, clientY: 300 });
+    if (first !== "touch") touchEv(w, "touchstart", [t]);
+    const fc = touchEv(w, "touchstart", [f], { touches: [t, f] });
+    fire(root, "pointerdown", { ...fp, pointerId: 4, buttons: 1, clientX: 20, clientY: 500 });
+    fire(root, "pointerup", { ...fp, pointerId: 4, clientX: 20, clientY: 500 });
+    touchEv(w, "touchend", [f], { touches: [t] });
+    for (const x of [420, 440]) fire(s0(), "pointermove", { ...pp, buttons: 1, clientX: x, clientY: 300 });
+    fire(s0(), "pointerup", { ...pp, clientX: 440, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    const c1 = clickEaten(w, barBtn);
+    ok(`혼합 접촉(펜 레이저 끌기 ${first} 먼저 + 여백 손가락): 막대 단추의 mousedown 없는 click 은 첫 번부터 간다`, !fc && !c1 && P.idx === 0, { fc, c1, idx: P.idx });
+  }
+  // 손가락 판서의 손가락 레이저(덱 위 — 취소한다)도 자기 접촉과 짝지어 뒤따르는 click 의 깃발을 세우지 않는다
+  for (const first of ["touch", "pointer"]) {
+    const t = fingerAt(s0(), 54, 400, 300);
+    let c = false;
+    if (first === "touch") c = touchEv(w, "touchstart", [t]);
+    fire(s0(), "pointerdown", { ...fp, buttons: 1, clientX: 400, clientY: 300 });
+    if (first !== "touch") c = touchEv(w, "touchstart", [t]);
+    for (const x of [420, 440]) fire(s0(), "pointermove", { ...fp, buttons: 1, clientX: x, clientY: 300 });
+    fire(s0(), "pointerup", { ...fp, clientX: 440, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    const c1 = clickEaten(w, barBtn);
+    ok(`손가락 레이저 끌기(덱 위·${first} 먼저): 시작을 취소하고, 막대 단추의 mousedown 없는 click 은 첫 번부터 간다`, c && !c1 && P.idx === 0, { c, c1 });
+  }
+  // 짝을 못 지으면(좌표가 다르다) 보수적으로 지금처럼 먹는다 — 그 click 하나를 먹은 뒤 다음 click 은 간다
+  {
+    const t = stylusAt(s0(), 55, 100, 100);
+    touchEv(w, "touchstart", [t]);
+    fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 400, clientY: 300 });
+    for (const x of [420, 440]) fire(s0(), "pointermove", { ...pp, buttons: 1, clientX: x, clientY: 300 });
+    fire(s0(), "pointerup", { ...pp, clientX: 440, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    const c1 = clickEaten(w, barBtn), c2 = clickEaten(w, barBtn);
+    ok("짝을 못 지은 펜 레이저 끌기(좌표가 다른 접촉): 뒤따르는 click 하나는 먹고 다음은 간다", c1 && !c2, { c1, c2 });
+  }
+  // 종류가 다르면 같은 자리여도 짝짓지 않는다(펜 pointerdown ↔ 손가락 접촉)
+  {
+    const t = fingerAt(s0(), 56, 400, 300);
+    touchEv(w, "touchstart", [t]);
+    fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 400, clientY: 300 });
+    for (const x of [420, 440]) fire(s0(), "pointermove", { ...pp, buttons: 1, clientX: x, clientY: 300 });
+    fire(s0(), "pointerup", { ...pp, clientX: 440, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    const c1 = clickEaten(w, barBtn);
+    ok("종류가 다른 접촉(손가락)과는 짝짓지 않는다: 펜 레이저 끌기의 뒤따르는 click 은 먹는다", c1);
+    clickEaten(w, barBtn);
+  }
+  // 마우스 레이저 끌기는 터치와 짝짓지 않는다 — 같은 자리의 취소한 접촉이 있어도 뒤따르는 click 은 먹는다
+  {
+    const t = stylusAt(s0(), 57, 400, 300);
+    touchEv(w, "touchstart", [t]);
+    const eaten = drag(w, s0(), line(400, 300, 6));
+    touchEv(w, "touchend", [t], { touches: [] });
+    ok("마우스 레이저 끌기: 같은 자리의 취소한 펜 접촉이 있어도 뒤따르는 click 은 먹는다", eaten && !clickEaten(w, barBtn) && P.idx === 0, P.idx);
+  }
+  H.stop();
+}
+
+// ---- 10-5. 누르기의 판정은 한 번 정하면 그대로고, 클릭 억제 깃발은 세운 누르기의 것이다(itda-doc#157 리뷰 3회차 — ink.js press.state·present.js eats).
+{
+  const w = world(), { P, H } = w;
+  open(w, { inkKey: "touch-owner" }); // penOnly 없음 — 손가락 판서 허용
+  const root = rootOf(w), s0 = () => P.slides[P.idx];
+  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  key(w, "l", "KeyL");
+  ok("판정 확정: 레이저 도구다(시험 전제)", toolOf(w) === "laser");
+  const fA = { pointerType: "touch", pointerId: 3, button: 0 }, fB = { pointerType: "touch", pointerId: 4, button: 0 };
+  // r3 P2-1: 손가락 A 를 (400,100)에서 눌러 (440,100)까지 끌어 쥔 채, 손가락 B 를 (400,102)에 댔다 뗀 뒤 A 를 뗀다. 돌려주는 값은 A 의 뒤따르는 root click 이 먹혔는가다.
+  // aAt: A 를 누르는 자리(root — 덱 위쪽 여백, 또는 덱 안 슬라이드). first: A 의 "touch"(touchstart 먼저)·"pointer"(pointerdown 먼저). aOpt: A 의 touchstart 덧붙임
+  const fingerHold = (aAt, first, withB, aOpt) => {
+    const a0 = fingerAt(aAt, 60, 400, 100), a1 = fingerAt(aAt, 60, 440, 100), b = fingerAt(s0(), 61, 400, 102);
+    let aCancelled = false, bCancelled = null;
+    if (first === "touch") aCancelled = touchEv(w, "touchstart", [a0], aOpt);
+    fire(aAt, "pointerdown", { ...fA, buttons: 1, clientX: 400, clientY: 100 });
+    if (first !== "touch") aCancelled = touchEv(w, "touchstart", [a0], aOpt);
+    fire(aAt, "pointermove", { ...fA, buttons: 1, clientX: 440, clientY: 100 });
+    touchEv(w, "touchmove", [a1]);
+    if (withB) {
+      bCancelled = touchEv(w, "touchstart", [b], { touches: [a1, b] });
+      fire(s0(), "pointerdown", { ...fB, buttons: 1, clientX: 400, clientY: 102 });
+      fire(s0(), "pointerup", { ...fB, clientX: 400, clientY: 102 });
+      touchEv(w, "touchend", [b], { touches: [a1] });
+    }
+    fire(aAt, "pointerup", { ...fA, clientX: 440, clientY: 100 });
+    touchEv(w, "touchend", [a1], { touches: [] });
+    return { eaten: clickEaten(w, root), aCancelled, bCancelled, idx: P.idx };
+  };
+  for (const first of ["touch", "pointer"]) {
+    const ctl = fingerHold(root, first, false);
+    ok(`r3 P2-1 대조군(A 만·${first} 먼저): 덱 위쪽 여백 손가락 A 끌기는 취소하지 않고 뒤따르는 click 은 먹는다`, !ctl.aCancelled && ctl.eaten && ctl.idx === 0, ctl);
+    ok(`r3 P2-1 대조군(${first} 먼저) 뒤: 막대 단추의 다음 click 은 간다`, !clickEaten(w, barBtn));
+    const r = fingerHold(root, first, true);
+    ok(`r3 P2-1(${first} 먼저): 덱 안 같은 자리 손가락 B 는 취소한다`, !r.aCancelled && r.bCancelled === true, r);
+    ok(`r3 P2-1(${first} 먼저): B 의 취소는 A 의 판정을 바꾸지 않는다 — A 의 뒤따르는 click 은 먹는다`, r.eaten && r.idx === 0, r);
+    ok(`r3 P2-1(${first} 먼저) 뒤: 막대 단추의 다음 click 은 간다`, !clickEaten(w, barBtn));
+  }
+  // 덱 안에서 시작했지만 자기 touchstart 가 취소되지 않은(cancelable 거짓) A — 짝지어 "loud" 로 정한 뒤 같은 자리의 B 취소가 덮지 못한다
+  for (const first of ["touch", "pointer"]) {
+    const r = fingerHold(s0(), first, true, { cancelable: false });
+    ok(`판정 확정(덱 안·자기 touchstart 비취소·${first} 먼저): 같은 자리 B 의 취소가 덮지 못한다 — A 의 click 은 먹는다`, !r.aCancelled && r.bCancelled === true && r.eaten, r);
+    ok(`판정 확정(${first} 먼저) 뒤: 막대 단추의 다음 click 은 간다`, !clickEaten(w, barBtn));
+  }
+  // 덱 밖에서 시작한 A 는 자기 touchstart 와 짝을 못 지어도(좌표가 2px 넘게 다르다) 시작 때 "loud" 다 — 같은 자리 B 의 취소와 짝짓지 않는다
+  for (const first of ["touch", "pointer"]) {
+    const a0 = fingerAt(root, 65, 400, 105), b = fingerAt(s0(), 66, 400, 101);
+    if (first === "touch") touchEv(w, "touchstart", [a0]);
+    fire(root, "pointerdown", { ...fA, buttons: 1, clientX: 400, clientY: 100 });
+    if (first !== "touch") touchEv(w, "touchstart", [a0]);
+    fire(root, "pointermove", { ...fA, buttons: 1, clientX: 440, clientY: 100 });
+    const bc = touchEv(w, "touchstart", [b], { touches: [a0, b] });
+    touchEv(w, "touchend", [b], { touches: [a0] });
+    fire(root, "pointerup", { ...fA, clientX: 440, clientY: 100 });
+    touchEv(w, "touchend", [a0], { touches: [] });
+    const eaten = clickEaten(w, root);
+    ok(`판정 확정(덱 밖·자기 짝 없음·${first} 먼저): 시작 때 loud 라 같은 자리 B 의 취소와 짝짓지 않는다 — A 의 click 은 먹는다`, bc && eaten, { bc, eaten });
+    ok(`판정 확정(덱 밖·${first} 먼저) 뒤: 막대 단추의 다음 click 은 간다`, !clickEaten(w, barBtn));
+  }
+  // r3 P2-2: 마우스로 레이저 선을 끌며 단추를 쥔 채 다음 장으로 넘기고(H.jump), 새 장 가운데 빈 곳을 펜으로 한 번 누른 뒤 마우스를 뗀다.
+  // 마우스의 root click 은 한 번 먹히고, 그 뒤 독립 단추 click 은 간다. 펜 탭을 생략한 대조군도 같다
+  const mouseHeldJump = penTap => {
+    H.jump(0);
+    const m = { button: 0 };
+    fire(s0(), "pointerdown", { ...m, buttons: 1, clientX: 400, clientY: 300 });
+    fire(s0(), "mousedown", { ...m, buttons: 1, clientX: 400, clientY: 300 });
+    for (const [x, y] of line(410, 300, 5)) fire(s0(), "pointermove", { ...m, buttons: 1, clientX: x, clientY: y });
+    H.jump(1);
+    let penCancelled = null, pages = 0;
+    if (penTap) {
+      const t = stylusAt(s0(), 62, 640, 360), pp = { pointerType: "pen", pointerId: 7, button: 0 };
+      penCancelled = touchEv(w, "touchstart", [t]);
+      fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 640, clientY: 360 });
+      fire(s0(), "pointerup", { ...pp, clientX: 640, clientY: 360 });
+      touchEv(w, "touchend", [t], { touches: [] });
+      pages = P.idx;
+    }
+    fire(s0(), "pointerup", { ...m, clientX: 450, clientY: 300 });
+    fire(s0(), "mouseup", { ...m, clientX: 450, clientY: 300 });
+    const c1 = clickEaten(w, root), c2 = clickEaten(w, barBtn);
+    return { c1, c2, penCancelled, pages, idx: P.idx };
+  };
+  const ctl2 = mouseHeldJump(false);
+  ok("r3 P2-2 대조군(펜 탭 없음): 마우스의 root click 은 먹고 다음 단추 click 은 간다", ctl2.c1 && !ctl2.c2 && ctl2.idx === 1, ctl2);
+  const r2 = mouseHeldJump(true);
+  ok("r3 P2-2: 새 장 가운데 펜 탭은 취소하고 장을 넘기지 않는다", r2.penCancelled === true && r2.pages === 1, r2);
+  ok("r3 P2-2: 펜 탭(깃발을 세우지 않음)은 마우스가 세운 깃발을 내리지 않는다 — 마우스의 root click 은 먹는다", r2.c1 && r2.idx === 1, r2);
+  ok("r3 P2-2: 그 click 하나를 먹은 뒤 독립 단추 click 은 간다", !r2.c2, r2);
+  // 누른 채 거둔 마우스 누르기의 깃발은 떼기 전에는 남의 click 에 쓰이지 않는다 — 떼기 전 독립 단추 click 은 가고, 뗀 뒤 그 누르기의 click 은 먹는다
+  {
+    H.jump(0);
+    fire(s0(), "pointerdown", { button: 0, buttons: 1, clientX: 400, clientY: 300 });
+    fire(s0(), "mousedown", { button: 0, buttons: 1, clientX: 400, clientY: 300 });
+    for (const [x, y] of line(410, 300, 5)) fire(s0(), "pointermove", { button: 0, buttons: 1, clientX: x, clientY: y });
+    H.jump(1);
+    const before = clickEaten(w, barBtn);
+    fire(s0(), "pointerup", { button: 0, clientX: 450, clientY: 300 });
+    fire(s0(), "mouseup", { button: 0, clientX: 450, clientY: 300 });
+    const own = clickEaten(w, root), after = clickEaten(w, barBtn);
+    ok("깃발 주인: 쥔 채 거둔 마우스 누르기의 깃발은 떼기 전 독립 click 에 쓰이지 않고, 뗀 뒤 그 click 하나만 먹는다", !before && own && !after, { before, own, after });
+  }
+  // 쥔 채 거둔 마우스 누르기 중 다른 접촉(막대 단추 위 손가락 탭 — 취소하지 않는다)의 호환 mousedown 은 떼지 않은 마우스의 깃발을 내리지 못한다
+  {
+    H.jump(0);
+    fire(s0(), "pointerdown", { button: 0, buttons: 1, clientX: 400, clientY: 300 });
+    fire(s0(), "mousedown", { button: 0, buttons: 1, clientX: 400, clientY: 300 });
+    for (const [x, y] of line(410, 300, 5)) fire(s0(), "pointermove", { button: 0, buttons: 1, clientX: x, clientY: y });
+    H.jump(1);
+    const t = fingerAt(barBtn, 67, 10, 10);
+    const tc = touchEv(w, "touchstart", [t]);
+    fire(barBtn, "pointerdown", { ...fB, buttons: 1, clientX: 10, clientY: 10 });
+    fire(barBtn, "pointerup", { ...fB, clientX: 10, clientY: 10 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    fire(barBtn, "mousedown", { button: 0, buttons: 1, clientX: 10, clientY: 10 });
+    fire(barBtn, "mouseup", { button: 0, clientX: 10, clientY: 10 });
+    const tap = clickEaten(w, barBtn);
+    fire(s0(), "pointerup", { button: 0, clientX: 450, clientY: 300 });
+    fire(s0(), "mouseup", { button: 0, clientX: 450, clientY: 300 });
+    const own = clickEaten(w, root), after = clickEaten(w, barBtn);
+    ok("깃발 주인: 쥔 마우스 중 막대 단추 손가락 탭 — 탭은 취소하지 않고 그 click 은 가며, 마우스의 깃발은 남아 마우스 click 하나만 먹는다", !tc && !tap && own && !after, { tc, tap, own, after });
+  }
+  // 뗀 누르기의 깃발은 다음 mousedown 이 내린다(click 이 오지 않은 지난 누르기) — 그 누르기의 click 을 잘못 먹지 않는다
+  {
+    H.jump(0);
+    const t = fingerAt(root, 63, 20, 300);
+    touchEv(w, "touchstart", [t]);
+    fire(root, "pointerdown", { ...fA, buttons: 1, clientX: 20, clientY: 300 });
+    for (const x of [40, 60]) fire(root, "pointermove", { ...fA, buttons: 1, clientX: x, clientY: 300 });
+    fire(root, "pointerup", { ...fA, clientX: 60, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    fire(barBtn, "mousedown", { button: 0, buttons: 1, clientX: 10, clientY: 10 });
+    fire(barBtn, "mouseup", { button: 0, clientX: 10, clientY: 10 });
+    ok("깃발 주인: click 이 오지 않은 손가락 레이저 끌기의 깃발은 다음 mousedown 이 내린다 — 막대 단추 click 은 간다", !clickEaten(w, barBtn) && P.idx === 0, P.idx);
+  }
+  // r3 P3-1: 좌표가 유한수가 아니면 짝짓지 않는다 — (500,300)의 펜 레이저 끌기에 같은 종류의 touchstart 를 좌표 없이 주면 짝을 못 지어
+  // 뒤따르는 click 을 먹고(보수적), 좌표를 주면 짝지어 먹지 않는다. 한 축만 빠져도 짝짓지 않는다
+  const penDrag = (tx, ty) => {
+    const t = stylusAt(s0(), 64, tx, ty), pp = { pointerType: "pen", pointerId: 8, button: 0 };
+    const c = touchEv(w, "touchstart", [t]);
+    fire(s0(), "pointerdown", { ...pp, buttons: 1, clientX: 500, clientY: 300 });
+    for (const x of [520, 540]) fire(s0(), "pointermove", { ...pp, buttons: 1, clientX: x, clientY: 300 });
+    fire(s0(), "pointerup", { ...pp, clientX: 540, clientY: 300 });
+    touchEv(w, "touchend", [t], { touches: [] });
+    const c1 = clickEaten(w, root), c2 = clickEaten(w, barBtn);
+    return { c, c1, c2 };
+  };
+  const noXY = penDrag(undefined, undefined), noY = penDrag(500, undefined), nan = penDrag(NaN, NaN), withXY = penDrag(500, 300);
+  ok("r3 P3-1: 좌표 없는 펜 접촉은 취소하지만 짝짓지 않는다 — 뒤따르는 click 하나는 먹고 다음은 간다", noXY.c && noXY.c1 && !noXY.c2, noXY);
+  ok("r3 P3-1: 한 축(y)만 빠져도 짝짓지 않는다", noY.c && noY.c1 && !noY.c2, noY);
+  ok("r3 P3-1: NaN 좌표도 짝짓지 않는다", nan.c && nan.c1 && !nan.c2, nan);
+  ok("r3 P3-1 대조군: 같은 좌표(500,300)를 주면 짝지어 뒤따르는 click 의 깃발을 세우지 않는다", withXY.c && !withXY.c1 && !withXY.c2, withXY);
   H.stop();
 }
 
@@ -1785,6 +2172,37 @@ async function repeatCases(pump) {
   H.jump(2);
   tap(w, cur().querySelector(".page-body a"), C);
   ok("레이저: 가운데 링크 클릭은 링크", opened.length === 2 && P.idx === 2, opened);
+  // 리뷰 1회차 P2(itda-doc#157): 클릭 억제(lbEat)는 그 누르기에서 파생된 click 에만 든다.
+  // 마우스 레이저 끌기 뒤 따르는 click 은 먹는다 — 취소한 터치(펜) 레이저 누르기 뒤 별개 단추의 mousedown 없는 click 은 첫 번부터 간다
+  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  ok("레이저 끌기(마우스): 뒤따르는 click 은 먹는다", drag(w, cur().querySelector("p"), line(400, 300, 6)) && P.idx === 2, P.idx);
+  ok("레이저 끌기(마우스) 뒤: 그 click 을 먹은 뒤 단추의 다음 click 은 간다", !clickEaten(w, barBtn));
+  const penLaser = (target, pts, first) => { // first: "touch"(touchstart 가 먼저) · "pointer"(pointerdown 이 먼저)
+    const pp = { pointerType: "pen", pointerId: 7, button: 0 }, [x0, y0] = pts[0], [xe, ye] = pts[pts.length - 1];
+    if (first === "touch") touchEv(w, "touchstart", [stylusAt(target, 40, x0, y0)]);
+    fire(target, "pointerdown", { ...pp, buttons: 1, clientX: x0, clientY: y0 });
+    if (first !== "touch") touchEv(w, "touchstart", [stylusAt(target, 40, x0, y0)]);
+    for (const [x, y] of pts.slice(1)) { fire(target, "pointermove", { ...pp, buttons: 1, clientX: x, clientY: y }); touchEv(w, "touchmove", [stylusAt(target, 40, x, y)]); }
+    fire(target, "pointerup", { ...pp, clientX: xe, clientY: ye });
+    touchEv(w, "touchend", [stylusAt(target, 40, xe, ye)], { touches: [] });
+  };
+  for (const first of ["touch", "pointer"]) {
+    penLaser(cur().querySelector("p"), line(400, 300, 6), first);
+    const c1 = clickEaten(w, barBtn), c2 = clickEaten(w, barBtn);
+    ok(`레이저 끌기(취소한 펜 — ${first} 먼저) 뒤: 막대 단추의 mousedown 없는 click 은 첫 번부터 간다`, !c1 && !c2 && P.idx === 2, { c1, c2, idx: P.idx });
+  }
+  penLaser(cur().querySelector(".page-body a"), [[640, 300]], "touch");
+  const c3 = clickEaten(w, barBtn);
+  ok("레이저 링크 누르기(취소한 펜): 링크를 열고, 막대 단추의 mousedown 없는 click 은 간다", opened.length === 3 && !c3 && P.idx === 2, { opened, c3 });
+  H.jump(1);
+  const nPen = hits.length;
+  penLaser(cur().querySelector(".slide-panel img"), [[640, 300]], "pointer");
+  ok("레이저 크게 보기(취소한 펜): 크게 보기를 연다", hits.length === nPen + 1 && P.lightbox === "img", hits.length);
+  key(w, "Escape", "Escape");
+  const c4 = clickEaten(w, barBtn);
+  ok("레이저 크게 보기(취소한 펜) 뒤: 막대 단추의 mousedown 없는 click 은 간다", !P.lightbox && !c4, { c4 });
+  ok("레이저 끌기(마우스): 취소한 펜 누르기 뒤에도 뒤따르는 click 은 먹는다", drag(w, cur().querySelector(".page-body p"), line(400, 300, 6)) && P.idx === 1, P.idx);
+  H.jump(2);
   key(w, "l", "KeyL");
   // 가장자리 폭 — 무대 너비의 7% 를 48~96px 로 묶는다. 무대(붙인 칸을 뺀 자리)의 왼쪽을 기준으로 잰다
   H.jump(0);
