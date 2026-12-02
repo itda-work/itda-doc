@@ -90,18 +90,63 @@
 //   아무 일도 하지 않고 whiteboard() 는 false 다. 슬라이드 발표·보드 발표에서 열고, 청중 열기(audience)·한눈에 보기·검은 화면·크게 보기·번호 입력
 //   중에는 열지 않는다(이 조건은 whiteboard() 한 곳에 있다 — 키로 부르든 호스트가 부르든 같다). 여는 순간 그리던 판서는 거기까지 확정하고(ink.js pause), 열린 동안 판서는 쉬는 화면으로 본다(attachInk paused).
 //   열린 동안 키·포인터는 표면이 창 붙잡기 단계에서 먼저 받아 발표에 오지 않는다(onKey 도 열린 동안은 아무것도 하지 않는다). 닫으면 발표는 그대로다.
+// 집어 확대·돋보기(itda-doc#161) — 슬라이드 발표의 발표자 화면에서 슬라이드 일부를 키워 본다(보드 발표에는 없다). 웹뷰의 페이지 확대가 아니라 덱의 CSS transform 이다.
+//   확대 상태 P.zoom = { k, x, y }: 덱을 원래 맞춤(fit) 위에 k 배(1~ZOOM_MAX)로 키우고 (x, y)(설계 px)만큼 옮긴다 — 화면 자리 = 맞춤 원점 + (설계 점 × k + (x, y)) × 맞춤 배율.
+//     옮김은 확대한 덱이 원래 덱 자리를 늘 덮게 가둔다(x ∈ [너비 × (1 − k), 0] — setZoomNow). 맞춤 배율(P.scale)은 그대로고, 판서 좌표·레이저는 보이는 배율(P.scale × k)을 쓴다.
+//   입력(onZDown·onZMove·onZUp — Pointer Events, 무대의 노트·목차·막대·단추 밖에서 시작한 것만. 한눈에 보기·검은 화면·크게 보기·화이트보드 동안은 받지 않는다):
+//     · 두 손가락(pointerType "touch" 둘) 집기 = 두 손가락 가운데 아래의 점을 붙든 채 배율을 바꾸고, 함께 끌면 옮긴다. 놓을 때 배율이 ZOOM_SNAP 보다 작으면 원래 크기다.
+//     · 확대 중 한 포인터 끌기(손가락·마우스 왼쪽 단추·판서 도구가 받지 않는 펜) = 옮기기. 확대 중 슬라이드 위 누르기는 넘김·링크·크게 보기가 아니다(onMouse — 먹는다).
+//     · Ctrl+휠(트랙패드 집기) = 포인터 자리에서 확대·축소, 확대 중 휠 = 옮기기. WebKit 의 gesturestart·gesturechange(트랙패드 집기)도 같다(터치 집기 중에는 듣지 않는다).
+//     · 원래 크기로: 장이 바뀔 때(goNow — 단계만 바뀌면 그대로), 「원래 크기」 단추(.pr-zoom-reset — 확대 중에만 보인다), 0·Esc(Esc 는 그리던 획 취소 다음, 도구 끔·발표 끝보다 먼저).
+//     · 터치: 무대는 touch-action: none 이다(present.css — 보드 발표 밖). 그 위에 두 손가락이 닿았거나 확대 중이면 touchstart·touchmove 의 기본 동작도 취소한다(onZTouch —
+//       웹뷰가 굴리기·집어 확대로 가져가 pointercancel 이 오지 않게. 실기 미검증).
+//     · 리뷰 1회차로 더한 규칙: 접촉은 무대(.pr-stage) 안에서 시작한 것만 센다(호스트가 뿌리에 붙인 단추 줄 등은 아니다 — zoomArea). 처리한 휠·gesture 는
+//       위로 올려 보내지 않는다(stopPropagation — 창에서 Ctrl+휠을 듣는 호스트가 같은 휠을 또 쓰지 않게). 원래 크기로 돌아가거나(단추·0·Esc·resetZoom)
+//       호스트가 setZoom 을 부르거나 판서 도구가 바뀌면 진행 중인 집기·옮기기·gesture 는 끝나고, 새로 누르기 전에는 다시 시작하지 않는다(dropTouches).
+//       판서가 포인터를 쥔 동안(펜 획 중 닿은 손바닥)에는 한 포인터 옮기기도 시작하지 않는다 — 덱이 움직이면 그리던 획의 좌표가 어긋난다.
+//       확대 중 덱의 링크·YouTube 블록·플레이어·틀은 누르기를 받지 않는다(present.css pointer-events: none — 창 붙잡기 단계에서 그것들을 먼저 받는
+//       호스트 처리기가 누르기를 링크 열기·재생으로 가져가지 않게. 노트 칸의 링크는 그대로다).
+//     · 리뷰 2회차로 더한 규칙: 휠·gesture 는 무대 안 전부에서 받는다(덱 안의 코드 복사·파일명 단추 위도 — wheelArea. 단추의 누르기는 그대로 단추 몫이다).
+//       확대 중 무대에서 시작한 브라우저의 그림 끌기(dragstart)는 취소한다(그림에서 시작한 끌기도 옮기기다). 집기의 배율은 처음 거리가 PINCH_MIN 이상이면
+//       지금 거리가 아무리 작아도 거리 비율 그대로다(끝까지 오므려도 시작 배율로 튀지 않는다). 원래 크기로 돌아가거나 호스트가 setZoom 을 부르면 판서가 쥔
+//       입력도 거기까지 끝낸다(endHeld — 그리던 획은 확정, 한 포인터로 띄운 돋보기는 거둔다). 0 은 그리는 중에도 원래 크기다 — 획 취소가 먼저인 것은 Esc 뿐이다.
+//     · 진행 중인 입력과 상태 바뀜(리뷰 3회차 — 규칙 둘, endInputs·setZoom 주석): ① 판서가 포인터를 쥔 동안(획·지우개·레이저 누르기·돋보기) 이어지는 입력
+//       (휠·Ctrl+휠·gesture·끌기·집기)은 확대·옮김을 바꾸지 못한다 — 이벤트는 먹고 덱은 그대로다(멈춘 포인터 아래의 슬라이드 점이 달라지지 않는다).
+//       ② 화면의 좌표계·가림을 바꾸는 진입점(원래 크기로·호스트 setZoom·맞춤 바뀜(노트·목차 칸, 창 크기)·화이트보드·한눈에 보기·검은 화면·장 넘김)은
+//       진행 중인 입력을 먼저 끝낸다 — 획·지우개는 확정, 레이저 누르기·돋보기·옮기기·집기는 거두고 레이저 점도 지운다. 끝낸 포인터의 남은 움직임은 아무것도 하지 않는다.
+//   판서와 함께: 판서 도구가 켜져 있어도 두 손가락 집기는 확대다 — 첫 손가락이 시작한 획·지우개·레이저 누르기·돋보기는 남기지 않고 거둔다(ink.js abort). 다만 판서가 쥔
+//     포인터가 그 두 손가락이 아니거나(펜 획 중 손바닥), 손가락 획을 시작한 지 PINCH_JOIN_MS 가 지났으면(그리는 중 닿은 손바닥) 집기가 아니다 — 획을 끊지 않는다.
+//     집기·옮기기 동안 새 판서 입력은 시작하지 않는다(ink.js o.busy). 확대 중 그린 획·레이저는 슬라이드 좌표로 남는다(좌표는 덱의 화면 사각형과 보이는 배율로 잰다 — ink.js toDesign).
+//   돋보기: 판서 도구 막대의 「돋보기」·M 으로 켜고 끄는 도구(ink.js tool "loupe" — 펜만 판서와 무관하게 손가락·마우스·펜 모두). 켠 동안 누른 채 움직이면
+//     둥근 창(.pr-loupe — 지금 장의 사본을 LOUPE_MAG 배로)을 띄우고 떼면 사라진다. 창 가운데에는 늘 누른 자리가 확대되어 보이고, 창은 누른 자리가 창 가운데보다
+//     반지름의 LOUPE_LIFT 배만큼 아래(창 안)에 오게 놓인다. 창은 늘 화면 안에 다 들어온다 — 화면 끝에서는 창만 화면 안으로 당기고(창 안 내용은 그대로 누른
+//     자리가 가운데), 화면보다 큰 창은 보이는 지름을 줄인다(paintLoupe). 돋보기 누르기(펜·손가락)를 좌·우로 빠르게 밀면(ink.js LOUPE_FLICK_*) 창을 거두고
+//     (청중 화면도) 이전·다음 장으로 넘긴다(loupeFlick). 천천히 움직이면 지금처럼 창이 따라간다. 켠 채 두 손가락 집기·Ctrl+휠은 확대가 아니라 창 지름(P.loupeD,
+//     LOUPE_MIN~LOUPE_MAX 화면 px)을 바꾼다. 사본은 누를 때 한 번 만든다(끝난 판서 획은 함께 보이고, 그리는 중인 획·레이저는 빠진다). 미디어(재생 중인
+//     YouTube 플레이어·iframe·video·audio 등)와 script 는 사본에 만들지 않고 대표 그림·포스터·빈 자리표시자로 둔다(copyStill).
+//   청중 화면: 확대와 돋보기를 판서 중계(ItdaInk.relay — ink.js 의 보기 상태 연산 z·m)에 실어 보낸다. 호스트는 묶음을 그대로 넘기면 된다(새 길이 없다). 청중 열기는 받은 값이
+//     지금 장의 것일 때만 같은 확대·돋보기를 그린다(syncAud — 장이 먼저 넘어오든 값이 먼저 오든 같다). 돋보기 사본은 받은 판서를 그린 뒤의 장이고,
+//     떠 있는 동안 그 장의 판서가 바뀌면 다시 만든다(ink.js view 의 painted → audPainted). 중계가 이어지지 않았으면 청중 화면은 원래 크기 그대로다.
+//   호스트: ItdaPresent.inkHeld() 는 집기·확대 중 옮기기 동안에도 참이다 — 호스트의 손가락 밀기(장 넘김)가 그 입력을 넘김으로 치지 않게.
+//     ItdaPresent.setZoom(k, x, y)·resetZoom() 으로 호스트가 바꿀 수 있다(슬라이드 발표의 발표자 화면에서만 — 아니면 false). onState 에는 싣지 않는다.
 // 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
 // window.ItdaInk(판서 — ink.js), window.ItdaWhiteboard(화이트보드 — whiteboard.js). 늘 있어야 하는 것: window.ItdaSlides(slides.js — 쪽 크기·노트 글자 단계).
 // 조작: → Space PageDown = 다음(차례로 나타낼 것이 남았으면 그것부터), ← PageUp Backspace = 이전(이전 슬라이드는 다 나타난 모습),
 //       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 발표자 노트, Esc = 끝,
 //       노트를 편 동안 + = 노트 글자 크게, − = 작게(머리의 A−/A+ 와 같다), D = 노트 붙이기·띄우기(머리 단추와 같다),
 //       T = 목차 칸, 목차를 편 동안 Shift+D = 목차 붙이기·띄우기(머리 단추와 같다),
+//       확대 중 0·Esc = 원래 크기(위 「집어 확대·돋보기」), M = 돋보기 도구,
 //       누르기(슬라이드 발표. 보드 발표는 아래 「보드 발표」):
 //         왼쪽 단추 누르기·탭이 무대(.pr-stage — 붙인 노트·목차 칸을 뺀 슬라이드 자리) 왼쪽 가장자리면 이전, 오른쪽 가장자리면 다음이다(edgeAt —
 //         폭은 무대 너비의 EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다). 가장자리 판정이 링크·크게 보기보다 먼저다(어디가 넘김인지 늘 같게).
 //         가운데 왼쪽 누르기: 지금 슬라이드의 외부 링크·# 링크 = 링크 동작(동작은 부른 쪽 onLink), 이미지·표·그림(차트·다이어그램 SVG)·분할 그림 =
 //         크게 보기(라이트박스 — 열린 동안 클릭·Esc·Space·Enter 는 닫기만, 다른 키는 삼킨다), 배경 그림 슬라이드면 그 밖의 곳 = 배경 그림 크게 보기
 //         (zoomTarget), 나머지 빈 곳 = 아무것도 하지 않는다(넘기지 않는다). 오른쪽 단추 = 어디서나 이전. 검은 화면에서는 왼쪽 누르기가 어디든 다음이다.
+//         코드 복사 단추(.itda-codecopy)에 닿은 누르기는 복사 단추 몫이다 — 가장자리라도 넘김·링크·크게 보기가 아니다(onMouse 의 부품 제외 NOT_STAGE,
+//         판서는 ink.js BLOCKED. 검은 화면은 단추가 숨어 그대로 다음). 단추 밖은 띠 안이면 넘김이다(단추를 살짝 빗나간 누르기도 — 1회차 리뷰 수정).
+//         단추에서 시작한 터치·펜 누르기의 호환 mousedown·click 이 단추 밖으로 가면 codecopy.js 가 창 붙잡기 단계에서 먹는다(그 누르기는 복사 몫).
+//         가장자리 표시(.pr-edge)는 누르기를 받지 않는다(present.css pointer-events: none) — 띠 안의 단추·링크 대상이 그대로 누르기를 받고,
+//         넘김은 대상이 아니라 누른 자리(edgeAt)로 정한다. 표시의 진해짐·화살표 커서는 mousemove 의 edgeAt 으로 건 클래스(edgeHover)가 한다.
 // 노트는 기본으로 슬라이드 위에 떠 있는 카드다(청중과 함께 보므로 슬라이드는 제자리·제 크기, fit 결과가 노트 켜기 전과 같다).
 // 카드 머리(단추 밖)를 끌면 카드가 옮겨진다(화면 안, 아래 줄 위까지 가둔다 — 위치는 이 발표 동안만). 머리의 「붙이기」 단추나 D 키(노트를 편
 // 동안)로 오른쪽에 붙인 칸(도킹 — 슬라이드가 남은 자리로 줄어든다)으로, 「띄우기」·D 로 다시 카드로 바꾼다.
@@ -118,7 +163,7 @@
 // (paintHint — 한눈에 보기·검은 화면·크게 보기 동안은 숨는다. 아래 줄과 달리 커서를 숨긴 동안에도 보인다). 점을 누르거나 점에 포커스가 있을 때
 // Enter·Space 는 노트를 연다(setNotes(true) — N 과 같다). 점 누르기는 넘김·판서·크게 보기가 아니다.
 // 마우스를 가만히 두면 2초 뒤 숨고, 아래 진행 막대·번호·경과 시간도 함께 숨는다(움직이면 다시 보인다).
-// 판서(ink.js): L 레이저, P 펜, H 형광펜, E 지우개, 다시 누르면 끈다. 켠 동안 X = 이 장 전부 지우기, C·[·] = 색, ⌘Z·⇧⌘Z(Windows 는 Ctrl) = 되돌리기·다시 실행.
+// 판서(ink.js): L 레이저, P 펜, H 형광펜, E 지우개, 다시 누르면 끈다. 켠 동안 X = 이 장 전부 지우기, ⇧X(또는 「전부 지우기」 길게 누르기) = 확인 뒤 모든 장 지우기(itda-doc#162 — 되돌리기 한 번에 모두), C·[·] = 색, ⌘Z·⇧⌘Z(Windows 는 Ctrl) = 되돌리기·다시 실행.
 // Esc 는 그리는 중 → 취소, 도구 켜짐 → 도구 끔, 그다음에야 발표 끝. 펜·형광펜·지우개가 켜진 동안 왼쪽 클릭은 넘김·크게 보기가 아니고, 레이저가 켜진 동안
 // 넘김은 떼는 때로 미룬다(움직이지 않았으면 클릭, 끌었으면 사라지는 선). 도구가 켜진 동안 커서를 숨기지 않고, 라이트박스·한눈에 보기·검은 화면에서는 쉰다 —
 // 누른 채 그 화면으로 들어가면 획·지우개는 거기까지 확정하고 레이저 누르기는 거둔다(ink.js settle).
@@ -136,10 +181,10 @@
   "use strict";
 
   const P = { on: false, idx: 0, step: 0, slides: [], notes: [], started: 0, latency: [], switchMs: [], fsCalls: 0, grid: false, black: false, showNotes: false,
-    entered: 0, transition: "none" };
+    entered: 0, transition: "none", zoom: { k: 1, x: 0, y: 0 }, loupe: null, loupeD: 220, fitX: 0, fitY: 0 };
   let shareEl = null, shareSummary = ""; // 공유 미션 숫자 요약(setShareSummary)
   let root, deck, gridEl, notesBody, numEl, timeEl, barEl, gotoEl, fsVal, timer = 0, idleT = 0, digits = "", onExit = null, onSlide = null, sentIdx = -1;
-  let opts = {}, notesEl = null, dockBtn = null, cardRO = null, dragEnd = null, lb = null, lbEl = null, eats = [], linkDown = null;
+  let opts = {}, notesEl = null, dockBtn = null, cardRO = null, barRO = null, dragEnd = null, lb = null, lbEl = null, eats = [], linkDown = null;
   let tocEl = null, tocBody = null, tocDockBtn = null, tocItems = [];
   // 발표자 보조(머리 주석) — 다음 장 미리보기 칸·축소 상자·지금 담은 장 번호(-1 끝, -2 비었음)·현재 시각 칸
   let nextEl = null, nextBox = null, nextAt = -2, clockEl = null;
@@ -161,6 +206,8 @@
   // 머리·꼬리의 로고(.sc-logo·.sf-logo, slides.js)는 아니다. 호스트의 cursor: zoom-in 규칙과 같은 대상이다
   // 가장자리 넘김(머리 주석 「조작」 누르기): 폭 = 무대 너비 × EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다. present.css 의 .pr-edge 폭(clamp)과 같은 값이다
   const EDGE_FRAC = 0.07, EDGE_MIN = 48, EDGE_MAX = 96; // 본문 왼쪽 여백(기본 테마 슬라이드 너비의 약 7.7%)에 들지 않게
+  // 슬라이드 누르기가 아닌 부품(onMouse 가 먼저 빼고, edgeHover 도 이 위에서는 가장자리를 진하게 하지 않는다)
+  const NOT_STAGE = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .itda-codecopy, .itda-codetitle";
   const OVERLAY = "[data-pr-overlay]", OVERLAY_HIDDEN = "pr-overlay-hidden"; // 겹침 층 표지·가림 클래스(머리 주석 「호스트 계약」)
   const inOverlay = t => !!(t && t.closest && t.closest(OVERLAY));
   // 포커스를 받을 수 있는 것 — 청중 열기에서 덱 사본의 이것들을 포커스 차례에서 뺀다(startAudience)
@@ -252,6 +299,7 @@
     P.lightbox = ""; // 열린 라이트박스의 종류("img"·"table"·"svg" — 닫혔으면 ""). 다음 발표는 물려받지 않는다
     P.lbZoom = 0;
     P.showToc = false; // 목차 칸 켬은 기억하지 않는다(노트 N 과 같다)
+    clearZoom(); // 확대·돋보기도 물려받지 않는다(머리 주석 「집어 확대·돋보기」)
     P.tocDock = !!o.tocDock;
     P.tocW = TOC_W_DEF; // 노트 너비를 먼저 놓을 때(applyWidths) 목차 값이 비지 않게 — 아래 setTocW 가 기억한 값으로 바꾼다
     P.tocCard = null; // 끌어 옮긴 목차 카드 자리 — null 이면 기본 자리(위·왼쪽 CARD_M)
@@ -262,7 +310,7 @@
     sentIdx = -1;
     root = el("div", "present t-" + P.transition + (P.noteDock ? " pr-dock" : "") + (P.tocDock ? " pr-toc-dock" : "") + (P.audience ? " pr-audience" : "") + (P.penOnly ? " pr-pen-only" : "") + (P.nextPreview ? " pr-next-on" : "") + (P.clock ? " pr-clock-on" : ""));
     root.id = "present";
-    const stage = root.appendChild(el("div", "pr-stage"));
+    const stage = stageBox = root.appendChild(el("div", "pr-stage"));
     deck = stage.appendChild(el("div", "pr-deck pages slides " + (o.ratio === "4:3" ? "r43" : "r169")));
     const [w, h] = window.ItdaSlides.SIZE[o.ratio] || window.ItdaSlides.SIZE["16:9"];
     deck.style.setProperty("--page-w", w + "px");
@@ -284,7 +332,8 @@
     }
     root.appendChild(el("div", "pr-black"));
     if (P.audience) { startAudience(w, h); return; }
-    // 가장자리 넘김의 표시(‹ ›·화살표 커서 — present.css .pr-edge). 넘김 판정은 표시가 아니라 누른 자리(edgeAt)로 한다 — 표시는 모양뿐이다
+    // 가장자리 넘김의 표시(‹ ›·화살표 커서 — present.css .pr-edge). 넘김 판정은 표시가 아니라 누른 자리(edgeAt)로 한다 — 표시는 모양뿐이고
+    // 누르기를 받지 않는다(pointer-events: none — 띠 안 코드 복사 단추를 덮지 않게, 실기 2026-12-02). 진해짐은 edgeHover 가 건다
     for (const [cls, txt] of [["pr-edge pr-edge-prev", "‹"], ["pr-edge pr-edge-next", "›"]]) stage.appendChild(el("div", cls, txt)).setAttribute("aria-hidden", "true");
     const notes = notesEl = root.appendChild(el("div", "pr-notes"));
     const head = notes.appendChild(el("div", "pr-notes-head"));
@@ -328,8 +377,9 @@
     clockEl = hud.appendChild(el("span", "pr-clock")); // 현재 시각 — pr-clock-on 일 때만 보인다(머리 주석 「발표자 보조」)
     clockEl.title = "현재 시각";
     shareEl = hud.appendChild(el("span", "pr-share", shareSummary));
-    hud.appendChild(el("span", "pr-hint", "← → 넘기기 · 번호 Enter 이동 · G 한눈에 · T 목차(⇧D 붙이기/띄우기) · N 노트(+/− 글자 · D 붙이기/띄우기 · 머리 끌어 옮기기) · 그림·표 클릭 크게 · B 검은 화면 · L 레이저 · P 펜 · H 형광펜 · E 지우개(켠 동안 X 전부 지우기 · C 색 · ⌘Z 되돌리기) · Esc 끝"));
+    hud.appendChild(el("span", "pr-hint", "← → 넘기기 · 번호 Enter 이동 · G 한눈에 · T 목차(⇧D 붙이기/띄우기) · N 노트(+/− 글자 · D 붙이기/띄우기 · 머리 끌어 옮기기) · 그림·표 클릭 크게 · B 검은 화면 · L 레이저 · P 펜 · H 형광펜 · E 지우개(켠 동안 X 이 장 지우기 · ⇧X 모든 장 지우기 · C 색 · ⌘Z 되돌리기) · 두 손가락 집기·Ctrl+휠 확대(0 원래 크기) · M 돋보기 · Esc 끝"));
     buildHint();
+    buildZoomBtn();
     gotoEl = root.appendChild(el("div", "pr-goto"));
     gridEl = root.appendChild(el("div", "pr-grid"));
     // 한눈에 보기 칸의 복제 쪽도 덱과 같은 쪽 크기로 놓는다 — 칸은 덱 밖(#present 바로 아래)이라 덱에 건 변수를 받지 못해
@@ -356,8 +406,11 @@
     if (window.ResizeObserver) { cardRO = new ResizeObserver(() => { layoutCard(); layoutToc(); fitNext(); }); cardRO.observe(notes); cardRO.observe(tocEl); }
     document.addEventListener("keydown", onKey, true);
     root.addEventListener("mousemove", wake);
+    root.addEventListener("mousemove", edgeHover);
+    root.addEventListener("mouseleave", () => edgeHover(null));
     root.addEventListener("mousedown", onMouse);
     root.addEventListener("contextmenu", e => e.preventDefault());
+    armZoom(); // 판서(attachInk)보다 먼저 건다 — 같은 누르기에서 집기 판정이 판서의 시작보다 앞선다
     fit();
     attachInk(w, h);
     go(Math.max(0, Math.min(o.index || 0, P.slides.length - 1)), 0, 1);
@@ -392,7 +445,8 @@
     // 발표자 판서를 받아 그린다(머리 주석 「두 화면 발표」 판서 받기). 붙이기 전에 받은 연산도 여기서 그린다
     const v = inkViewOf();
     if (v) {
-      v.mount({ slides: () => P.slides, size: [w, h], scale: () => P.scale || 1, idx: () => P.idx, paused: () => !!P.black });
+      // scale 은 확대를 곱한 보이는 배율, res 는 canvas 뒷버퍼 배율(확대를 뺀 값), view 는 받은 확대·돋보기가 바뀌면 그린다(머리 주석 「집어 확대·돋보기」)
+      v.mount({ slides: () => P.slides, size: [w, h], scale: effScale, res: () => P.scale || 1, idx: () => P.idx, paused: () => !!P.black, view: syncAud, painted: audPainted });
       inkMounted = true;
     }
     go(Math.max(0, Math.min(opts.index || 0, P.slides.length - 1)), 0, 1);
@@ -412,6 +466,7 @@
     P.audience = false; // 두 화면 발표(onState·audience·show)는 슬라이드 발표에만 있다
     P.penOnly = false; // 보드 발표에는 판서가 없다
     P.nextPreview = P.clock = false; // 발표자 보조도 없다
+    clearZoom(); // 집어 확대·돋보기도 없다
     nextEl = nextBox = clockEl = hintEl = null; // 노트 표지 점도 없다(노트가 없다)
     onState = null;
     opts = o;
@@ -523,9 +578,12 @@
     eats = [];
     if (ink) { ink.detach(); ink = null; }
     if (inkMounted) { inkView.unmount(); inkMounted = false; } // 층만 뗀다 — 받은 판서(모델)는 남는다
+    window.removeEventListener("blur", dropTouches);
+    clearZoom(); // 확대·돋보기는 발표와 함께 끝난다(리스너는 root 와 함께 사라진다)
     linkDown = null;
     endDrag(); // 끄는 중에 끝내도 document 리스너가 남아 다음 발표를 건드리지 않게
     if (cardRO) { cardRO.disconnect(); cardRO = null; }
+    if (barRO) { barRO.disconnect(); barRO = null; }
     tocItems = [];
     document.removeEventListener("keydown", onKey, true);
     hostCall("fullscreen", false);
@@ -582,11 +640,20 @@
   // 선호 너비(P.noteW·P.tocW — 끌기·기억한 값)는 그대로 두고, 두 칸 합이 100 − STAGE_MIN 을 넘으면 실제 배치 너비만 두 칸을 선호 너비
   // 비율대로 줄인다(effWidths — 선호값의 순수 함수라 켜기·도킹 전환·시작·창 크기 바꾸기 모두 같은 결과). 그 밖(한 칸만 붙임·카드)은
   // 선호 너비 그대로다. 줄인 값은 저장하지 않는다.
-  const STAGE_MIN = 40;
+  // 둘 다 기본 자리 카드로 떠 있으면(옮기지 않은 노트·목차 카드 — 목차는 왼쪽, 노트는 오른쪽 CARD_M) 두 카드가 겹치지 않게 같은 방식으로
+  // 창 너비에서 양쪽 가장자리(CARD_M × 2)와 카드 사이 CARD_GAP 을 뺀 몫을 상한으로 둔다(itda-doc#161 — 한 카드를 닫거나 옮기면 선호 너비로 돌아간다).
+  const STAGE_MIN = 40, CARD_GAP = 12;
   function bothDocked() { return P.showNotes && P.noteDock && P.showToc && P.tocDock; }
+  function bothCards() { return P.showNotes && !P.noteDock && !P.card && P.showToc && !P.tocDock && !P.tocCard; }
+  // widthCap 은 두 칸 실제 너비 합의 상한(창의 %)이다 — 둘 다 붙임·둘 다 기본 카드일 때만, 그 밖은 0(상한 없음)
+  function widthCap() {
+    if (bothDocked()) return 100 - STAGE_MIN;
+    const W = root ? root.clientWidth : 0;
+    return bothCards() && W > 0 ? Math.max(0, (W - 2 * CARD_M - CARD_GAP) / W * 100) : 0;
+  }
   function effWidths() {
-    const n = P.noteW, t = P.tocW, cap = 100 - STAGE_MIN;
-    if (!bothDocked() || n + t <= cap) return { n, t };
+    const n = P.noteW, t = P.tocW, cap = widthCap();
+    if (!cap || n + t <= cap) return { n, t };
     const k = cap / (n + t);
     return { n: Math.floor(n * k * 100) / 100, t: Math.floor(t * k * 100) / 100 }; // 내림 — 합이 cap 을 넘지 않게
   }
@@ -594,7 +661,7 @@
   // 합이 넘치지 않으면 e 그대로, 넘치면 effWidths 의 역(e = p × cap/(p+other) → p = e × other/(cap − e)). 칸 범위 [lo, hi] 에 가둔다 —
   // hi 에 닿으면 실제 너비도 거기서 멈춘다(무대는 늘 STAGE_MIN% 이상). 놓을 때 저장하는 값은 이 선호 너비다.
   function prefFor(e, other, lo, hi) {
-    const cap = 100 - STAGE_MIN;
+    const cap = widthCap() || 100 - STAGE_MIN;
     const p = e + other <= cap ? e : e >= cap ? hi : e * other / (cap - e);
     return Math.round(Math.min(hi, Math.max(lo, p)) * 10) / 10;
   }
@@ -614,11 +681,368 @@
     const st = root.querySelector(".pr-stage");
     const W = st.clientWidth, H = st.clientHeight;
     const w = parseFloat(deck.style.width), h = parseFloat(deck.style.height);
-    const s = Math.min(W / w, H / h);
+    const s = Math.min(W / w, H / h), fx = Math.round((W - w * s) / 2), fy = Math.round((H - h * s) / 2);
+    // 맞춤이 바뀌면(노트·목차 칸 붙이기, 창 크기) 슬라이드가 화면에서 옮겨지거나 크기가 달라진다 — 진행 중인 입력을 먼저 끝낸다(endInputs). 첫 맞춤은 아니다
+    if (P.entered && (s !== P.scale || fx !== P.fitX || fy !== P.fitY)) { endInputs(); if (ink) ink.moved(); }
     P.scale = s;
-    deck.style.transform = "translate(" + Math.round((W - w * s) / 2) + "px," + Math.round((H - h * s) / 2) + "px) scale(" + s + ")";
+    P.fitX = fx;
+    P.fitY = fy;
+    placeDeck();
+    if (loupeM) paintLoupe(loupeM); // 청중 화면의 돋보기는 새 배율로 다시 놓는다(발표자 화면의 것은 위에서 거뒀다)
     if (ink) ink.resize();
     if (inkMounted) inkView.resize();
+  }
+  // placeDeck 은 덱의 transform 을 맞춤(P.scale·P.fitX·P.fitY — fit)과 확대(P.zoom)로 건다. 확대가 없으면(k 1, 옮김 0) 맞춤 그대로다.
+  function placeDeck() {
+    const z = P.zoom, s = P.scale;
+    deck.style.transform = "translate(" + (P.fitX + z.x * s) + "px," + (P.fitY + z.y * s) + "px) scale(" + s * z.k + ")";
+  }
+
+  // ---- 집어 확대·돋보기(머리 주석 「집어 확대·돋보기」 — itda-doc#161)
+  const ZOOM_MAX = 4, ZOOM_SNAP = 1.05; // 배율 한도 · 집기를 놓을 때 이보다 작으면 원래 크기
+  const PINCH_JOIN_MS = 300;            // 손가락 획을 시작한 지 이 안에 둘째 손가락이 닿으면 그 획을 버리고 집기로 본다(지나면 그리는 중 닿은 손바닥으로 본다)
+  const PINCH_MIN = 10;                 // 두 손가락 사이가 이보다 가까우면(화면 px) 비율을 재지 않는다
+  const WHEEL_ZOOM = 0.01;              // Ctrl+휠 한 눈금(deltaY 1)마다 배율의 자연로그 변화
+  const LOUPE_D = 220, LOUPE_MIN = 120, LOUPE_MAX = 480; // 돋보기 지름(화면 px) 기본·한도
+  // 돋보기 배율(보이는 크기의 몇 배) · 창 가운데가 누른 자리보다 위에 오는 거리(반지름의 몇 배 — 누른 자리는 창 안 가운데 조금 아래. 지름 220 이면 33px)
+  const LOUPE_MAG = 2, LOUPE_LIFT = 0.3;
+  // 확대 입력을 받지 않는 자리 — onMouse 의 제외 목록에 한눈에 보기·크게 보기·원래 크기 단추를 더한 것. 그 밖(슬라이드와 둘레 여백)에서 시작한 것만 받는다
+  const Z_BLOCKED = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .pr-grid, .pr-lightbox, .itda-codecopy, .itda-codetitle";
+  const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  let stageBox = null, zoomBtn = null;
+  const fingers = new Map(); // 닿아 있는 손가락(pointerType "touch") 포인터 id → 창 좌표 {x, y}
+  let pinch = null;          // 진행 중인 집기 { ids: [a, b], d0(처음 거리), mode: "zoom"|"loupe", k0(처음 배율), q(붙든 설계 점), size0(처음 돋보기 지름) }
+  let pan = null;            // 확대 중 한 포인터 옮기기 { id, x, y(지난 창 좌표) }
+  let gesture0 = 0;          // WebKit gesture 이벤트의 시작 값(배율 또는 돋보기 지름) — 0 이면 진행 중이 아니다
+  let loupeEl = null, loupeDeck = null, loupeAt = -1, loupeM = null; // 돋보기 창·그 안 덱·사본의 장 번호(-1 없음)·지금 그린 값 {i, x, y, r, k}
+  const zoomed = () => P.zoom.k > 1;
+  // effScale 은 보이는 배율(맞춤 × 확대)이다 — 판서 좌표·레이저·돋보기가 쓴다.
+  function effScale() { return (P.scale || 1) * P.zoom.k; }
+  // zoomOK 는 확대 입력을 받는 때인가다 — 슬라이드 발표의 발표자 화면이고 가린 화면(한눈에 보기·크게 보기·검은 화면·화이트보드)이 아닐 때.
+  function zoomOK() { return !!(P.on && !P.board && !P.audience && root && !P.grid && !P.lightbox && !P.black && !wbOn()); }
+  // zoomArea 는 확대 입력이 시작될 수 있는 자리인가다 — 무대(.pr-stage) 안이고 받지 않는 자리(Z_BLOCKED)·겹침 층 밖. 무대 밖(노트·목차·아래 줄·호스트가
+  // 뿌리에 붙인 단추 줄 등)에서 시작한 접촉은 세지 않는다 — 호스트 요소가 거품을 멈추기 전에 붙잡기 단계에서 먼저 보므로 자리로 가른다(리뷰 1회차).
+  const zoomArea = t => !!(stageBox && t && stageBox.contains(t)) && !inOverlay(t) && !(t.closest && t.closest(Z_BLOCKED));
+  // wheelArea 는 휠·gesture 를 받는 자리다 — 무대 안 전부(겹침 층 밖). 누르기와 달리 덱 안의 단추(코드 복사·파일명 띠 — Z_BLOCKED)도 빼지 않는다:
+  // 그 위의 Ctrl+휠을 받지 않으면 창까지 올라가 호스트가 뒤 문서의 배율을 바꾼다(리뷰 2회차). 단추의 누르기는 그대로 단추 몫이다(zoomArea·onMouse).
+  const wheelArea = t => !!(stageBox && t && stageBox.contains(t)) && !inOverlay(t);
+  // clearZoom 은 확대·돋보기 상태를 처음으로 돌린다(발표를 열 때·끝낼 때) — DOM 은 건드리지 않는다(root 가 새로 생기거나 사라진다).
+  function clearZoom() {
+    P.zoom = { k: 1, x: 0, y: 0 };
+    P.loupe = null;
+    P.loupeD = LOUPE_D;
+    fingers.clear();
+    pinch = pan = null;
+    gesture0 = 0;
+    stageBox = zoomBtn = loupeEl = loupeDeck = loupeM = null;
+    loupeAt = -1;
+  }
+  // setZoomNow 는 확대 상태를 놓는다(발표자·청중 공통) — 배율은 1~ZOOM_MAX 로, 옮김은 확대한 덱이 원래 덱 자리를 덮게 가둔다. 바뀌었으면 참.
+  function setZoomNow(k, x, y) {
+    const w = parseFloat(deck.style.width), h = parseFloat(deck.style.height);
+    k = clamp(Number(k) || 1, 1, ZOOM_MAX);
+    x = k === 1 ? 0 : clamp(Number(x) || 0, w * (1 - k), 0);
+    y = k === 1 ? 0 : clamp(Number(y) || 0, h * (1 - k), 0);
+    const z = P.zoom;
+    if (z.k === k && z.x === x && z.y === y) return false;
+    P.zoom = { k, x, y };
+    placeDeck();
+    root.classList.toggle("pr-zoom-on", k > 1);
+    if (zoomBtn) zoomBtn.textContent = "원래 크기 · " + k.toFixed(1) + "×";
+    return true;
+  }
+  // setZoom 은 발표자 화면의 확대를 바꾼다 — 바뀌면 청중에 알리고(판서 중계의 보기 상태) 레이저·그리는 획을 새 배율로 다시 그린다.
+  // 슬라이드 발표의 발표자 화면이 아니면 false(아무것도 하지 않는다).
+  function setZoom(k, x, y) {
+    if (!presenterOn()) return false;
+    // 판서가 포인터를 쥔 동안(획·지우개·레이저 누르기·돋보기)에는 확대·옮김을 바꾸지 않는다 — 덱이 움직이면 멈춰 있는 포인터 아래의 슬라이드 점이 달라져
+    // 획이 꺾이고 레이저·돋보기가 포인터에서 어긋난다(리뷰 3회차). 휠·gesture·끌기처럼 이어지는 입력은 여기서 버려지고(이벤트는 부른 쪽이 이미 먹었다),
+    // 원래 크기로·호스트의 setZoom 같은 명시적 바꿈은 먼저 그 입력을 끝낸 뒤(endInputs) 온다.
+    if (ink && ink.held()) return true;
+    if (!setZoomNow(k, x, y)) return true;
+    const z = P.zoom;
+    // 슬라이드가 화면에서 움직였다 — 레이저 점을 지운다(ink.js moved — 멈춘 포인터에서 벗어난 자리에 남지 않게, 받는 쪽도)
+    if (ink) { ink.view("z", z.k > 1 ? [P.idx, r3(z.k), r1(z.x), r1(z.y)] : null); ink.moved(); ink.resize(); }
+    if (loupeM) paintLoupe(loupeM);
+    return true;
+  }
+  // resetZoom(원래 크기로 — 단추·0·Esc·장 넘김·호스트)과 호스트의 setZoom(hostZoom)은 진행 중인 집기·옮기기도 끝낸다(dropTouches) — 닿아 있던 손가락의
+  // 다음 움직임이 옛 시작 값으로 다시 확대하지 않게(리뷰 1회차). 집기·휠이 부르는 안쪽 길(zoomAbout·panBy)은 setZoom 을 바로 쓴다.
+  // 판서가 쥔 입력도 거기까지 끝낸다(endHeld — 리뷰 2회차): 그리던 획·지우개는 확정하고, 한 포인터로 띄운 돋보기는 거둔다 — 돋보기의 초점·반지름은 누를 때의
+  // 배율로 잰 값이라 배율이 바뀌면 포인터에서 어긋나고, 획은 바뀐 화면에서 같은 포인터로 이어지지 않는다. 그 포인터의 남은 움직임은 아무것도 하지 않는다.
+  // endInputs 는 진행 중인 입력을 모두 끝내는 한 곳이다(리뷰 3회차) — 발표의 집기·옮기기·gesture(dropTouches)와 판서가 쥔 입력(ink.js end: 획·지우개는
+  // 확정, 레이저 누르기·돋보기는 거둔다. 레이저 점은 슬라이드가 실제로 움직일 때 지운다 — setZoom·fit 의 ink.moved). 화면의 좌표계나 가림이 바뀌는 진입점이 모두 이것을 부른다:
+  //   원래 크기로(resetZoom — 확대 중일 때)·호스트의 setZoom(hostZoom)·맞춤 바뀜(fit — 노트·목차 칸, 창 크기)·화이트보드 열기(whiteboard)·
+  //   한눈에 보기·검은 화면(toggleGridNow·setBlack). 장 넘김은 판서가 먼저 끝내고(ink.js slide) resetZoom 으로 온다.
+  // 끝낸 입력의 포인터는 놓으므로 그 포인터의 남은 움직임·떼기는 아무것도 하지 않는다 — 새로 눌러야 바뀐 화면에서 다시 시작한다.
+  // 이어지는 입력(휠·gesture·끌기·집기)은 반대로 판서가 쥔 동안 확대·옮김을 바꾸지 못한다(setZoom 의 문). 둘을 합치면: 판서가 쥔 입력이 있는 동안
+  // 덱은 움직이지 않고, 덱을 움직이는 명시적 동작은 그 입력을 먼저 끝낸다.
+  function endInputs() {
+    dropTouches();
+    if (ink) ink.end();
+  }
+  function resetZoom() { if (presenterOn() && zoomed()) endInputs(); else if (presenterOn()) dropTouches(); return setZoom(1, 0, 0); }
+  function hostZoom(k, x, y) { if (presenterOn()) endInputs(); return setZoom(k, x, y); }
+  // stagePos 는 창 좌표를 맞춤 원점 기준 설계 단위(확대 전 좌표계)로, pointAt 은 그 자리에 보이는 슬라이드의 설계 점으로 바꾼다.
+  // 덱의 화면 사각형이 아니라 무대 사각형과 맞춤 값으로 잰다 — 덱의 transform 을 바꾸는 중에도 같은 값이다.
+  function stagePos(cx, cy) {
+    const r = stageBox.getBoundingClientRect(), s = P.scale || 1;
+    return { x: (cx - r.left - P.fitX) / s, y: (cy - r.top - P.fitY) / s };
+  }
+  function pointAt(cx, cy) {
+    const p = stagePos(cx, cy), z = P.zoom;
+    return { x: (p.x - z.x) / z.k, y: (p.y - z.y) / z.k };
+  }
+  // zoomAbout 은 설계 점 q(없으면 지금 창 좌표 (cx, cy) 아래의 점)를 (cx, cy) 에 둔 채 배율을 k 로 바꾼다 — 집기의 가운데·휠의 포인터 자리.
+  function zoomAbout(cx, cy, k, q) {
+    q = q || pointAt(cx, cy);
+    k = clamp(k, 1, ZOOM_MAX);
+    const p = stagePos(cx, cy);
+    return setZoom(k, p.x - q.x * k, p.y - q.y * k);
+  }
+  function panBy(dx, dy) { const s = P.scale || 1, z = P.zoom; setZoom(z.k, z.x + dx / s, z.y + dy / s); }
+  // inkTakes 는 그 포인터가 판서(돋보기 포함) 입력이 되는가다 — 도구가 켜져 있고, 펜만 판서면 펜만(돋보기는 모든 입력 — ink.js refused).
+  function inkTakes(e) { const t = ink ? ink.tool() : ""; return !!t && (t === "loupe" || !P.penOnly || e.pointerType === "pen"); }
+  const loupeTool = () => !!(ink && ink.tool() === "loupe");
+  function setLoupeD(d) { P.loupeD = Math.round(clamp(d, LOUPE_MIN, LOUPE_MAX)); }
+  // dropTouches 는 진행 중인 집기·옮기기를 거둔다(창이 초점을 잃었거나 가린 화면으로 들어갔다 — 떼기가 오지 않을 수 있다).
+  // 원래 크기로 돌아갈 때(resetZoom)·호스트가 확대를 바꿀 때(hostZoom)·판서 도구가 바뀔 때(ink.js o.toolSet)도 부른다. 닿아 있던 손가락은 세기에서
+  // 빼므로 새로 누르기 전에는 집기·옮기기를 다시 시작하지 않고, 진행 중이던 트랙패드 gesture 도 다음 gesturestart 까지 듣지 않는다(gesture0 −1).
+  // 지름을 바꾸느라 띄운 돋보기 창은 거둔다. 놓을 때 되돌림(ZOOM_SNAP)은 손가락을 뗀 집기(endPinch)에만 있다.
+  function dropTouches() {
+    const p = pinch;
+    fingers.clear();
+    pinch = pan = null;
+    if (gesture0) gesture0 = -1;
+    if (p && p.mode === "loupe") showLoupe(null);
+  }
+  function startPinch() {
+    const ids = [...fingers.keys()], held = ink ? ink.heldBy() : null;
+    if (held) {
+      // 판서가 쥔 포인터가 이 두 손가락이 아니면(펜 획 중 닿은 손바닥·손가락) 집기가 아니다 — 획을 끊지 않는다
+      if (held.kind !== "touch" || !ids.includes(held.id)) return;
+      // 오래 그리던 손가락 획에 닿은 둘째 손가락도 집기가 아니다(손바닥) — 획을 버리지 않는다. 레이저 누르기·돋보기는 남는 것이 없어 늘 거둔다
+      const t = ink.tool();
+      if (t !== "laser" && t !== "loupe" && performance.now() - held.t > PINCH_JOIN_MS) return;
+      ink.abort(); // 첫 손가락이 시작한 획·지우개·레이저 누르기·돋보기를 남기지 않는다
+    }
+    pan = null;
+    const [a, b] = ids.map(id => fingers.get(id)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    pinch = { ids, d0: Math.hypot(b.x - a.x, b.y - a.y), mode: loupeTool() ? "loupe" : "zoom", k0: P.zoom.k, q: pointAt(mx, my), size0: P.loupeD };
+    if (pinch.mode === "loupe") showLoupe(pointAt(mx, my)); // 창 크기를 보면서 바꾼다
+  }
+  function endPinch() {
+    const p = pinch;
+    pinch = null;
+    if (p.mode === "loupe") showLoupe(null);
+    else if (zoomed() && P.zoom.k < ZOOM_SNAP) resetZoom();
+  }
+  function onZDown(e) {
+    if (e.pointerType === "touch" && e.isPrimary) dropTouches(); // 첫 손가락이 새로 닿았다 — 떼기를 놓친 접촉은 버린다
+    if (!zoomOK() || !zoomArea(e.target)) return;
+    if (e.pointerType === "touch") {
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 2 && !pinch) { startPinch(); return; }
+      if (fingers.size > 1) return;
+    }
+    // 확대 중 한 포인터 끌기 = 옮기기(판서 도구가 받는 포인터는 그리기다). 판서가 다른 포인터를 쥔 동안(펜 획 중 닿은 손바닥)에는 옮기지 않는다 —
+    // 덱이 움직이면 그리던 획의 다음 점이 바뀐 원점으로 재어져 저장되는 좌표까지 어긋난다(리뷰 1회차)
+    if (pan || pinch || !zoomed() || e.button || inkTakes(e) || (ink && ink.held())) return;
+    pan = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  }
+  function onZMove(e) {
+    if ((pinch || pan) && !zoomOK()) { dropTouches(); return; }
+    const f = fingers.get(e.pointerId);
+    if (f) { f.x = e.clientX; f.y = e.clientY; }
+    if (pinch) {
+      if (!pinch.ids.includes(e.pointerId)) return;
+      const [a, b] = pinch.ids.map(id => fingers.get(id)), d = Math.hypot(b.x - a.x, b.y - a.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      // 처음 거리가 너무 가까우면(PINCH_MIN 미만) 비율을 재지 않는다. 처음 거리가 유효하면 지금 거리가 아무리 작아져도 그대로 잰다 — 끝까지 오므린
+      // 손가락이 시작 배율로 튀지 않고 하한(1배·최소 지름)에 머문다(리뷰 2회차)
+      const ratio = pinch.d0 >= PINCH_MIN ? d / pinch.d0 : 1;
+      if (pinch.mode === "loupe") { setLoupeD(pinch.size0 * ratio); showLoupe(pointAt(mx, my)); }
+      else zoomAbout(mx, my, pinch.k0 * ratio, pinch.q);
+      return;
+    }
+    if (pan && e.pointerId === pan.id) {
+      if (e.pointerType === "mouse" && !(e.buttons & 1)) { pan = null; return; } // 창 밖에서 놓아 떼기를 놓쳤다
+      panBy(e.clientX - pan.x, e.clientY - pan.y);
+      pan.x = e.clientX;
+      pan.y = e.clientY;
+    }
+  }
+  function onZUp(e) {
+    fingers.delete(e.pointerId);
+    if (pinch && pinch.ids.includes(e.pointerId)) endPinch(); // 한 손가락을 떼면 집기는 끝난다 — 남은 손가락은 새로 눌러야 옮긴다
+    if (pan && pan.id === e.pointerId) pan = null;
+  }
+  // onZTouch 는 무대 위 터치의 기본 동작(웹뷰의 굴리기·집어 확대)을 취소한다 — 두 손가락이 닿았거나 확대 중일 때만(그 밖의 한 손가락 누르기는 지금처럼 호환 mousedown 이 간다).
+  function onZTouch(e) {
+    if (!e.cancelable || !zoomOK() || !zoomArea(e.target)) return;
+    if ((e.touches ? e.touches.length : 0) >= 2 || pinch || zoomed()) e.preventDefault();
+  }
+  // onZWheel: Ctrl+휠(트랙패드 집기도 이 꼴로 온다) = 포인터 자리에서 확대·축소(돋보기 도구가 켜져 있으면 창 지름), 확대 중 휠 = 옮기기.
+  function onZWheel(e) {
+    if (!zoomOK() || !wheelArea(e.target)) return;
+    // 처리한 휠은 창까지 올려 보내지 않는다 — 창에서 Ctrl+휠로 뒤 문서의 배율을 바꾸는 호스트가 같은 휠을 한 번 더 쓰지 않게(리뷰 1회차)
+    if (e.ctrlKey) {
+      e.preventDefault(); // 브라우저의 페이지 확대는 쓰지 않는다
+      e.stopPropagation();
+      const f = Math.exp(-(Number(e.deltaY) || 0) * WHEEL_ZOOM);
+      if (loupeTool()) { setLoupeD(P.loupeD * f); if (P.loupe) showLoupe(P.loupe); }
+      else zoomAbout(e.clientX, e.clientY, P.zoom.k * f);
+    } else if (zoomed()) {
+      e.preventDefault();
+      e.stopPropagation();
+      panBy(-(Number(e.deltaX) || 0), -(Number(e.deltaY) || 0));
+    }
+  }
+  // onZGesture: WebKit 의 트랙패드 집기(gesturestart·gesturechange·gestureend — e.scale 은 시작 대비 비율). 터치 집기 중(손가락이 닿아 있다)에는 포인터 이벤트가 한다.
+  function onZGesture(e) {
+    if (!zoomOK() || !wheelArea(e.target)) return;
+    if (e.preventDefault) e.preventDefault(); // 웹뷰의 페이지 확대는 쓰지 않는다
+    if (e.stopPropagation) e.stopPropagation(); // 창의 호스트 처리기로 올려 보내지 않는다(휠과 같다)
+    if (fingers.size) return;
+    if (e.type === "gestureend") { const live = gesture0 > 0; gesture0 = 0; if (live && zoomed() && P.zoom.k < ZOOM_SNAP) resetZoom(); return; }
+    const lens = loupeTool(), scale = Number(e.scale) || 1;
+    if (e.type === "gesturestart") gesture0 = lens ? P.loupeD : P.zoom.k;
+    if (!(gesture0 > 0)) return; // 시작을 받지 못했거나 도중에 거둔(dropTouches) gesture — 다음 gesturestart 까지 듣지 않는다
+    if (lens) { setLoupeD(gesture0 * scale); if (P.loupe) showLoupe(P.loupe); }
+    else zoomAbout(e.clientX, e.clientY, gesture0 * scale);
+  }
+  // armZoom 은 확대 입력을 건다(슬라이드 발표의 발표자 화면 — start). 포인터는 root 의 붙잡기 단계다 — 판서(ink.js — root 거품 단계)·호스트의 밀기 판정보다
+  // 먼저 보고, 판서가 포인터를 root 에 붙잡아도(setPointerCapture) 그 움직임이 온다. 기본 동작을 취소하는 리스너(터치·휠·gesture — passive 가 아니다)는
+  // 무대(.pr-stage)에만 건다 — 노트·목차 칸의 굴리기는 이 리스너를 거치지 않는다.
+  function armZoom() {
+    for (const [t, f] of [["pointerdown", onZDown], ["pointermove", onZMove], ["pointerup", onZUp], ["pointercancel", onZUp]]) root.addEventListener(t, f, true);
+    for (const t of ["touchstart", "touchmove"]) stageBox.addEventListener(t, onZTouch, { capture: true, passive: false });
+    stageBox.addEventListener("wheel", onZWheel, { passive: false });
+    for (const t of ["gesturestart", "gesturechange", "gestureend"]) stageBox.addEventListener(t, onZGesture);
+    // 확대 중 그림에서 시작한 마우스 끌기는 덱 옮기기다 — 브라우저의 그림 끌기(dragstart)가 시작되면 포인터 움직임이 끊기므로 취소한다(리뷰 2회차)
+    stageBox.addEventListener("dragstart", e => { if (zoomOK() && (zoomed() || pan)) e.preventDefault(); });
+    window.addEventListener("blur", dropTouches);
+  }
+  // buildZoomBtn 은 「원래 크기」 단추다 — 확대 중에만 보인다(present.css #present.pr-zoom-on). 누르기는 넘김·판서·확대 입력이 아니다(노트 표지 점과 같다).
+  function buildZoomBtn() {
+    zoomBtn = root.appendChild(el("button", "pr-zoom-reset", "원래 크기"));
+    zoomBtn.type = "button";
+    zoomBtn.title = "원래 크기로(0·Esc)";
+    zoomBtn.addEventListener("pointerdown", ev => ev.stopPropagation());
+    zoomBtn.addEventListener("mousedown", ev => ev.preventDefault()); // 누르기로 포커스를 받지 않는다(넘기려는 Space·Enter 가 단추로 가지 않게)
+    zoomBtn.addEventListener("click", ev => { ev.stopPropagation(); resetZoom(); if (zoomBtn && zoomBtn.blur) zoomBtn.blur(); });
+  }
+  // showLoupe 는 발표자 화면의 돋보기다 — p 는 초점(설계 px — ink.js 돋보기 도구의 누른 자리, 집기 중이면 두 손가락 가운데), 없으면 거둔다.
+  // 그리고(paintLoupe) 청중에 알린다(판서 중계의 보기 상태). 반지름은 화면 지름(P.loupeD)을 보이는 배율로 나눈 설계 px 다 — 청중은 제 배율로 되곱한다.
+  // loupeFlick 은 돋보기 누르기의 빠른 좌·우 밀기다(ink.js flicked — 돋보기는 이미 거둬 청중에도 돋보기 없음이 갔다): 1 이면 다음, -1 이면 이전.
+  function loupeFlick(dir) {
+    if (!P.on || P.board) return;
+    if (dir > 0) next(); else if (dir < 0) prev();
+  }
+  function showLoupe(p) {
+    if (!deck || !presenterOn()) return;
+    const w = parseFloat(deck.style.width), h = parseFloat(deck.style.height);
+    P.loupe = p ? { x: clamp(p.x, 0, w), y: clamp(p.y, 0, h) } : null;
+    loupeM = P.loupe ? { i: P.idx, x: P.loupe.x, y: P.loupe.y, r: P.loupeD / 2 / effScale(), k: LOUPE_MAG } : null;
+    paintLoupe(loupeM);
+    if (ink) ink.view("m", loupeM ? [loupeM.i, r1(loupeM.x), r1(loupeM.y), r1(loupeM.r), loupeM.k] : null);
+  }
+  // loupeClone 은 돋보기 안에 넣을 지금 장의 사본이다 — 지금 보이는 모습 그대로(단계 숨김 표지·끝난 판서 층은 남긴다). 전환 클래스·그리는 중인 획과 레이저의
+  // canvas(복제하면 빈 그림이다)·입력 부품은 뗀다.
+  // 미디어(재생 중인 YouTube 플레이어 .yt-play, iframe·video·audio·object·embed)와 script 는 사본에 만들지도 않는다(LOUPE_MEDIA — 리뷰 1회차):
+  // 통째로 복제한 뒤 떼면 그사이 같은 주소의 틀·소리가 한 번 더 생길 수 있다. 그런 요소가 있는 장은 요소마다 얕게 복제하며 건너뛴다(copyStill):
+  //   · .yt-play(호스트가 대표 그림 a.yt 를 숨기고 그 뒤에 둔 플레이어 상자) → 넣지 않고, 바로 앞 a.yt 의 숨김(hidden)을 풀어 대표 그림을 보인다.
+  //   · video 에 poster 가 있으면 그 그림(img), 그 밖의 미디어는 같은 크기의 빈 자리표시자(.pr-loupe-media). script 는 넣지 않는다.
+  const LOUPE_MEDIA = ".yt-play, iframe, video, audio, object, embed, script";
+  function stillOf(n) {
+    const tag = String(n.tagName).toLowerCase(), poster = tag === "video" && n.getAttribute("poster");
+    const x = el(poster ? "img" : "span", "pr-loupe-media");
+    if (poster) x.setAttribute("src", poster);
+    // 원본의 단계 표지와 숨김을 옮긴다 — 미디어 자신이 차례로 나타낼 대상이면 사본에서도 아직 숨은 단계로 숨는다(리뷰 2회차 — 다음 단계의 포스터를 먼저 보이지 않게)
+    if (n.dataset && n.dataset.step !== undefined) x.dataset.step = n.dataset.step;
+    for (const c of ["pr-pending", "pr-shown"]) if (n.classList.contains(c)) x.classList.add(c);
+    if (n.getAttribute("hidden") != null) { x.setAttribute("hidden", ""); x.hidden = true; }
+    if (n.offsetWidth > 0) x.style.width = n.offsetWidth + "px";
+    if (n.offsetHeight > 0) x.style.height = n.offsetHeight + "px";
+    return x;
+  }
+  function copyStill(n) {
+    const c = n.cloneNode(false);
+    let last = null;
+    for (const k of n.childNodes || n.children) {
+      if (k.nodeType !== undefined && k.nodeType !== 1) { c.appendChild(k.cloneNode(true)); continue; } // 글자 등
+      if (!k.matches(LOUPE_MEDIA)) { last = c.appendChild(copyStill(k)); continue; }
+      if (k.matches(".yt-play")) { if (last && last.matches("a.yt")) { last.removeAttribute("hidden"); last.hidden = false; } continue; }
+      if (String(k.tagName).toLowerCase() !== "script") last = c.appendChild(stillOf(k));
+    }
+    return c;
+  }
+  function loupeClone(i) {
+    const pg = P.slides[i], c = pg.querySelector(LOUPE_MEDIA) ? copyStill(pg) : pg.cloneNode(true);
+    c.classList.remove("pr-out", "pr-in", "pr-back");
+    c.classList.add("pr-cur");
+    for (const x of c.querySelectorAll(".ink-live, .ink-laser-page, .itda-section-ask, .itda-codecopy")) x.remove();
+    for (const x of c.querySelectorAll(".chart-play, .chart-wait")) x.classList.remove("chart-play", "chart-wait");
+    for (const x of c.querySelectorAll("[id]")) x.removeAttribute("id");
+    for (const x of c.querySelectorAll(FOCUSABLE)) x.setAttribute("tabindex", "-1");
+    return c;
+  }
+  // paintLoupe 는 돋보기 창을 m = {i, x, y, r, k}(장·초점 설계 px·반지름 설계 px·배율)대로 그린다(발표자·청중 공통) — 없거나 지금 장의 것이 아니면 거둔다.
+  // 창은 둥근 자르기 상자(.pr-loupe)이고 그 안 덱(.pr-loupe-deck — 덱과 같은 쪽 크기·그림·표 번호 시작값)에 장 사본을 보이는 배율 × k 로 놓아 초점이 창 가운데에 오게 한다.
+  // 창 가운데는 초점(누른 자리)보다 반지름 × LOUPE_LIFT 위다 — 누른 자리는 창 안, 가운데 조금 아래에 온다(손가락은 창 아래쪽 일부를 가린다).
+  function paintLoupe(m) {
+    if (!m || m.i !== P.idx || !P.slides[m.i] || !root) {
+      if (loupeEl) { loupeEl.remove(); loupeDeck.textContent = ""; }
+      loupeAt = -1;
+      return;
+    }
+    const w = parseFloat(deck.style.width), h = parseFloat(deck.style.height);
+    if (!loupeEl) {
+      loupeEl = el("div", "pr-loupe");
+      loupeEl.setAttribute("aria-hidden", "true");
+      loupeEl.setAttribute("inert", "");
+      loupeEl.inert = true;
+      loupeDeck = loupeEl.appendChild(el("div", "pr-loupe-deck pages slides " + (deck.classList.contains("r43") ? "r43" : "r169")));
+      loupeDeck.style.setProperty("--page-w", w + "px");
+      loupeDeck.style.setProperty("--page-h", h + "px");
+      loupeDeck.style.width = w + "px";
+      loupeDeck.style.height = h + "px";
+    }
+    if (loupeAt !== m.i || !loupeEl.parentNode) {
+      loupeDeck.textContent = "";
+      loupeDeck.style.setProperty("counter-reset", countersBefore(m.i)); // 그림·표 번호가 덱과 같게(다음 장 미리보기와 같은 규칙)
+      loupeDeck.appendChild(loupeClone(m.i));
+      loupeAt = m.i;
+      root.appendChild(loupeEl);
+    }
+    // 창은 늘 화면 안에 다 들어온다(뿌리는 넘치는 것을 자른다): 반지름은 화면의 짧은 변의 반을 넘지 않고, 창 자리(cx, cy)만 화면 안으로 당긴다.
+    // 창 안 덱은 창 자리와 상관없이 초점을 창 가운데에 둔다 — 화면 끝에서 당겨도 창 가운데의 내용은 누른 자리다. 그때 누른 자리는 창 가운데에서
+    // 더 벗어난다(위 끝: 더 아래·가운데보다 위일 수도, 아래 끝: 가운데 가까이·더 위, 좌우 끝: 옆). 누른 자리가 창 밖으로 나갈 수도 있다(화면 모서리 가까이)
+    const s = effScale(), z = P.zoom, S = s * m.k, W = root.clientWidth, H = root.clientHeight, R = Math.min(m.r * s, W / 2, H / 2);
+    const base = root.getBoundingClientRect(), st = stageBox.getBoundingClientRect();
+    const fx = st.left - base.left + P.fitX + (m.x * z.k + z.x) * P.scale, fy = st.top - base.top + P.fitY + (m.y * z.k + z.y) * P.scale;
+    const cx = clamp(fx, R, W - R), cy = clamp(fy - LOUPE_LIFT * R, R, H - R);
+    loupeEl.style.width = loupeEl.style.height = r1(2 * R) + "px";
+    loupeEl.style.left = r1(cx - R) + "px";
+    loupeEl.style.top = r1(cy - R) + "px";
+    loupeDeck.style.transform = "translate(" + r1(R - m.x * S) + "px," + r1(R - m.y * S) + "px) scale(" + S + ")";
+  }
+  // syncAud 는 청중 열기의 확대·돋보기를 받은 보기 상태(ink.js view 의 zoom()·loupe())에 맞춘다 — 받은 값이 지금 장의 것일 때만 그린다.
+  // 받을 때(mount 의 view)와 장·검은 화면이 바뀔 때 부른다 — 장 넘김(show)과 보기 상태(판서 중계)는 다른 길로 오므로 어느 쪽이 먼저 와도 같은 화면이 된다.
+  function syncAud() {
+    if (!inkMounted || !P.on || !P.audience) return;
+    const z = inkView.zoom(), zz = z && z.i === P.idx ? z : null;
+    if (setZoomNow(zz ? zz.k : 1, zz ? zz.x : 0, zz ? zz.y : 0)) inkView.resize();
+    const m = inkView.loupe();
+    loupeM = m && m.i === P.idx && !P.black ? m : null;
+    paintLoupe(loupeM);
+  }
+  // audPainted 는 청중 열기에서 받은 판서의 SVG 층을 그린 뒤(ink.js view 의 painted — 그린 장 번호들) 부른다. 떠 있는 돋보기의 장이면 사본을 다시 만든다 —
+  // 판서를 그리기 전에 만든 사본에는 그 획이 없다(늦게 붙은 청중의 reset 묶음, 돋보기가 떠 있는 동안 온 획·지우기 — 리뷰 1회차).
+  function audPainted(pages) {
+    if (!loupeM || !pages.has(loupeM.i)) return;
+    loupeAt = -1;
+    paintLoupe(loupeM);
   }
 
   function tick() {
@@ -758,6 +1182,10 @@
     P.step = step;
     if (ink) ink.slide(i);
     if (inkMounted) inkView.wake(); // 레이저는 지금 장일 때만 보인다
+    // 장이 바뀌면 원래 크기로 돌아간다(머리 주석 「집어 확대·돋보기」 — 단계만 바뀌면 그대로). 떠 있는 돋보기의 사본은 옛 모습이라 버린다(아래에서 다시 그린다).
+    // 청중 열기는 받은 보기 상태를 새 장에 맞춘다(syncAud)
+    if (!same && !P.audience) { dropTouches(); resetZoom(); }
+    loupeAt = -1;
     if (!same) {
       // 빠른 연달아 넘김: 넘길 때마다 지금(next)·바로 앞(prev) 밖의 장은 곧바로 숨긴다 — 보이는 장은 늘 둘 이하다.
       // 나가는 장 정리 타이머는 장마다 하나 — 앞 넘김에서 건 것이 남아 있다가 다시 나가는 그 장의 움직임을 중간에 끊지 않게 새로 걸 때 지운다
@@ -793,6 +1221,7 @@
       // 노트 칸을 매 슬라이드 다시 만들므로 복사 단추도 매번 다시 붙인다(ItdaCodeCopy 가 있을 때) — 노트 코드의 조각 범위는 이 칸 안
       if (window.ItdaCodeCopy) window.ItdaCodeCopy.arm(notesBody);
     }
+    if (P.audience) syncAud(); else if (loupeM) paintLoupe(loupeM); // 돋보기 사본을 새 장·새 단계의 모습으로
     paintNext(); // 다음 장 미리보기(머리 주석 「발표자 보조」) — 다음 장이 바뀔 때만 사본을 바꾼다
     paintHint(); // 노트 표지 점 — 새 장의 노트 여부를 따른다
     layoutCard(); // 카드 높이가 노트를 따라 바뀐다(ResizeObserver 가 없는 웹뷰에서도 화면 안에 가둔다)
@@ -841,6 +1270,7 @@
     syncOverlay();
     paintHint();
     if (P.grid && ink) ink.pause(); // 그리던 획을 확정한 뒤 복제한다
+    if (P.grid) endInputs(); // 진행 중인 집기·옮기기도 끝낸다(확대 상태는 그대로 — 돌아오면 그 모습이다)
     if (!P.grid) { gridEl.textContent = ""; return; }
     gridSel = P.idx;
     gridEl.textContent = "";
@@ -894,16 +1324,35 @@
   }
   // layoutCard 는 떠 있는 카드를 화면 안에 가두고(끌어 옮긴 자리·기본 자리) 그 자리·높이를 뿌리의 --pr-card-x·y·h 로 건다 — present.css 가
   // 카드와 경계(grip)를 거기에 둔다. 도킹이거나 노트를 접었으면 아무것도 하지 않는다.
+  // 사람이 옮기지 않은 카드(기본 자리)는 보이는 판서 막대 아래에서 시작하고(cardTop), 높이 상한(--pr-card-max)도 그 자리부터 아래 줄 위까지다 —
+  // 긴 카드를 위로 당겨 막대를 덮지 않고 그 안에서 굴린다(itda-doc#161). 옮긴 카드는 지금처럼 present.css 의 상한이다.
+  // 높이는 자리를 건 뒤에 잰다(호스트 CSS 가 자리에 따라 상한을 더 줄일 수 있다).
   function layoutCard() {
     if (!P.on || !root || !notesEl || P.noteDock || !P.showNotes) return;
-    const W = root.clientWidth, H = root.clientHeight, w = notesEl.offsetWidth, h = notesEl.offsetHeight;
-    let x = P.card ? P.card.x : W - CARD_M - w, y = P.card ? P.card.y : CARD_M;
+    const W = root.clientWidth, H = root.clientHeight;
+    cardDefault("--pr-card", P.card);
+    const w = notesEl.offsetWidth, h = notesEl.offsetHeight;
+    let x = P.card ? P.card.x : W - CARD_M - w, y = P.card ? P.card.y : cardTop();
     x = Math.round(Math.max(0, Math.min(x, W - w)));
     y = Math.round(Math.max(0, Math.min(y, H - HUD_H - h))); // 아래 줄을 가리지 않게
     if (P.card) P.card = { x, y };
     root.style.setProperty("--pr-card-x", x + "px");
     root.style.setProperty("--pr-card-y", y + "px");
     root.style.setProperty("--pr-card-h", h + "px");
+  }
+  // cardTop 은 기본 자리 카드의 위 끝(뿌리 기준 px)이다 — 판서 막대가 보이면 그 아래 8px, 아니면 CARD_M.
+  function cardTop() {
+    const bar = root && root.querySelector && root.querySelector(".pr-ink-bar");
+    if (!bar || !bar.offsetHeight || !bar.getBoundingClientRect) return CARD_M;
+    return Math.max(CARD_M, Math.round(bar.getBoundingClientRect().bottom - root.getBoundingClientRect().top + 8));
+  }
+  // cardDefault 는 카드(pre — "--pr-card"·"--pr-toc")가 기본 자리면 위 끝(-y)과 높이 상한(-max — 위 끝부터 아래 줄 위 24px 까지)을 먼저 건다.
+  // 옮긴 카드(moved)면 상한을 떼어 present.css 의 기본 상한으로 둔다.
+  function cardDefault(pre, moved) {
+    if (moved) { if (root.style.removeProperty) root.style.removeProperty(pre + "-max"); return; }
+    const top = cardTop();
+    root.style.setProperty(pre + "-y", top + "px");
+    root.style.setProperty(pre + "-max", Math.max(80, root.clientHeight - top - HUD_H - CARD_M) + "px");
   }
   // closeBtn 은 칸 머리 끝에 닫기 단추(×)를 단다(itda-doc#159 — 머리 주석 「닫기 단추」). mousedown 의 기본 동작(포커스 받기)을 막고, 누른 뒤에도
   // blur 한다 — 숨은 칸의 단추에 포커스가 남아 Enter·Space 가 그 몫으로 가지 않게(표지 점과 같다). 거품은 click 만 막는다: mousedown 은 칸 안이라
@@ -925,7 +1374,8 @@
     const r = root.getBoundingClientRect(), nr = notesEl.getBoundingClientRect();
     const dx = e.clientX - nr.left, dy = e.clientY - nr.top;
     root.classList.add("pr-moving");
-    beginDrag(ev => { P.card = { x: ev.clientX - r.left - dx, y: ev.clientY - r.top - dy }; layoutCard(); },
+    // 처음 옮기는 순간 두 기본 카드의 너비 배분(widthCap)이 풀리므로 실제 너비를 다시 건다
+    beginDrag(ev => { const first = !P.card; P.card = { x: ev.clientX - r.left - dx, y: ev.clientY - r.top - dy }; if (first) applyWidths(); layoutCard(); },
       () => { if (root) root.classList.remove("pr-moving"); });
   }
   // beginDrag 는 끌기 하나의 document 리스너(mousemove·mouseup)를 건다 — 한 번에 하나만이고, 끝(endDrag)은 mouseup·왼쪽 단추가 놓인
@@ -972,7 +1422,7 @@
     beginDrag(ev => {
       const r = root.getBoundingClientRect();
       const e = Math.round((r.left + right - ev.clientX) / r.width * 1000) / 10;
-      resizeNote(bothDocked() ? prefFor(e, P.tocW, NOTE_W_MIN, NOTE_W_MAX) : e, right); // 둘 다 붙였으면 실제 너비가 마우스를 따른다
+      resizeNote(widthCap() ? prefFor(e, P.tocW, NOTE_W_MIN, NOTE_W_MAX) : e, right); // 둘 다 붙였거나 둘 다 기본 카드면 실제 너비가 마우스를 따른다
     }, () => {
       if (root) root.classList.remove("pr-dragging");
       if (P.noteW !== w0 && opts.onNoteW) opts.onNoteW(P.noteW);
@@ -1085,8 +1535,10 @@
   // layoutToc 은 떠 있는 목차 카드를 화면 안(아래 줄 위)에 가두고 자리·높이를 --pr-toc-x·y·h 로 건다 — layoutCard 와 같은 규칙이다.
   function layoutToc() {
     if (!P.on || !root || !tocEl || P.tocDock || !P.showToc) return;
-    const W = root.clientWidth, H = root.clientHeight, w = tocEl.offsetWidth, h = tocEl.offsetHeight;
-    let x = P.tocCard ? P.tocCard.x : CARD_M, y = P.tocCard ? P.tocCard.y : CARD_M;
+    const W = root.clientWidth, H = root.clientHeight;
+    cardDefault("--pr-toc", P.tocCard);
+    const w = tocEl.offsetWidth, h = tocEl.offsetHeight;
+    let x = P.tocCard ? P.tocCard.x : CARD_M, y = P.tocCard ? P.tocCard.y : cardTop();
     x = Math.round(Math.max(0, Math.min(x, W - w)));
     y = Math.round(Math.max(0, Math.min(y, H - HUD_H - h)));
     if (P.tocCard) P.tocCard = { x, y };
@@ -1102,7 +1554,7 @@
     const r = root.getBoundingClientRect(), tr = tocEl.getBoundingClientRect();
     const dx = e.clientX - tr.left, dy = e.clientY - tr.top;
     root.classList.add("pr-moving");
-    beginDrag(ev => { P.tocCard = { x: ev.clientX - r.left - dx, y: ev.clientY - r.top - dy }; layoutToc(); },
+    beginDrag(ev => { const first = !P.tocCard; P.tocCard = { x: ev.clientX - r.left - dx, y: ev.clientY - r.top - dy }; if (first) applyWidths(); layoutToc(); },
       () => { if (root) root.classList.remove("pr-moving"); });
   }
   // onTocGrip 은 목차 오른쪽 경계 끌기다: 목차 왼쪽 끝(도킹이면 창 왼쪽, 카드면 카드 왼쪽 — 끄는 동안 그대로)에서 마우스까지가 너비다
@@ -1117,7 +1569,7 @@
     beginDrag(ev => {
       const r = root.getBoundingClientRect();
       const e = Math.round((ev.clientX - r.left - left) / r.width * 1000) / 10;
-      setTocW(bothDocked() ? prefFor(e, P.noteW, TOC_W_MIN, TOC_W_MAX) : e);
+      setTocW(widthCap() ? prefFor(e, P.noteW, TOC_W_MIN, TOC_W_MAX) : e);
     }, () => {
       if (root) root.classList.remove("pr-toc-dragging");
       if (P.tocW !== w0) saveToc();
@@ -1146,7 +1598,7 @@
     if (P.showToc) markToc();
   }
 
-  function setBlack(on) { P.black = on === undefined ? !P.black : on; root.classList.toggle("pr-black-on", P.black); syncOverlay(); paintHint(); if (P.black && ink) ink.pause(); if (inkMounted) inkView.wake(); emitState(); }
+  function setBlack(on) { P.black = on === undefined ? !P.black : on; root.classList.toggle("pr-black-on", P.black); syncOverlay(); paintHint(); if (P.black && ink) ink.pause(); if (P.black) endInputs(); if (inkMounted) { inkView.wake(); syncAud(); } emitState(); }
   function setNotes(on) { P.showNotes = on === undefined ? !P.showNotes : on; root.classList.toggle("pr-notes-on", P.showNotes); paintHint(); relayout(); }
 
   // ---- 노트 표지 점(머리 주석 「노트 표지 점」). buildHint 는 발표자 화면(start)에서만 부른다 — 청중 열기·보드 발표에는 점이 없다(hintEl null).
@@ -1172,6 +1624,7 @@
     if (!hintEl) return;
     const on = hintOn();
     hintEl.classList.toggle("on", on);
+    root.classList.toggle("pr-hint-on", on); // 판서 막대가 위 행 오른쪽 점 칸을 비운다(present.css --ink-r)
     if (on) { hintEl.removeAttribute("aria-hidden"); hintEl.removeAttribute("tabindex"); }
     else {
       hintEl.setAttribute("aria-hidden", "true");
@@ -1294,11 +1747,13 @@
       return;
     }
     if (P.lightbox) { eat(MOUSE); closeLightbox(); return; } // 라이트박스가 창을 덮으므로 밖에서 오는 누르기는 드물다(방어)
-    if (P.grid || e.target.closest(".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .itda-codecopy, .itda-codetitle")) return;
+    if (P.grid || e.target.closest(NOT_STAGE)) return;
     // 판서가 링크보다 먼저다 — 펜·형광펜·지우개의 왼쪽 누르기는 링크 위에서도 그리기다: 뒤따르는 click 을 먹어 링크가 열리지 않는다.
     // 레이저는 떼는 때 ink.js 가 클릭인지 판단한다(inkClick). 보드 발표에는 판서가 없다(ink 없음)
     const inking = ink ? ink.takes(e) : "";
     if (inking) { if (inking === "draw") eat(MOUSE); return; }
+    // 확대 중 슬라이드 위 누르기는 옮기기다(onZDown) — 넘김·링크·크게 보기가 아니고 뒤따르는 click 도 먹는다. 검은 화면은 지금처럼 어디든 다음이다(넘어가면 원래 크기)
+    if (zoomed() && !P.black) { eat(MOUSE); return; }
     // 가장자리 왼쪽 누르기는 넘김이다 — 링크·크게 보기보다 먼저(머리 주석 「조작」 누르기). 보드 발표·검은 화면에는 가장자리가 없다
     const side = e.button === 0 && !P.black && !P.board ? edgeAt(e.clientX) : 0;
     // 링크 위 왼쪽 클릭은 크게 보기가 아니라 링크 동작이다 — 여는 것은 뒤따르는 click(eatClick). 검은 화면에서는 아니다(어디든 다음)
@@ -1306,6 +1761,16 @@
     // 보드 발표: 그림·표는 라이트박스, 그 밖의 누르기는 아무것도 하지 않는다(다음 장이 없다)
     if (P.board) { if (e.button === 0 && !P.black) { const hit = zoomTarget(e.target); if (hit) { eat(MOUSE); openLightbox(hit); } } return; }
     pressAt(e.target, e.button, side, MOUSE);
+  }
+  // edgeHover 는 마우스 자리 e 의 가장자리를 root 클래스(pr-edge-at-prev·pr-edge-at-next)로 건다 — present.css 가 그 표시를 진하게 하고
+  // 화살표 커서를 쓴다(.pr-edge 는 누르기를 받지 않아 :hover 가 없다). 부품 위·검은 화면·보드 발표·창 밖(e 없음)이면 내린다.
+  // 숨김 규칙(쉬는 화면·판서·확대·크게 보기·한눈에 보기)은 present.css 가 그대로 한다
+  function edgeHover(e) {
+    if (!root) return;
+    const t = e && e.target;
+    const side = t && t.closest && !t.closest(NOT_STAGE) && !P.black && !P.board ? edgeAt(e.clientX) : 0;
+    root.classList.toggle("pr-edge-at-prev", side < 0);
+    root.classList.toggle("pr-edge-at-next", side > 0);
   }
   // edgeAt 은 창 x 좌표가 무대(.pr-stage) 왼쪽 가장자리면 -1, 오른쪽 가장자리면 1, 아니면 0 이다(폭 EDGE_FRAC·EDGE_MIN·EDGE_MAX).
   // 무대는 붙인 노트·목차 칸을 뺀 슬라이드 자리다 — 칸을 붙이면 가장자리도 칸 안쪽으로 온다(칸 위 누르기는 onMouse 가 먼저 뺀다)
@@ -1333,15 +1798,26 @@
   function attachInk(w, h) {
     const I = window.ItdaInk;
     if (!I) return;
+    // scale 은 확대를 곱한 보이는 배율(판서 좌표·레이저), res 는 canvas 뒷버퍼 배율(확대를 뺀 값), busy 는 집기·옮기기 중인가, loupe 는 돋보기 도구의 누른 자리다
+    // (머리 주석 「집어 확대·돋보기」)
     ink = I.attach({ root, deck, size: [w, h], book: I.bookFor(opts.inkKey), penOnly: P.penOnly,
-      slides: () => P.slides, idx: () => P.idx, scale: () => P.scale, paused: () => !!(P.grid || P.lightbox || P.black || wbOn()),
-      click: inkClick, eatClick: own => eat(own || MOUSE), wake, settleTransition });
+      slides: () => P.slides, idx: () => P.idx, scale: effScale, res: () => P.scale, paused: () => !!(P.grid || P.lightbox || P.black || wbOn()),
+      click: inkClick, eatClick: own => eat(own || MOUSE), wake, settleTransition, busy: () => !!(pinch || pan), loupe: showLoupe, flick: loupeFlick,
+      // 도구가 바뀌면 진행 중인 집기·옮기기를 끝낸다 — 시작할 때의 도구(확대냐 돋보기 지름이냐)로 이어 가지 않게.
+      // 판서 막대가 나타나거나 사라지므로 기본 자리 카드를 다시 놓는다(cardTop — itda-doc#161)
+      toolSet: () => { dropTouches(); layoutCard(); layoutToc(); } });
+    // 판서 막대 상자 전체(단추 행 + 안내 줄)의 크기 바뀜 — 숨김↔보임(검은 화면·한눈에 보기·크게 보기에서 돌아올 때 포함)·안내가 뜨고 질 때 — 에
+    // 기본 자리 카드를 다시 놓는다(cardTop 이 막대 아래 끝을 다시 읽는다). 상태 처리기마다 덧대지 않고 이 관찰 하나로 한다. 발표 끝(stop)에 끊는다
+    const bar = root.querySelector(".pr-ink-bar");
+    if (bar && window.ResizeObserver) { barRO = new ResizeObserver(() => { layoutCard(); layoutToc(); }); barRO.observe(bar); }
   }
   // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 가장자리 넘김이 먼저, 그다음 링크가 크게 보기보다 먼저다(x 는 누른 자리의 창 x 좌표).
+  // 복사 단추 위 누르기는 판서가 시작하지 않아(ink.js BLOCKED) 여기 오지 않는다.
   // 다만 링크를 여는 것은 뒤따르는 click(eatClick)이 아니라 여기다: 레이저는 포인터를 잡고 있어 click 이 링크가 아니라 root 로 올 수 있다. 그 click 은 깃발로 먹는다.
   // own 은 그 깃발의 주인이다(ink.js onUp — 뗀 누르기). null 이면(그 누르기 자신의 터치 접촉을 취소했다, ink.js press.state "quiet") 뒤따르는 click 이
   // 없으므로 깃발을 세우지 않는다 — 남은 깃발이 별개 단추의 mousedown 없는 click 을 먹지 않게(itda-doc#157). 다른 누르기가 세운 깃발은 건드리지 않는다(리뷰 3회차)
   function inkClick(target, button, x, own) {
+    if (zoomed()) return; // 확대 중 누르기는 넘김·링크·크게 보기가 아니다(onMouse 와 같다 — 머리 주석 「집어 확대·돋보기」)
     const side = button === 0 ? edgeAt(x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
     const a = button === 0 && !side ? linkAt(target) : null;
     if (!a) { pressAt(target, button, side, own); return; }
@@ -1360,6 +1836,9 @@
     const k = e.key;
     // 노트 표지 점에 포커스가 있으면 Enter·Space 는 점 누르기다(노트 열기 — 머리 주석 「노트 표지 점」). 점이 숨었으면 아래 보통 키다
     if (hintEl && e.target === hintEl && (k === "Enter" || k === " ") && !e.isComposing && hintOn()) { openFromHint(); return; }
+    // 확대 중 0·Esc 는 원래 크기다(머리 주석 「집어 확대·돋보기」) — 그리던 획의 취소(Esc)가 먼저고, 도구 끔·발표 끝보다 앞이다. 번호 입력 중의 0·Esc 는 번호 몫이다
+    // 그 차례는 Esc 에만 있다 — 0 은 그리는 중에도 원래 크기다(그리던 획은 거기까지 확정한다 — resetZoom 의 endHeld). 그리는 중의 0 이 번호 입력으로 새지 않게(리뷰 2회차)
+    if (zoomed() && !P.lightbox && !P.grid && !P.black && !digits && (k === "0" || e.code === "Digit0" || (k === "Escape" && !(ink && ink.drawing())))) { resetZoom(); return; }
     // 판서 키는 조합 검사 앞이다 — 한글 입력 상태에서도 e.code 로 받는다. 숨겨진 상태(라이트박스·한눈에 보기·검은 화면)와 번호 지우기 Esc 는 아래가 먼저다
     if (ink && !P.lightbox && !P.grid && !P.black && !(digits && k === "Escape") && ink.key(e)) return;
     // W 는 화이트보드다 — 판서 키처럼 조합 검사 앞이고 e.code 로도 받는다(한글 입력 상태). 열 수 있는지는 whiteboard() 가 정한다 —
@@ -1408,7 +1887,10 @@
     const W = window.ItdaWhiteboard, host = window.ItdaWhiteboardHost;
     if (!P.on || P.audience || !root || P.black || P.grid || P.lightbox || digits) return false;
     if (!W || typeof W.open !== "function" || !host || !host.store || wbOn()) return false;
-    if (ink) ink.pause(); // 그리던 획은 거기까지 확정한다
+    // 진행 중인 입력을 끝낸다 — 그리던 획은 거기까지 확정하고, 확대 중 옮기기·집기도 끝낸다(확대 상태는 그대로): 열린 동안 포인터는 표면이 받아
+    // 발표에 떼기가 오지 않으므로, 끝내지 않으면 닫은 뒤에도 옮기는 중으로 남는다(리뷰 3회차)
+    endInputs();
+    if (ink) ink.pause();
     try { Promise.resolve(W.open({ host })).catch(() => {}); } catch (e) { return false; }
     return wbOn();
   }
@@ -1449,9 +1931,10 @@
     if (clockEl) clockEl.textContent = P.clock ? clockText(new Date()) : "";
     return true;
   }
-  window.ItdaPresent = { setShareSummary, setPenOnly, setNextPreview, setClock, start, startBoard, boardDeck, boardBarWidth, stop, next, prev, jump, show, toggleGrid, setBlack, setNotes, setDock, setToc, setTocDock, closeLightbox, current, whiteboard, ink: () => ink, state: P,
+  window.ItdaPresent = { setShareSummary, setPenOnly, setNextPreview, setClock, setZoom: hostZoom, resetZoom, start, startBoard, boardDeck, boardBarWidth, stop, next, prev, jump, show, toggleGrid, setBlack, setNotes, setDock, setToc, setTocDock, closeLightbox, current, whiteboard, ink: () => ink, state: P,
     // inkView 는 청중 화면이 발표자 판서를 받아 그리는 view(ink.js view)다 — 머리 주석 「두 화면 발표」 판서 받기. ink.js 가 없으면 null
     inkView: inkViewOf,
-    // inkHeld 는 판서 입력이 진행 중인가다(머리 주석 「펜만 판서」) — 호스트가 손가락 밀기를 버릴지 정할 때 묻는다
-    inkHeld: () => !!(P.on && ink && ink.held()) };
+    // inkHeld 는 판서 입력이 진행 중인가다(머리 주석 「펜만 판서」) — 호스트가 손가락 밀기를 버릴지 정할 때 묻는다.
+    // 집기·확대 중 옮기기 동안에도 참이다(머리 주석 「집어 확대·돋보기」) — 그 입력도 밀기(장 넘김)가 아니다
+    inkHeld: () => !!(P.on && ((ink && ink.held()) || pinch || pan)) };
 })();

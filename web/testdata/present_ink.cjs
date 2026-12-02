@@ -740,8 +740,10 @@ function swipeBy(target, x0, x1, ev) {
   ok("setPenOnly: 장·도구는 그대로다(발표를 다시 열지 않는다)", P.idx === 2 && toolOf(w) === "pen" && P.on);
   const eaten = drag(w, s0(), line(100, 200, 6), fin);
   ok("손가락 모드: 손가락 끌기는 획이고 장이 넘어가지 않는다", page(w, 2).length === 1 && P.idx === 2 && eaten, { n: page(w, 2).length, idx: P.idx });
-  // 두 손가락: 첫 손가락이 쥔 동안 둘째 포인터는 획을 만들지 않는다
+  // 두 손가락: 첫 손가락이 쥔 동안 둘째 포인터는 획을 만들지 않는다. 그리던 획에 뒤늦게 닿은 둘째 손가락(손바닥 — 획을 시작한 지 PINCH_JOIN_MS 뒤)은
+  // 집기가 아니라 첫 획을 끊지도 버리지도 않는다(itda-doc#161 — 함께 닿은 두 손가락의 집기는 present_zoom.cjs 가 본다)
   fire(s0(), "pointerdown", { ...fin, buttons: 1, clientX: 100, clientY: 300 });
+  world.clock += 400;
   fire(s0(), "pointerdown", { pointerType: "touch", pointerId: 3, buttons: 1, clientX: 600, clientY: 300 });
   fire(s0(), "pointermove", { pointerType: "touch", pointerId: 3, buttons: 1, clientX: 650, clientY: 300 });
   fire(s0(), "pointermove", { ...fin, buttons: 1, clientX: 140, clientY: 300 });
@@ -878,6 +880,8 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   ok("터치 취소: 취소한 펜 접촉도 pointer 로 획이 된다(mousedown 없이)", page(w, 0).length === 1 && P.idx === 0, { n: page(w, 0).length, idx: P.idx });
   // BLOCKED·덱 밖은 취소하지 않는다
   const copy = s0().appendChild(new El("button")); copy.className = "itda-codecopy";
+  // 단추는 실제 크기로 둔다(가짜 DOM 의 기본 사각형은 화면 전체다)
+  copy.getBoundingClientRect = () => ({ left: 600, top: 300, right: 632, bottom: 332, width: 32, height: 32 });
   ok("터치 취소: BLOCKED(코드 복사 단추) 위 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(copy, 8)]));
   const ov = s0().appendChild(new El("div")); ov.attrs["data-pr-overlay"] = "";
   ok("터치 취소: 겹침 층([data-pr-overlay]) 위 펜 touchstart 는 취소하지 않는다", !touchEv(w, "touchstart", [stylusAt(ov, 9)]));
@@ -948,7 +952,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   const w = world(), { P, H } = w;
   open(w, { inkKey: "touch-mixed" }); // penOnly 없음 — 손가락 판서 허용
   const root = rootOf(w), s0 = () => P.slides[P.idx];
-  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  const barBtn = root.querySelector(".pr-ink-bar").querySelector("button");
   key(w, "l", "KeyL");
   ok("혼합 접촉: 레이저 도구다(시험 전제)", toolOf(w) === "laser");
   const fp = { pointerType: "touch", pointerId: 3, button: 0 }, pp = { pointerType: "pen", pointerId: 7, button: 0 };
@@ -1055,7 +1059,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   const w = world(), { P, H } = w;
   open(w, { inkKey: "touch-owner" }); // penOnly 없음 — 손가락 판서 허용
   const root = rootOf(w), s0 = () => P.slides[P.idx];
-  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  const barBtn = root.querySelector(".pr-ink-bar").querySelector("button");
   key(w, "l", "KeyL");
   ok("판정 확정: 레이저 도구다(시험 전제)", toolOf(w) === "laser");
   const fA = { pointerType: "touch", pointerId: 3, button: 0 }, fB = { pointerType: "touch", pointerId: 4, button: 0 };
@@ -2343,6 +2347,23 @@ async function repeatCases(pump) {
   const C = { clientX: 640 };
   ok("가장자리: 무대에 ‹ › 표시 상자 둘(aria-hidden)", stage.querySelectorAll(".pr-edge").length === 2 && !!stage.querySelector(".pr-edge-prev") && !!stage.querySelector(".pr-edge-next")
     && stage.querySelectorAll(".pr-edge").every(x => x.getAttribute("aria-hidden") === "true"));
+  // 표시는 누르기를 받지 않아(present.css pointer-events: none) :hover 가 없다 — 마우스 자리(edgeAt)로 root 클래스를 건다(edgeHover)
+  const edgeCls = () => [root.classList.contains("pr-edge-at-prev"), root.classList.contains("pr-edge-at-next")];
+  fire(cur().querySelector("p"), "mousemove", { clientX: 1200, clientY: 100 });
+  ok("가장자리 진해짐: 오른쪽 띠 위 마우스(대상은 본문)면 pr-edge-at-next", JSON.stringify(edgeCls()) === "[false,true]", edgeCls());
+  fire(cur().querySelector("p"), "mousemove", { clientX: 40, clientY: 100 });
+  ok("가장자리 진해짐: 왼쪽 띠면 pr-edge-at-prev 만", JSON.stringify(edgeCls()) === "[true,false]", edgeCls());
+  fire(cur().querySelector("p"), "mousemove", C);
+  ok("가장자리 진해짐: 가운데면 둘 다 없다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  fire(cur().querySelector("p"), "mousemove", { clientX: 1200, clientY: 100 });
+  fire(root, "mouseleave", {});
+  ok("가장자리 진해짐: 창 밖으로 나가면 내린다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  fire(root.querySelector(".pr-hud"), "mousemove", { clientX: 1200, clientY: 700 });
+  ok("가장자리 진해짐: 부품(아래 줄) 위면 띠 자리여도 없다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  H.setBlack(true);
+  fire(cur().querySelector("p"), "mousemove", { clientX: 1200, clientY: 100 });
+  ok("가장자리 진해짐: 검은 화면이면 없다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  H.setBlack(false);
   tap(w, cur().querySelector("p"), C);
   ok("가운데 빈 곳(보통 장): 넘기지 않고 크게 보지도 않는다", P.idx === 0 && !P.lightbox && hits.length === 0, { idx: P.idx, lb: P.lightbox });
   tap(w, cur().querySelector("p"), { clientX: 1200 });
@@ -2409,7 +2430,7 @@ async function repeatCases(pump) {
   ok("레이저: 가운데 링크 클릭은 링크", opened.length === 2 && P.idx === 2, opened);
   // 리뷰 1회차 P2(itda-doc#157): 클릭 억제(lbEat)는 그 누르기에서 파생된 click 에만 든다.
   // 마우스 레이저 끌기 뒤 따르는 click 은 먹는다 — 취소한 터치(펜) 레이저 누르기 뒤 별개 단추의 mousedown 없는 click 은 첫 번부터 간다
-  const barBtn = root.querySelector(".pr-ink-bar").kids.find(b => b.tag === "button");
+  const barBtn = root.querySelector(".pr-ink-bar").querySelector("button");
   ok("레이저 끌기(마우스): 뒤따르는 click 은 먹는다", drag(w, cur().querySelector("p"), line(400, 300, 6)) && P.idx === 2, P.idx);
   ok("레이저 끌기(마우스) 뒤: 그 click 을 먹은 뒤 단추의 다음 click 은 간다", !clickEaten(w, barBtn));
   const penLaser = (target, pts, first) => { // first: "touch"(touchstart 가 먼저) · "pointer"(pointerdown 이 먼저)
@@ -2776,7 +2797,7 @@ async function repeatCases(pump) {
   fire(w2.P.slides[0], "pointermove", { buttons: 1, clientX: 640, clientY: 520 });
   ok("보관: 발표 중 load(빈 판서)는 참이고 층을 비운다", w2.I.load("keep-a", JSON.stringify({ v: 1, pages: [] })) === true && w2.P.slides.every(pg => inkOf(pg).length === 0) && !w2.H.ink().drawing(),
     w2.P.slides.map(inkOf));
-  ok("보관: 발표 중 load 뒤 막대의 되돌리기·전부 지우기가 꺼진다", (() => { const bar = rootOf(w2).querySelector(".pr-ink-bar"); return bar.kids.filter(b => b.classList.contains("pr-ink-act")).slice(0, 3).every(b => b.disabled); })());
+  ok("보관: 발표 중 load 뒤 막대의 되돌리기·전부 지우기가 꺼진다", (() => { const bar = rootOf(w2).querySelector(".pr-ink-bar"); return bar.querySelectorAll(".pr-ink-act").slice(0, 3).every(b => b.disabled); })());
   ok("보관: 발표 중 load 로 다시 채운다", w2.I.load("keep-a", j) === true && JSON.stringify(w2.P.slides.map(inkOf)) === JSON.stringify(before));
   // 깨진 입력·모르는 판·틀린 모양은 아무것도 바꾸지 않는다
   const bad = {
@@ -2809,4 +2830,137 @@ async function repeatCases(pump) {
   ok("보관: load 하면 그 키의 미리보기 층을 뗀다", pv.every(pg => !pg.kids.some(k => k.classList.contains("ink-preview"))));
 }
 
-mirrorCases().then(() => console.log("PRESENT INK DONE cases=" + cases + " failed=" + failed), e => { console.log("실패 거울 시험 예외 — " + (e && e.stack)); process.exit(1); });
+// ---- 18. 모든 장 지우기(itda-doc#162 — ink.js 「모든 장 지우기」): 「전부 지우기」 짧은 탭·X 는 이 장, 길게 누르기(터치·펜)·⇧X 는 막대 안 확인 뒤 모든 장.
+// 취소·4초 만료·Esc·도구 바꿈은 아무것도 지우지 않는다. 판서가 없으면 확인을 띄우지 않는다. 되돌리기·다시 실행은 한 번에 모든 장. 중계는 장마다 ["c", 장] 한 묶음(k clear)이고
+// 청중(view)도 같은 결과다. 길게 누른 뒤의 click 은 먹는다. 판서 도구와 섞이지 않는다
+async function clearAllCases() {
+  const tick = () => new Promise(r => setImmediate(r));
+  const pump = async () => { for (let k = 0; k < 8; k++) { runTimers(); await tick(); } };
+  const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
+  const touchAt = { pointerType: "touch", pointerId: 31, clientX: 900, clientY: 30 };
+  const pw = world(), { P } = pw, sent = [];
+  open(pw, { inkKey: "all" });
+  pw.I.relay("all", { ink: j => { sent.push(j); return ""; }, laser() {} });
+  await pump();
+  const aw = world();
+  aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+  const feed = () => { for (const j of sent.splice(0)) aw.H.inkView().apply(j); runRaf(aw); };
+  const bar = () => rootOf(pw).querySelector(".pr-ink-bar");
+  const clearBtn = () => bar().querySelectorAll(".pr-ink-act")[2];
+  const counts = () => [0, 1, 2].map(i => page(pw, i).length);
+  const shown = w => w.P.slides.map(pg => inkOf(pg).length);
+  const asking = () => bar().classList.contains("asking");
+  // 판서가 없으면: ⇧X·길게 누르기 모두 확인을 띄우지 않고 단추는 꺼져 있다
+  key(pw, "p", "KeyP");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  fire(clearBtn(), "pointerdown", touchAt);
+  runTimers();
+  fire(clearBtn(), "pointerup", touchAt);
+  ok("모든 장: 판서가 없으면 ⇧X·길게 누르기가 확인을 띄우지 않고 단추는 꺼져 있다", !asking() && clearBtn().disabled && pw.H.ink().askAll() === false);
+  // 장 0·1 에 그리고 장 0 으로 돌아온다
+  drag(pw, P.slides[0], line(100, 300, 6));
+  drag(pw, P.slides[0], line(100, 400, 6));
+  pw.H.next();
+  runTimers();
+  drag(pw, P.slides[1], line(200, 300, 6));
+  pw.H.prev();
+  runTimers();
+  await pump();
+  feed();
+  eq("모든 장: 바탕 — 장 0 에 둘·장 1 에 하나, 청중도 같다", [counts(), shown(aw)], [[2, 1, 0], [2, 1, 0]]);
+  // 짧은 탭(터치 down·up 뒤 click)은 이 장만
+  fire(clearBtn(), "pointerdown", touchAt);
+  fire(clearBtn(), "pointerup", touchAt);
+  fire(clearBtn(), "click", {});
+  eq("모든 장: 「전부 지우기」 짧은 탭은 이 장만 지운다", counts(), [0, 1, 0]);
+  key(pw, "z", "KeyZ", { metaKey: true });
+  eq("모든 장: 이 장 지우기는 되돌리기로 이 장만 돌아온다(대조)", counts(), [2, 1, 0]);
+  ok("모든 장: 이 장이 비어도 다른 장에 판서가 있으면 단추가 켜진다", (() => { pw.H.next(); runTimers(); pw.H.next(); runTimers(); const on = !clearBtn().disabled; pw.H.prev(); runTimers(); pw.H.prev(); runTimers(); return on; })());
+  // 취소 세 길 — 「취소」·4초 만료·Esc. 아무것도 지우지 않고 도구는 그대로
+  key(pw, "X", "KeyX", { shiftKey: true });
+  ok("모든 장: ⇧X 는 확인을 띄우고 아직 지우지 않는다", asking() && JSON.stringify(counts()) === "[2,1,0]");
+  fire(bar().querySelector(".pr-ink-ask-no"), "click", {});
+  ok("모든 장: 「취소」 는 확인을 닫고 지우지 않는다", !asking() && JSON.stringify(counts()) === "[2,1,0]");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  runTimers();
+  ok("모든 장: 4초 안에 고르지 않으면 닫히고 지우지 않는다", !asking() && JSON.stringify(counts()) === "[2,1,0]");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  key(pw, "Escape", "Escape");
+  ok("모든 장: Esc 는 확인만 닫는다(지우지 않고 도구는 켜진 채)", !asking() && JSON.stringify(counts()) === "[2,1,0]" && pw.H.ink().tool() === "pen");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  key(pw, "h", "KeyH");
+  ok("모든 장: 확인이 떠 있는 동안 도구를 바꾸면 취소다", !asking() && JSON.stringify(counts()) === "[2,1,0]" && pw.H.ink().tool() === "hl");
+  key(pw, "p", "KeyP");
+  // ⇧X → 지우기: 모든 장이 빈다. 중계는 한 묶음(k clear, 장마다 c), 청중도 빈다
+  await pump();
+  feed();
+  key(pw, "X", "KeyX", { shiftKey: true });
+  fire(bar().querySelector(".pr-ink-ask-yes"), "click", {});
+  ok("모든 장: 「지우기」 는 모든 장을 지우고 확인을 닫는다", !asking() && JSON.stringify(counts()) === "[0,0,0]" && shown(pw).every(n => n === 0));
+  await pump();
+  eq("모든 장: 중계는 한 묶음 — k clear·장마다 [\"c\", 장]", sent.map(j => JSON.parse(j)), [{ k: "clear", ops: [["c", 0], ["c", 1]] }]);
+  feed();
+  eq("모든 장: 청중 화면도 모든 장이 빈다", shown(aw), [0, 0, 0]);
+  // 되돌리기 한 번에 모두, 다시 실행 한 번에 모두 — 청중도 같다
+  key(pw, "z", "KeyZ", { metaKey: true });
+  await pump();
+  feed();
+  eq("모든 장: 되돌리기 한 번으로 모든 장이 돌아온다(청중도)", [counts(), shown(pw), shown(aw)], [[2, 1, 0], [2, 1, 0], [2, 1, 0]]);
+  key(pw, "z", "KeyZ", { metaKey: true, shiftKey: true });
+  await pump();
+  feed();
+  eq("모든 장: 다시 실행 한 번으로 모든 장이 다시 빈다(청중도)", [counts(), shown(aw)], [[0, 0, 0], [0, 0, 0]]);
+  key(pw, "z", "KeyZ", { metaKey: true });
+  await pump();
+  feed();
+  // 묶음 뒤에 한 장을 따로 고치면: 그 장의 되돌리기는 새 획부터, 그다음이 묶음이다(묶음이 맨 위인 장만 함께 돈다)
+  key(pw, "X", "KeyX", { shiftKey: true });
+  fire(bar().querySelector(".pr-ink-ask-yes"), "click", {});
+  drag(pw, P.slides[0], line(300, 500, 6));
+  key(pw, "z", "KeyZ", { metaKey: true });
+  ok("모든 장: 지운 뒤 그은 획의 되돌리기는 그 획만", JSON.stringify(counts()) === "[0,0,0]");
+  key(pw, "z", "KeyZ", { metaKey: true });
+  ok("모든 장: 그다음 되돌리기가 묶음 — 모든 장이 돌아온다", JSON.stringify(counts()) === "[2,1,0]");
+  // 길게 누르기(터치): 문턱에서 확인, 뒤따르는 click 은 먹는다(이 장을 지우지 않는다), 기본 메뉴는 막는다. 누르는 동안 펜 획은 생기지 않는다
+  fire(clearBtn(), "pointerdown", touchAt);
+  runTimers();
+  const menu = fire(clearBtn(), "contextmenu", {});
+  fire(clearBtn(), "pointerup", touchAt);
+  fire(clearBtn(), "click", {});
+  ok("모든 장: 길게 누르기는 확인을 띄우고 뒤따르는 click 은 먹는다·기본 메뉴를 막는다", asking() && JSON.stringify(counts()) === "[2,1,0]" && menu.defaultPrevented);
+  fire(bar().querySelector(".pr-ink-ask-yes"), "click", {});
+  ok("모든 장: 길게 누르기 뒤 「지우기」 는 모든 장을 지우고 도구(펜)는 그대로·새 획 없음", JSON.stringify(counts()) === "[0,0,0]" && pw.H.ink().tool() === "pen");
+  key(pw, "z", "KeyZ", { metaKey: true });
+  // 다음 짧은 탭의 click 은 먹지 않는다(이 장 지우기)
+  fire(clearBtn(), "pointerdown", touchAt);
+  fire(clearBtn(), "pointerup", touchAt);
+  fire(clearBtn(), "click", {});
+  eq("모든 장: 길게 누르기 다음의 짧은 탭은 이 장을 지운다", counts(), [0, 1, 0]);
+  key(pw, "z", "KeyZ", { metaKey: true });
+  // 문턱 전 10px 넘게 움직임·마우스 누르기·둘째 손가락은 길게 누르기가 아니다
+  fire(clearBtn(), "pointerdown", touchAt);
+  fire(clearBtn(), "pointermove", Object.assign({}, touchAt, { clientX: 915 }));
+  runTimers();
+  fire(clearBtn(), "pointerup", touchAt);
+  ok("모든 장: 문턱 전에 10px 넘게 움직이면 확인을 띄우지 않는다", !asking());
+  fire(clearBtn(), "pointerdown", { pointerType: "mouse", pointerId: 1, clientX: 900, clientY: 30 });
+  runTimers();
+  fire(clearBtn(), "pointerup", { pointerType: "mouse", pointerId: 1 });
+  ok("모든 장: 마우스 길게 누르기는 확인을 띄우지 않는다(⇧X)", !asking());
+  fire(clearBtn(), "pointerdown", Object.assign({}, touchAt, { pointerId: 32, isPrimary: false }));
+  runTimers();
+  ok("모든 장: 둘째 손가락(isPrimary false)은 길게 누르기가 아니다", !asking());
+  fire(clearBtn(), "pointerup", Object.assign({}, touchAt, { pointerId: 32 }));
+  // 지우개 도구에서도 같은 길이고, 확인 중 펜 획을 그어도 그 획까지 지운다(지우기 때의 모든 장)
+  key(pw, "e", "KeyE");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  ok("모든 장: 지우개 도구에서도 ⇧X 확인", asking() && pw.H.ink().tool() === "erase");
+  fire(bar().querySelector(".pr-ink-ask-no"), "click", {});
+  ok("모든 장: 레이저 도구에서도 ⇧X 확인(X 와 같이 도구가 켜진 동안)", (() => { key(pw, "l", "KeyL"); key(pw, "X", "KeyX", { shiftKey: true }); const a = asking(); key(pw, "Escape", "Escape"); return a; })());
+  key(pw, "l", "KeyL");
+  key(pw, "X", "KeyX", { shiftKey: true });
+  ok("모든 장: 도구가 꺼져 있으면 ⇧X 는 판서 키가 아니다", !asking());
+  pw.H.stop();
+}
+
+mirrorCases().then(clearAllCases).then(() => console.log("PRESENT INK DONE cases=" + cases + " failed=" + failed), e => { console.log("실패 거울 시험 예외 — " + (e && e.stack)); process.exit(1); });
