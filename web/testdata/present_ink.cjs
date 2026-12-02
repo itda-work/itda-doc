@@ -80,11 +80,21 @@ class El {
     return c;
   }
 }
-// ctx2d 는 그리기 명령을 적는다 — paints 는 지운 뒤 그린 경로들이다({op, d, color, width}).
+// ctx2d 는 그리기 명령을 적는다 — paints 는 지운 뒤 그린 경로들이다({op, d, color, width, cap, join, path}). path 는 beginPath 뒤 쌓은
+// 경로 명령([이름, 인자…])이고, 방사 그라디언트는 {radial, stops} 로 적는다.
 function ctx2d() {
-  const t = { paints: [], lineCap: "", lineJoin: "" };
-  const draw = op => p => t.paints.push({ op, d: p && p.d, color: op === "fill" ? t.fillStyle : t.strokeStyle, width: op === "fill" ? null : t.lineWidth, cap: t.lineCap, join: t.lineJoin });
-  return new Proxy(t, { get(o, k) { if (k in o) return o[k]; if (k === "stroke" || k === "fill") return draw(k); if (k === "clearRect") return () => { o.paints = []; }; return () => {}; }, set(o, k, v) { o[k] = v; return true; } });
+  const t = { paints: [], lineCap: "", lineJoin: "", path: [] };
+  const draw = op => p => t.paints.push({ op, d: p && p.d, color: op === "fill" ? t.fillStyle : t.strokeStyle, width: op === "fill" ? null : t.lineWidth, cap: t.lineCap, join: t.lineJoin, path: t.path.slice() });
+  const cmd = k => (...a) => { t.path.push([k, ...a]); };
+  return new Proxy(t, { get(o, k) {
+    if (k in o) return o[k];
+    if (k === "stroke" || k === "fill") return draw(k);
+    if (k === "clearRect") return () => { o.paints = []; };
+    if (k === "beginPath") return () => { o.path = []; };
+    if (k === "moveTo" || k === "lineTo" || k === "quadraticCurveTo" || k === "arc") return cmd(k);
+    if (k === "createRadialGradient") return (...radial) => { const g = { radial, stops: [], addColorStop(at, c) { g.stops.push([at, c]); } }; return g; };
+    return () => {};
+  }, set(o, k, v) { o[k] = v; return true; } });
 }
 
 function world() {
@@ -1363,6 +1373,8 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
 // ---- 12. 판서 받아 그리기(itda-doc#108 — ink.js view·present.js 머리 주석 「판서 받기」): relay 묶음·레이저를 받아 다른 표면의 장 위에
 // 발표자와 같은 층·경로로 그린다. 그리기는 rAF 에 모아 한 번이다. 가짜 DOM 은 그리지 않으므로 층·경로 속성·canvas 명령을 본다(실제 그림은 저장소 밖 탐침).
 const runRaf = w => { const r = w.raf.splice(0); r.forEach(g => g()); return r.length; };
+// tipAlpha 는 그려진 끝 빛(방사 그라디언트 채우기)의 알파 배율이다 — 가운데 색 알파 / 0.95(inkshape LASER_TIP). 끝 빛이 없으면 0.
+const tipAlpha = ps => { const f = ps.find(p => p.op === "fill" && p.color && p.color.radial); return f ? +(+/([\d.]+)\)$/.exec(f.color.stops[0][1])[1] / 0.95).toFixed(4) : 0; };
 const layerKids = (pg, cls) => { const l = pg.kids.find(k => k.classList.contains(cls)); return l ? l.kids : []; };
 // inkOf 는 장의 끝난 획 SVG 를 [층, d, fill, stroke, 굵기] 로 적는다 — 두 표면의 모양을 견준다.
 const inkOf = pg => ["ink-hl", "ink-pen"].flatMap(c => layerKids(pg, c).map(p => [c, p.attrs.d, p.attrs.fill, p.attrs.stroke || "", p.attrs["stroke-width"] || ""].join(" ")));
@@ -1455,16 +1467,35 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   v.laser(0, 300, 200, false);
   runRaf(w);
   const sp = spotOf(pages[0]);
-  ok("view: 레이저는 지금 장의 .ink-laser-page canvas 에 점(두 원)을 그린다", sp && sp.ctx.paints.filter(p => p.op === "fill").length === 2, sp && sp.ctx.paints);
-  v.laser(0, 320, 210, true);
+  // itda-doc#158: 끝은 진한 원 두 겹이 아니라 방사 그라디언트 빛 하나(반지름 12 화면 px 를 배율로 나눈 값)다
+  const tipOk = p => p.op === "fill" && p.color && p.color.radial && p.color.radial[5] === 6 && p.color.stops.length === 4 && p.color.stops[3][1].endsWith(", 0)");
+  ok("view: 레이저는 지금 장의 .ink-laser-page canvas 에 끝 빛(방사 그라디언트 채우기 하나)을 그린다", sp && sp.ctx.paints.length === 1 && tipOk(sp.ctx.paints[0]), sp && sp.ctx.paints);
+  const LAYERS = w.win.ItdaInkShape.LASER_LAYERS, tailOf = ps => ps.filter(p => p.op === "stroke");
+  // 선 거짓(누르지 않은 움직임)은 자취를 남기지 않는다 — 끝 빛만 옮긴다
+  v.laser(0, 310, 205, false);
   runRaf(w);
-  ok("view: 레이저가 움직이면 꼬리 선(끈 선 굵기 4 를 배율로 나눈 값)을 그린다", sp.ctx.paints.some(p => p.op === "stroke" && p.width === 2), sp.ctx.paints);
+  ok("view: 선 거짓 점은 꼬리로 쌓지 않고 끝 빛만 그린다", v.held().trail === 0 && sp.ctx.paints.length === 1 && tipOk(sp.ctx.paints[0]) && sp.ctx.paints[0].color.radial[0] === 310, sp.ctx.paints);
+  v.laser(0, 320, 210, true);
+  v.laser(0, 330, 212, true);
+  runRaf(w);
+  // 꼬리는 층(바깥 빛·몸·심) 마다 stroke 하나 — 굵기는 화면 px 를 배율(2)로 나눈 값이다. 앞 선 거짓 점(310)과 잇지 않고 선 점부터 새 획이다
+  ok("view: 선 참 점이 이어지면 꼬리를 층마다 한 번씩(굵기 = 화면 px / 배율) 그린다", tailOf(sp.ctx.paints).every(p => p.path[0][1] === 320) && tailOf(sp.ctx.paints).map(p => p.width).join() === LAYERS.map(l => l[0] / 2).join() && tailOf(sp.ctx.paints).every(p => p.cap === "round"), sp.ctx.paints);
   cur = 1; v.wake(); runRaf(w);
   ok("view: 청중 화면이 다른 장이면 레이저를 지운다", sp.ctx.paints.length === 0, sp.ctx.paints);
   cur = 0; black = true; v.wake(); runRaf(w);
   ok("view: 쉬는 화면(검은 화면)이면 레이저를 지운다", sp.ctx.paints.length === 0);
+  // itda-doc#158 5차: 레이저 없음(i = -1)을 받으면 끝 빛은 곧바로 지우지 않고 그 자리에서 LASER_TIP_FADE(300ms) 동안 옅어진다
+  const c0 = world.clock;
   black = false; v.laser(-1, 0, 0, false); runRaf(w);
-  ok("view: 꺼진 레이저(i = -1)는 점을 그리지 않는다", !sp.ctx.paints.some(p => p.op === "fill"), sp.ctx.paints);
+  ok("view: 레이저 없음을 받은 순간 끝 빛은 그대로 그 자리에 있다(옅어지기 시작)", tipAlpha(sp.ctx.paints) === 1 && sp.ctx.paints.find(p => p.op === "fill").color.radial[0] === 330, sp.ctx.paints);
+  world.clock += 150; runRaf(w);
+  ok("view: 받은 뒤 150ms 면 끝 빛 알파가 절반이다", Math.abs(tipAlpha(sp.ctx.paints) - 0.5) < 1e-3, sp.ctx.paints);
+  world.clock += 160; runRaf(w);
+  ok("view: 꺼진 레이저(i = -1)는 LASER_TIP_FADE 뒤 점을 그리지 않는다", !sp.ctx.paints.some(p => p.op === "fill"), sp.ctx.paints);
+  v.laser(0, 50, 50, false); runRaf(w);
+  ok("view: 꺼진 뒤 다시 오면 끝 빛이 곧바로 다 보인다", tipAlpha(sp.ctx.paints) === 1, sp.ctx.paints);
+  v.laser(-1, 0, 0, false); world.clock += 400; runRaf(w);
+  world.clock = c0;
   // reset: 전체를 바꿔 그린다 — 진행 중 획도 이어 받는다
   v.apply(B("reset", [["s", 2, 30, "pen", 1, 2, [10, 10, 20, 20], 0, 1], ["s", 0, 31, "hl", 3, 0, [5, 5, 15, 5], 0, 0]]));
   runRaf(w);
@@ -1500,6 +1531,48 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   runRaf(w);
   ok("view: reset() 은 모두 비운다", pages.every(p => inkOf(p).length === 0) && v.ids(0).length === 0);
 }
+// itda-doc#158 레이저 빛줄기(inkshape.js paintLaser — 발표자 drawLaser·청중 drawSpot 이 함께 쓴다): 이음매 점·각진 선 없이 한 경로의 곡선으로 잇는다
+{
+  const w = world(), S = w.win.ItdaInkShape, LAYERS = S.LASER_LAYERS.length, LINE = S.LASER_LINE, HOLD = S.LASER_HOLD;
+  // paint 는 발표자·청중처럼 laserKeep 을 거친 점을 그린다
+  const paint = (pts, tip, now, unit) => { const c = ctx2d(); S.paintLaser(c, S.laserKeep(pts, now), tip, now, unit === undefined ? 1 : unit); return c.paints; };
+  const strokes = ps => ps.filter(p => p.op === "stroke");
+  const qs = p => p.path.filter(c => c[0] === "quadraticCurveTo").length;
+  const alpha = p => +/([\d.]+)\)$/.exec(p.color)[1];
+  const layerA = (f, k) => +(S.LASER_LAYERS[k][2] * f).toFixed(4);
+  // 빠르게 원을 그린 끈 선 한 획: 점 200 개(간격 수십 px), 5ms 마다 — 첫 점과 끝 점의 나이 차가 1 초 가까이 된다
+  const circle = [];
+  for (let j = 0; j < 200; j++) circle.push({ x: 640 + 300 * Math.cos(j / 5), y: 360 + 300 * Math.sin(j / 5), t: j * 5, brk: j === 0 });
+  const end = 995, ps = strokes(paint(circle, null, end + 500));
+  ok("레이저 빛줄기: 한 획은 점 200 개여도 층마다 stroke 하나다", ps.length === LAYERS && ps.every(p => p.path.filter(c => c[0] === "moveTo").length === 1), ps.length);
+  ok("레이저 빛줄기: 점 사이를 중점 이차 곡선(quadraticCurveTo)으로 잇는다", ps.every(p => qs(p) === 198), ps.map(p => p.path.length));
+  ok("레이저 빛줄기: 끝·꺾임은 둥글게(획마다 경로 하나라 겹쳐도 알파가 쌓이지 않는다)", ps.every(p => p.cap === "round" && p.join === "round"));
+  // 첫 점은 수명(1.5초)보다 오래됐어도 획이 살아 있으면 빠지지 않는다 — 꼬리 끝에서 깎지 않는다
+  ok("레이저 빛줄기: 획 안 점은 나이로 빠지지 않는다", S.laserKeep(circle, end + 500).length === 200 && ps.every(p => p.path[0].slice(1).join() === circle[0].x + "," + circle[0].y), ps[0] && ps[0].path[0]);
+  // hold(끈 선 1초) 동안은 층 알파 그대로, 그 뒤 fade(0.5초) 동안 획 전체가 같은 알파로 줄어든다
+  const at = d => strokes(paint(circle, null, end + d));
+  const holdOk = [0, 500, HOLD - 1].every(d => at(d).every((p, k) => alpha(p) === layerA(1, k)));
+  const mid = at(HOLD + (LINE - HOLD) / 2);
+  ok("레이저 빛줄기: hold 동안 알파가 일정하다(층 알파 그대로)", holdOk, at(HOLD - 1).map(alpha));
+  ok("레이저 빛줄기: fade 동안 획 전체가 같은 알파로 줄어든다(모양은 그대로)", mid.length === LAYERS && mid.every((p, k) => alpha(p) === layerA(0.5, k) && qs(p) === 198), mid.map(alpha));
+  ok("레이저 빛줄기: fade 가 끝나면 그 획은 그리지 않고 점을 버린다", at(LINE).length === 0 && S.laserKeep(circle, end + LINE).length === 0);
+  // 두 획(누르기 둘): 앞 획(끝 0ms)과 뒤 획(brk, 끝 600ms)은 각자 나이로 옅어진다
+  const two = [[0, 0, 0, true], [10, 0, 0], [20, 0, 0], [100, 100, 600, true], [110, 100, 600], [120, 100, 600]].map(([x, y, t, brk]) => ({ x, y, t, brk: !!brk }));
+  const t1 = strokes(paint(two, null, 1200)), t2 = strokes(paint(two, null, 1700));
+  const fadeAt = age => age < HOLD ? 1 : 1 - (age - HOLD) / (LINE - HOLD);
+  ok("레이저 빛줄기: 두 획은 각자 나이로 옅어진다", t1.length === 2 * LAYERS && t1.slice(0, LAYERS).every((p, k) => alpha(p) === layerA(fadeAt(1200), k)) && t1.slice(LAYERS).every((p, k) => alpha(p) === layerA(1, k))
+    && t2.length === LAYERS && t2.every((p, k) => alpha(p) === layerA(fadeAt(1100), k) && p.path[0][1] === 100), { t1: t1.map(alpha), t2: t2.map(alpha) });
+  ok("레이저 빛줄기: 끊김(brk) 앞뒤는 잇지 않는다", t1[0].path.every(c => c[c.length - 2] <= 20) && t1[LAYERS].path[0].slice(1).join() === "100,100", [t1[0].path, t1[LAYERS].path]);
+  // 쉬지 않고 그어도 획은 끝없이 길어지지 않는다 — 마지막 점보다 LASER_SPAN 넘게 오래된 점만 버린다
+  const long = [];
+  for (let j = 0; j < 2000; j++) long.push({ x: j % 500, y: 10, t: j * 5, brk: j === 0 });
+  const kept = S.laserKeep(long, 9995);
+  ok("레이저 빛줄기: 한 획의 점은 마지막 점보다 8초 넘게 오래된 것만 버린다", kept.length === (S.LASER_SPAN / 5) + 1 && kept[0].t === 9995 - S.LASER_SPAN && kept[0].brk === true, kept.length);
+  // 끝은 부드러운 빛 하나, 굵기·반지름은 unit(화면 px 의 canvas 길이)을 따른다
+  const half = paint(circle.slice(-3), { x: 5, y: 5 }, end, 0.5);
+  ok("레이저 빛줄기: unit 을 굵기·끝 빛 반지름에 곱한다", strokes(half).map(p => p.width).join() === S.LASER_LAYERS.map(l => l[0] * 0.5).join() && half[half.length - 1].op === "fill" && half[half.length - 1].color.radial[5] === 6, half);
+  w.raf.length = 0;
+}
 // present.js 청중 열기: inkView 를 덱에 붙이고, 장 넘김·검은 화면·닫기·다시 열기를 따른다
 {
   const w = world(), { P, H } = w;
@@ -1514,7 +1587,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   ok("청중: 레이저의 장이 지금 장이 아니면 그리지 않는다", !spotOf(P.slides[1]) && !spotOf(P.slides[0]));
   H.show({ i: 1 });
   runRaf(w);
-  ok("청중: 그 장으로 넘기면(show) 레이저가 보인다", spotOf(P.slides[1]) && spotOf(P.slides[1]).ctx.paints.filter(p => p.op === "fill").length === 2);
+  ok("청중: 그 장으로 넘기면(show) 레이저가 보인다", spotOf(P.slides[1]) && spotOf(P.slides[1]).ctx.paints.filter(p => p.op === "fill").length === 1);
   ok("청중: 넘긴 장의 판서는 그 장에 남는다", inkOf(P.slides[0]).length === 1 && inkOf(P.slides[1]).length === 1);
   H.show({ black: true });
   runRaf(w);
@@ -1624,11 +1697,22 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   // [5] 레이저 꼬리: 받을 때 만료·개수 상한, 붙지 않은 동안은 마지막 위치만, reset·떼기가 꼬리를 비운다
   {
     const v = I.view(), pg = slide([]);
-    for (let i = 0; i < 1000; i++) { world.clock += 10; v.laser(0, i % 500, 10, false); }
+    for (let i = 0; i < 1000; i++) { world.clock += 10; v.laser(0, i % 500, 10, true); }
     ok("경계[5]: 붙지 않은 동안은 꼬리를 쌓지 않는다", v.held().trail === 0, v.held());
     v.mount({ slides: () => [pg], size: [1280, 720], scale: () => 1, idx: () => 0, paused: () => false });
-    for (let i = 0; i < 1000; i++) { world.clock += 10; v.laser(0, i % 500, 10, false); }
-    ok("경계[5]: 붙은 동안도 받을 때 수명 지난 점을 뺀다(꼬리 0.3초)", v.held().trail <= 31, v.held());
+    for (let i = 0; i < 10; i++) { world.clock += 10; v.laser(0, i, 10, true); }
+    v.laser(-1, 0, 0, false);
+    world.clock += 1600;
+    v.laser(0, 300, 10, true);
+    ok("경계[5]: 붙은 동안도 받을 때 다 사라진 획을 뺀다(획 1.5초 — itda-doc#158 laserKeep)", v.held().trail === 1, v.held());
+    v.laser(-1, 0, 0, false);
+    world.clock += 2000;
+    for (let i = 0; i < 200; i++) { world.clock += 10; v.laser(0, i, 20, true); }
+    ok("경계[5]: 이어지는 획(2초)은 수명(1.5초)보다 오래된 점도 빼지 않는다", v.held().trail === 200, v.held());
+    for (let i = 0; i < 50; i++) v.laser(0, 400 + i, 30, false);
+    ok("경계[5]: 선 거짓 점(누르지 않은 움직임)은 꼬리로 쌓지 않는다(itda-doc#158)", v.held().trail === 200, v.held());
+    for (let i = 0; i < 1000; i++) { world.clock += 10; v.laser(0, i % 500, 10, true); }
+    ok("경계[5]: 쉬지 않고 오는 한 획도 개수 상한(240)을 넘지 않는다", v.held().trail === 240, v.held());
     for (let i = 0; i < 1000; i++) v.laser(0, i % 500, 10, true);
     ok("경계[5]: 같은 순간에 많이 와도 개수 상한(240)을 넘지 않는다", v.held().trail === 240, v.held());
     v.reset();
@@ -1925,6 +2009,7 @@ async function mirrorCases() {
   lw.H.stop();
   await repeatCases(pump);
   await laserTurnCases(pump);
+  await laserTipCases(pump);
   await keepRelayCases(pump);
   await watchCases();
 }
@@ -2008,12 +2093,35 @@ async function laserTurnCases(pump) {
   pw.I.relay("laser-turn", { ink: j => { v.apply(j); return ""; }, laser: (...a) => { sent.push(a); v.laser(...a); } });
   await pump();
   key(pw, "l", "KeyL");
-  fire(pw.P.slides[0], "pointermove", { clientX: 100, clientY: 100 });
+  const LAYERS = pw.win.ItdaInkShape.LASER_LAYERS.length, lp = () => rootOf(pw).querySelector(".ink-laser").ctx.paints, strokesOf = ps => ps.filter(p => p.op === "stroke");
+  // itda-doc#158: 누르지 않고 움직이면(호버) 자취 없이 끝 빛만 — 발표자도 청중도
+  fire(pw.P.slides[0], "pointermove", { clientX: 60, clientY: 60 });
   await pump();
-  fire(pw.P.slides[0], "pointermove", { clientX: 120, clientY: 120 });
+  fire(pw.P.slides[0], "pointermove", { clientX: 80, clientY: 70 });
+  await pump();
+  runRaf(pw); runRaf(aw);
+  ok("레이저 호버: 누르지 않은 움직임은 자취 없이 끝 빛만 그린다(발표자·청중)", strokesOf(lp()).length === 0 && lp().length === 1 && spotOf(aw.P.slides[0]).ctx.paints.length === 1 && v.held().trail === 0, { presenter: lp(), audience: spotOf(aw.P.slides[0]).ctx.paints });
+  // 누른 채 끌면 획 — 누른 자리(100,100)와 끌기 전(6px 안) 점(103,100)도 획 앞부분이다. 청중은 선 참으로 온 점부터다
+  fire(pw.P.slides[0], "pointerdown", { clientX: 100, clientY: 100, buttons: 1 });
+  fire(pw.P.slides[0], "pointermove", { clientX: 103, clientY: 100, buttons: 1 });
+  await pump();
+  fire(pw.P.slides[0], "pointermove", { clientX: 120, clientY: 120, buttons: 1 });
+  await pump();
+  fire(pw.P.slides[0], "pointermove", { clientX: 140, clientY: 130, buttons: 1 });
+  await pump();
+  fire(pw.P.slides[0], "pointerup", { clientX: 140, clientY: 130 });
   await pump();
   runRaf(aw);
-  const before = spotOf(aw.P.slides[0]).ctx.paints.filter(p => p.op === "stroke").length;
+  runRaf(pw);
+  const before = strokesOf(spotOf(aw.P.slides[0]).ctx.paints).length, pst = strokesOf(lp());
+  ok("레이저 끌기: 발표자 획은 누른 자리부터 끌기 전 점까지 이어 그리고, 떼어도 그 자리에 남는다", pst.length === LAYERS && pst.every(p => p.path.filter(c => c[0] === "quadraticCurveTo").length === 2 && p.path[0][1] === p.path[0][2]), pst.map(p => p.path));
+  ok("레이저 끌기: 청중 획은 선 참 점부터다(끌기 전 앞부분은 선 거짓으로 왔다)", before === LAYERS && strokesOf(spotOf(aw.P.slides[0]).ctx.paints).every(p => p.path.length === 2), spotOf(aw.P.slides[0]).ctx.paints);
+  // 클릭(6px 를 넘지 못하고 뗀 누르기)은 획을 남기지 않는다 — 앞 획은 그대로다
+  fire(pw.P.slides[0], "pointerdown", { clientX: 600, clientY: 400, buttons: 1 });
+  fire(pw.P.slides[0], "pointermove", { clientX: 603, clientY: 401, buttons: 1 });
+  fire(pw.P.slides[0], "pointerup", { clientX: 603, clientY: 401 });
+  runRaf(pw);
+  ok("레이저 클릭: 끌기가 되지 못한 누르기는 획을 남기지 않는다(앞 획은 그대로)", strokesOf(lp()).length === LAYERS && strokesOf(lp()).every(p => p.path.every(c => c[1] < 600)), strokesOf(lp()).map(p => p.path));
   pw.H.next();
   aw.H.show({ i: 1 });
   await pump();
@@ -2023,20 +2131,147 @@ async function laserTurnCases(pump) {
   runRaf(pw);
   runRaf(aw);
   const turn = sent.map(a => a[0]).join(), ap = spotOf(aw.P.slides[1]).ctx.paints, pp = rootOf(pw).querySelector(".ink-laser").ctx.paints;
-  ok("레이저 넘김: 전달이 앞 장 → 꺼짐 → 새 장이다(시험 전제)", /^0,0,-1,1$/.test(turn) && before === 1, { sent, before });
-  ok("레이저 넘김: 새 장에는 앞 장의 꼬리를 잇지 않고 점만 그린다(발표자와 같다)", !ap.some(p => p.op === "stroke") && ap.filter(p => p.op === "fill").length === 2 && !pp.some(p => p.op === "stroke") && pp.filter(p => p.op === "fill").length === 2, { audience: ap, presenter: pp });
+  ok("레이저 넘김: 전달이 앞 장 → 꺼짐 → 새 장이다(시험 전제)", /^(0,)+-1,1$/.test(turn) && before === LAYERS, { sent, before });
+  ok("레이저 넘김: 새 장에는 앞 장의 꼬리를 잇지 않고 끝 빛만 그린다(발표자와 같다)", !ap.some(p => p.op === "stroke") && ap.filter(p => p.op === "fill").length === 1 && !pp.some(p => p.op === "stroke") && pp.filter(p => p.op === "fill").length === 1, { audience: ap, presenter: pp });
+  // 발표자 laserMove 는 누른 동안 펜처럼 getCoalescedEvents 의 점을 모두 꼬리에 넣고, 전송은 마지막 점 하나다
+  {
+    fire(pw.P.slides[1], "pointerdown", { clientX: 300, clientY: 300, buttons: 1 });
+    const n = sent.length, evs = [[320, 300], [340, 310], [360, 330], [380, 360]].map(([x, y]) => ({ clientX: x, clientY: y }));
+    fire(pw.P.slides[1], "pointermove", { clientX: 380, clientY: 360, buttons: 1, getCoalescedEvents: () => evs });
+    await pump();
+    runRaf(pw);
+    const tail = rootOf(pw).querySelector(".ink-laser").ctx.paints.filter(p => p.op === "stroke"), cmds = tail.length ? tail[0].path : [];
+    ok("레이저 촘촘히: 발표자 꼬리는 합쳐진 이벤트의 점을 모두 곡선으로 잇는다", cmds.filter(c => c[0] === "quadraticCurveTo").length === 3, cmds);
+    ok("레이저 촘촘히: 전송은 지금처럼 마지막 점 하나다", sent.length === n + 1 && sent[n][0] === 1, sent.slice(n));
+  }
   pw.H.stop();
   aw.H.stop();
   // 그릴 때도 점마다 장을 본다: 꼬리에 다른 장의 점이 섞여 있어도 지금 장의 점만 잇는다
   const w = world(), vv = w.I.view(), pages = [slide([]), slide([])];
   let cur = 0;
   vv.mount({ slides: () => pages, size: [1280, 720], scale: () => 1, idx: () => cur, paused: () => false });
-  vv.laser(0, 10, 10, false); vv.laser(0, 20, 20, false); vv.laser(-1, 0, 0, false);
+  vv.laser(0, 10, 10, true); vv.laser(0, 20, 20, true); vv.laser(-1, 0, 0, false);
   cur = 1; vv.wake(); runRaf(w);
   ok("레이저 넘김: 꺼진 뒤 다른 장으로 넘기면 앞 장 꼬리 때문에 새 장에 레이저 층을 만들지 않는다", !spotOf(pages[1]), pages[1].kids.map(k => k.className));
-  vv.laser(1, 300, 300, false);
+  vv.laser(1, 300, 300, true);
   ok("레이저 넘김: 꺼짐 뒤 다른 장의 첫 점은 앞 장 꼬리를 비운다(꼬리 = 새 점 하나)", vv.held().trail === 1, vv.held());
   w.raf.length = 0;
+  // itda-doc#158: 발표자와 청중은 같은 laserKeep·paintLaser 로 그린다 — 같은 점(발표자는 누른 자리부터 끈 점, 청중은 그 점들을 선 참으로 받음)이면
+  // 명령의 차례·색·끝 모양·경로 명령 이름이 같고, 굵기와 좌표는 같은 비율(두 화면의 배율 차)이다
+  {
+    const qw = world();
+    open(qw, {});
+    key(qw, "l", "KeyL");
+    const drag = [[100, 100], [120, 120], [140, 130], [170, 135]];
+    fire(qw.P.slides[0], "pointerdown", { clientX: drag[0][0], clientY: drag[0][1], buttons: 1 });
+    for (const [x, y] of drag.slice(1)) fire(qw.P.slides[0], "pointermove", { clientX: x, clientY: y, buttons: 1 });
+    runRaf(qw);
+    const aw2 = world(), av = aw2.I.view(), pg = slide([]);
+    av.mount({ slides: () => [pg], size: [1280, 720], scale: () => 1, idx: () => 0, paused: () => false });
+    for (const [x, y] of drag) av.laser(0, x, y, true);
+    runRaf(aw2);
+    const ap0 = spotOf(pg).ctx.paints, pp0 = rootOf(qw).querySelector(".ink-laser").ctx.paints;
+    const shape = ps => JSON.stringify(ps.map(p => [p.op, typeof p.color === "string" ? p.color : p.color.stops, p.cap, p.join, p.path.map(c => c[0])]));
+    const nums = p => p.path.flatMap(c => c[0] === "arc" ? c.slice(1, 4) : c.slice(1)).concat(p.op === "stroke" ? [p.width] : p.color.radial);
+    const ratio = pp0.length && ap0.length ? nums(pp0[0])[0] / nums(ap0[0])[0] : NaN;
+    const same = ap0.length === pp0.length && pp0.every((p, j) => { const a = nums(ap0[j]), b = nums(p); return a.length === b.length && a.every((x, q) => x === 0 ? b[q] === 0 : Math.abs(b[q] / x - ratio) < 1e-9); });
+    ok("레이저 모양: 발표자와 청중이 같은 명령열(층·끝 빛)로 그린다", ap0.length === LAYERS + 1 && shape(ap0) === shape(pp0) && same, { ratio, audience: ap0, presenter: pp0 });
+    qw.H.stop();
+    aw2.raf.length = 0;
+  }
+}
+// itda-doc#158 5차: 끝 빛은 레이저를 쓸 때만 보인다 — 누르는 동안은 그대로, 떼면 LASER_TIP_FADE(300ms) 동안 옅어지고, 누르지 않은 움직임은
+// LASER_TIP_IDLE(1000ms) 가만 있으면 옅어진다. 다 사라지면 레이저 없음(-1)을 보내고 청중도 그 자리에서 옅어진다. 떠남·취소·blur 는 곧바로 숨긴다.
+async function laserTipCases(pump) {
+  world.clock = 10000;
+  const pw = world(), aw = world();
+  open(pw, { inkKey: "laser-tip" });
+  aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+  const v = aw.H.inkView(), sent = [];
+  pw.I.relay("laser-tip", { ink: j => { v.apply(j); return ""; }, laser: (...a) => { sent.push(a); v.laser(...a); } });
+  await pump();
+  key(pw, "l", "KeyL");
+  const root = rootOf(pw), pg = pw.P.slides[0], lp = () => root.querySelector(".ink-laser").ctx.paints, ap = () => spotOf(aw.P.slides[0]).ctx.paints;
+  const strokesOf = ps => ps.filter(p => p.op === "stroke"), LAYERS = pw.win.ItdaInkShape.LASER_LAYERS, last = () => sent[sent.length - 1] || [];
+  const bodyAlpha = ps => { const s = strokesOf(ps)[0]; return s ? +/([\d.]+)\)$/.exec(s.color)[1] : 0; };
+  // 누르는 동안: 움직이기 전에도 누른 자리에 끝 빛이 보이고, 가만 있어도(2초) 옅어지지 않는다
+  fire(pg, "pointerdown", { clientX: 100, clientY: 100, buttons: 1 });
+  await pump();
+  runRaf(pw); runRaf(aw);
+  ok("끝 빛 누름: 움직이기 전에도 누른 자리에 보이고 청중에게도 (선 거짓으로) 간다", tipAlpha(lp()) === 1 && last()[0] === 0 && last()[3] === false && tipAlpha(ap()) === 1, { p: lp(), sent });
+  world.clock += 2000;
+  runRaf(pw);
+  ok("끝 빛 누름: 누른 채 가만 있어도(2초) 옅어지지 않고 레이저 없음을 보내지 않는다", tipAlpha(lp()) === 1 && !sent.some(a => a[0] === -1), { p: lp(), sent });
+  fire(pg, "pointermove", { clientX: 130, clientY: 120, buttons: 1 });
+  await pump();
+  fire(pg, "pointermove", { clientX: 160, clientY: 130, buttons: 1 });
+  await pump();
+  fire(pg, "pointerup", { clientX: 160, clientY: 130 });
+  await pump();
+  const up = world.clock;
+  runRaf(pw);
+  ok("끝 빛 뗌: 뗀 순간 끝 빛은 그대로, 획은 층마다 그대로다", tipAlpha(lp()) === 1 && strokesOf(lp()).length === LAYERS.length && bodyAlpha(lp()) === LAYERS[0][2], lp());
+  world.clock = up + 150;
+  runRaf(pw);
+  ok("끝 빛 뗌: 뗀 뒤 150ms 면 끝 빛 알파가 절반이고 획 알파는 그대로다", Math.abs(tipAlpha(lp()) - 0.5) < 1e-3 && bodyAlpha(lp()) === LAYERS[0][2], lp());
+  world.clock = up + 310;
+  runRaf(pw);
+  await pump();
+  runRaf(aw);
+  ok("끝 빛 뗌: 300ms 뒤 끝 빛은 없고 레이저 없음(-1)을 보낸다 — 획은 hold(1000ms) 동안 그대로다", tipAlpha(lp()) === 0 && last()[0] === -1 && strokesOf(lp()).length === LAYERS.length && bodyAlpha(lp()) === LAYERS[0][2], { p: lp(), sent: sent.slice(-2) });
+  ok("끝 빛 청중: 레이저 없음을 받은 순간 청중 끝 빛은 그 자리에서 옅어지기 시작한다", tipAlpha(ap()) === 1, ap());
+  world.clock = up + 310 + 310;
+  runRaf(aw);
+  ok("끝 빛 청중: 받은 뒤 300ms 면 청중 끝 빛도 없다(획은 남아 있다)", tipAlpha(ap()) === 0 && strokesOf(ap()).length === LAYERS.length, ap());
+  world.clock = up + 1250;
+  runRaf(pw);
+  ok("끝 빛 뗌: 획은 지금처럼 hold 1000 + fade 500 으로 옅어진다(1250ms 에 절반)", Math.abs(bodyAlpha(lp()) - LAYERS[0][2] / 2) < 1e-4 && tipAlpha(lp()) === 0, lp());
+  world.clock = up + 1510;
+  runRaf(pw);
+  ok("끝 빛 뗌: 획도 끝 빛도 다 사라지면 그리지 않고 프레임도 더 청하지 않는다", lp().length === 0 && pw.raf.length === 0, { p: lp(), raf: pw.raf.length });
+  // 누르지 않은 움직임(호버): 곧바로 보이고, 1000ms 가만 있으면 300ms 동안 옅어져 사라진다
+  fire(pg, "pointermove", { clientX: 300, clientY: 300 });
+  await pump();
+  const hov = world.clock;
+  runRaf(pw);
+  ok("끝 빛 호버: 움직이면 곧바로 보이고 선 거짓으로 보낸다", tipAlpha(lp()) === 1 && last()[0] === 0 && last()[3] === false, { p: lp(), last: last() });
+  world.clock = hov + 900;
+  runRaf(pw);
+  ok("끝 빛 호버: 가만 있어도 1000ms 까지는 그대로다", tipAlpha(lp()) === 1 && last()[0] === 0, lp());
+  world.clock = hov + 1150;
+  runRaf(pw);
+  ok("끝 빛 호버: 1000ms 뒤 300ms 동안 옅어진다(1150ms 에 절반)", Math.abs(tipAlpha(lp()) - 0.5) < 1e-3, lp());
+  world.clock = hov + 1310;
+  runRaf(pw);
+  await pump();
+  ok("끝 빛 호버: 1300ms 뒤 끝 빛은 없고 레이저 없음(-1)을 보내며 프레임도 더 청하지 않는다", tipAlpha(lp()) === 0 && last()[0] === -1 && pw.raf.length === 0, { p: lp(), last: last(), raf: pw.raf.length });
+  fire(pg, "pointermove", { clientX: 320, clientY: 300 });
+  await pump();
+  runRaf(pw);
+  ok("끝 빛 호버: 사라진 뒤 다시 움직이면 곧바로 다 보이고 다시 보낸다", tipAlpha(lp()) === 1 && last()[0] === 0, { p: lp(), last: last() });
+  // 떠남·취소·blur 는 곧바로 숨긴다
+  for (const [name, go] of [["pointerleave", () => fire(root, "pointerleave", {})], ["pointercancel", () => fire(root, "pointercancel", {})], ["창 blur", () => fire(pw.win, "blur", {})]]) {
+    fire(pg, "pointermove", { clientX: 330, clientY: 300 });
+    await pump();
+    runRaf(pw);
+    go();
+    await pump();
+    runRaf(pw);
+    ok("끝 빛 숨김: " + name + " 이면 곧바로 숨기고 레이저 없음(-1)을 보낸다", tipAlpha(lp()) === 0 && last()[0] === -1, { p: lp(), last: last() });
+  }
+  // 터치·펜은 떼자마자 창을 떠난다(pointerleave) — 뗀 뒤 옅어지는 중이면 끊지 않는다
+  fire(pg, "pointerdown", { clientX: 400, clientY: 300, buttons: 1 });
+  fire(pg, "pointerup", { clientX: 400, clientY: 300 });
+  fire(root, "pointerleave", {});
+  const up2 = world.clock;
+  world.clock = up2 + 150;
+  runRaf(pw);
+  ok("끝 빛 뗌: 뗀 뒤 옅어지는 중에는 pointerleave 가 끊지 않는다", Math.abs(tipAlpha(lp()) - 0.5) < 1e-3, lp());
+  pw.H.stop();
+  aw.H.stop();
+  world.clock = 0;
+  pw.raf.length = 0;
+  aw.raf.length = 0;
 }
 // 1회차 리뷰 [3]: 되돌아와 같은 좌표를 다시 지나는 정상 입력(두 묶음의 a 가 같은 점들)을 청중이 버리지 않는다. 같은 묶음을 다시 넘기는 것은 계약 밖이고,
 // 그때는 relay 를 다시 불러 reset 으로 맞춘다.
@@ -2365,12 +2600,12 @@ async function repeatCases(pump) {
   H.jump(2);
   ok("표지 점: 포커스가 점에 없으면 숨어도 blur 를 부르지 않는다", (H.jump(3), blurs === 1), blurs);
   H.jump(2);
-  // 리뷰 [4]: 레이저를 켠 채 점 위로 움직이면 레이저 커서를 그리지 않는다(ink.js BLOCKED). 비교 — 슬라이드 위에서는 커서(채운 원 둘)를 그린다
+  // 리뷰 [4]: 레이저를 켠 채 점 위로 움직이면 레이저 커서를 그리지 않는다(ink.js BLOCKED). 비교 — 슬라이드 위에서는 커서(끝 빛 채우기 하나 — itda-doc#158)를 그린다
   key(w, "l", "KeyL");
   const lc = () => rootOf(w).querySelector(".ink-laser").ctx.paints.filter(p => p.op === "fill").length;
   fire(P.slides[2], "pointermove", { clientX: 300, clientY: 300 });
   runRaf(w);
-  ok("표지 점 + 레이저(비교): 슬라이드 위에서는 레이저 커서를 그린다", lc() === 2, lc());
+  ok("표지 점 + 레이저(비교): 슬라이드 위에서는 레이저 커서를 그린다", lc() === 1, lc());
   fire(hint, "pointermove", { clientX: 1260, clientY: 20 });
   runRaf(w);
   ok("표지 점 + 레이저: 점 위에서는 레이저 커서를 그리지 않는다", lc() === 0, lc());

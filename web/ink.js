@@ -18,7 +18,7 @@
   "use strict";
 
   const LIMIT = { strokes: 2000, points: 200000 }; // 문서 합계 상한(잠정) — 닿으면 새 획을 받지 않고 막대에 알린다
-  const { COLORS, HL_SKIP, WIDTHS, LASER_TAIL, LASER_LINE, r1, widthOf, filled, pathOf, dress, parseColor, luminance, slideDark } = window.ItdaInkShape;
+  const { COLORS, HL_SKIP, WIDTHS, r1, widthOf, filled, pathOf, dress, laserKeep, laserTipFade, paintLaser, LASER_TIP_IDLE, parseColor, luminance, slideDark } = window.ItdaInkShape;
   const SMOOTH = 0.5;      // 흔들림 보정 — 새 입력을 따라가는 비율(1 이면 보정 없음)
   const MIN_STEP = 0.6;    // 이보다 가까운 점은 버린다(설계 px)
   const ERASE_R = 8;       // 지우개 반지름(설계 px)
@@ -354,7 +354,7 @@
   // 입력 예산: 묶음 하나가 발표자 상태 전체(reset — 20만 점의 좌표 40만·필압 20만 + 획마다 연산 하나)를 담을 수 있게 둔다. 글자 수는 좌표 한 개를
   // 「1279.5,」 일곱 글자로 잡은 크기의 두 배쯤이다
   const V_ELEMS = LIMIT.points * 4, V_CHARS = 8 << 20;
-  const V_TRAIL = 240; // 레이저 꼬리 점 상한(끈 선 1.5초를 프레임마다 받아도 넉넉하다)
+  const V_TRAIL = 240; // 레이저 꼬리 점 상한 — 중계는 RELAY_MS 마다 점 하나 이하(초당 30 점 이하)라 약 8초 분량으로, 획 길이 상한 LASER_SPAN(8초)과 맞먹는다
   const vInt = (v, top) => Number.isInteger(v) && v >= 0 && v <= top;
   const vCoords = a => Array.isArray(a) && a.length % 2 === 0 && a.every(v => typeof v === "number" && v >= 0 && v <= V_COORD);
   const vWeights = (a, n) => Array.isArray(a) && a.length === n && a.every(v => typeof v === "number" && v >= 0 && v <= 1);
@@ -365,7 +365,7 @@
     const live = new Set();                       // 끝나지 않은 획 id(받은 차례)
     const layers = new Map(), paths = new Map();  // 장 → {pg, hl, pen, dark} · id → SVG path
     const dirty = new Set(), ended = new Set();   // 다시 그릴 장 · 이번 프레임에 끝난 획
-    const spot = { at: null, trail: [], el: null, ctx: null, raf: 0 };
+    const spot = { at: null, off: 0, trail: [], el: null, ctx: null, raf: 0 }; // off: 레이저 없음을 받은 시각(끝 빛이 옅어지는 중) · 0 이면 켜져 있다
     const removed = new Set(); // 지운 획 — 목록에서 빠진 끝난 획 id(빠진 차례 — 앞이 오래된 것). 보관 상한에 닿으면 앞에서부터 버린다
     let m = null, raf = 0, liveStale = false, points = 0, liveEl = null, lctx = null, stale = false;
 
@@ -521,6 +521,8 @@
       clearModel();
       stale = false;
       spot.trail = [];
+      spot.at = null; // 다시 맞춤은 옅어지지 않고 곧바로 지운다
+      spot.off = 0;
       laser(-1, 0, 0, false);
       queue();
     }
@@ -614,17 +616,24 @@
     // ---- 레이저: 마지막 값 + 사라지는 꼬리. 발표자 drawLaser 와 같은 색·굵기·크기(화면 px — 배율로 나눈다)다. 지금 장에 있고 쉬는 화면이 아닐 때만 보인다.
     function laser(i, x, y, line) {
       const on = Number.isInteger(i) && i >= 0 && i <= V_PAGE && typeof x === "number" && typeof y === "number" && x >= 0 && y >= 0 && x <= V_COORD && y <= V_COORD;
-      // 받을 때도 꼬리를 줄인다 — 수명이 지난 점을 빼고 V_TRAIL 개만 남긴다. 붙지 않은 동안은 꼬리를 쌓지 않고 마지막 위치만 둔다(그릴 프레임이 없다)
+      // 받을 때도 꼬리를 줄인다 — 다 사라진 획과 오래된 점을 빼고(발표자와 같은 laserKeep) V_TRAIL 개만 남긴다. 붙지 않은 동안은 꼬리를 쌓지 않고
+      // 마지막 위치만 둔다(그릴 프레임이 없다)
       const now = performance.now();
-      spot.trail = m ? spot.trail.filter(t => now - t.t < t.life) : [];
-      if (!on) spot.at = null;
+      spot.trail = m ? laserKeep(spot.trail, now) : [];
+      // 레이저 없음은 끝 빛을 곧바로 지우지 않고 그 자리에서 LASER_TIP_FADE 동안 옅어지게 한다(drawSpot) — 발표자는 끝 빛이 다 사라진 뒤에 보내므로
+      // 청중 끝 빛은 그만큼(중계 지연 + LASER_TIP_FADE) 늦게 사라진다
+      const was = spot.at && !spot.off ? spot.at : null;
+      if (!on) { if (was) spot.off = now; }
       else {
+        spot.off = 0;
         // 장이 바뀌면 꼬리를 비운다 — 지금 점이 없어도(꺼짐을 거쳐 넘긴 장) 꼬리 끝 점의 장으로 본다(발표자 slide 도 꼬리를 비운다)
         const tail = spot.trail[spot.trail.length - 1];
         if ((spot.at && spot.at.i !== i) || (tail && tail.i !== i)) spot.trail = [];
-        if (m) spot.trail.push({ x, y, t: now, life: line ? LASER_LINE : LASER_TAIL, brk: !spot.at, i });
+        // 자취는 선(line) 참인 점만 쌓는다 — 선 거짓(누르지 않은 움직임·끌기 전 누르기)은 끝 빛만 보인다(발표자와 같은 규칙). 앞 점이 선이 아니었으면 새 획이다.
+        // 발표자는 누른 뒤 LASER_DRAG 를 넘기 전의 점도 획 앞부분으로 넣지만 그 점들은 선 거짓으로 왔으므로, 청중 획은 그 짧은 앞부분이 빠진다.
+        if (m && line) spot.trail.push({ x, y, t: now, brk: !(was && was.line), i });
         if (spot.trail.length > V_TRAIL) spot.trail.splice(0, spot.trail.length - V_TRAIL);
-        spot.at = { i, x, y };
+        spot.at = { i, x, y, line: !!line };
       }
       wakeSpot();
     }
@@ -632,8 +641,10 @@
     function drawSpot() {
       spot.raf = 0;
       if (!m) return;
-      const now = performance.now(), at = spot.at;
-      spot.trail = spot.trail.filter(t => now - t.t < t.life);
+      const now = performance.now(), ta = spot.off ? laserTipFade(spot.off, now) : 1;
+      if (spot.at && ta <= 0) { spot.at = null; spot.off = 0; } // 레이저 없음을 받은 뒤 다 옅어졌다
+      const at = spot.at;
+      spot.trail = laserKeep(spot.trail, now);
       if (m.paused()) spot.trail = []; // 쉬는 화면 동안의 자취는 남기지 않는다(발표자 drawLaser 와 같다)
       // 꼬리는 장이 바뀌면 비우지만(laser), 그릴 때도 점마다 장을 본다 — 지금 장의 점만 잇는다
       const i = m.idx(), pg = m.slides()[i], here = !m.paused() && (at ? at.i === i : spot.trail.some(t => t.i === i));
@@ -644,22 +655,16 @@
       if (!c) return;
       fitCanvas(spot.el, c);
       c.clearRect(0, 0, m.size[0], m.size[1]);
-      const k = scaleNow();
-      c.lineCap = "round";
-      for (let j = 1; j < spot.trail.length; j++) {
-        const a = spot.trail[j - 1], b = spot.trail[j];
-        if (b.brk || a.i !== i || b.i !== i) continue;
-        c.strokeStyle = "rgba(255, 40, 40, " + (0.9 * (1 - (now - b.t) / b.life)).toFixed(3) + ")";
-        c.lineWidth = (b.life === LASER_LINE ? 4 : 3) / k;
-        c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.stroke();
+      // 다른 장의 점은 빼고 그 앞뒤를 잇지 않는다. 모양은 발표자와 같은 paintLaser 다(설계 px 라 굵기는 배율로 나눈다)
+      const pts = [];
+      let cut = false;
+      for (const t of spot.trail) {
+        if (t.i !== i) { cut = true; continue; }
+        pts.push({ x: t.x, y: t.y, t: t.t, brk: t.brk || cut });
+        cut = false;
       }
-      if (at) {
-        c.fillStyle = "rgba(255, 30, 30, 0.28)";
-        c.beginPath(); c.arc(at.x, at.y, 13 / k, 0, 7); c.fill();
-        c.fillStyle = "rgba(255, 30, 30, 0.95)";
-        c.beginPath(); c.arc(at.x, at.y, 5.5 / k, 0, 7); c.fill();
-      }
-      if (spot.trail.length) wakeSpot();
+      paintLaser(c, pts, at && { x: at.x, y: at.y, a: ta }, now, 1 / scaleNow());
+      if (spot.trail.length || (at && spot.off)) wakeSpot();
     }
 
     // ---- 붙이기. o = { slides()(장 .page 들 — 장 번호 차례), size: [w, h](설계 px), scale()(화면 배율), idx()(지금 장), paused()(검은 화면 등 — 레이저를 숨긴다) }
@@ -702,7 +707,8 @@
     const layers = new Map(), paths = new Map();
     let tool = "", stroke = null, smoothed = null, wiped = null, press = null, slideAt = -1, note = "", pointer = null, liveRaf = 0;
     let barEl = null, noteEl = null, toolBtns = {}, swatches = [], widthBtns = [], undoBtn = null, redoBtn = null, clearBtn = null;
-    let raf = 0, cursor = null, trail = [];
+    // cursor 는 끝 빛 자리다. tipFrom 은 끝 빛이 옅어지기 시작하는 시각(누르는 동안은 보지 않는다), tipUp 은 뗀 뒤 옅어지는 중인가다.
+    let raf = 0, cursor = null, trail = [], tipFrom = 0, tipUp = false;
 
     const live = el("canvas", "ink-live");
     const ctx = live.getContext ? live.getContext("2d") : null;
@@ -883,32 +889,34 @@
       lctx.clearRect(0, 0, root.clientWidth, root.clientHeight);
       if (o.paused() || tool !== "laser") { trail = []; return; }
       const now = performance.now(), r = deck.getBoundingClientRect(), base = root.getBoundingClientRect(), s = o.scale() || 1;
-      trail = trail.filter(t => now - t.t < t.life);
+      trail = laserKeep(trail, now);
+      // 끝 빛은 누르는 동안 그대로, 아니면 tipFrom 부터 옅어진다 — 다 사라지면 청중에게도 레이저 없음을 보낸다
+      const ta = press ? 1 : laserTipFade(tipFrom, now);
+      if (cursor && ta <= 0) { cursor = null; emitLaser(book, null); }
       const sx = x => r.left - base.left + x * s, sy = y => r.top - base.top + y * s;
-      lctx.lineCap = "round";
-      for (let i = 1; i < trail.length; i++) {
-        const a = trail[i - 1], b = trail[i];
-        if (b.brk) continue;
-        lctx.strokeStyle = "rgba(255, 40, 40, " + (0.9 * (1 - (now - b.t) / b.life)).toFixed(3) + ")";
-        lctx.lineWidth = b.life === LASER_LINE ? 4 : 3;
-        lctx.beginPath();
-        lctx.moveTo(sx(a.x), sy(a.y));
-        lctx.lineTo(sx(b.x), sy(b.y));
-        lctx.stroke();
-      }
-      if (cursor) {
-        const cx = sx(cursor.x), cy = sy(cursor.y);
-        lctx.fillStyle = "rgba(255, 30, 30, 0.28)";
-        lctx.beginPath(); lctx.arc(cx, cy, 13, 0, 7); lctx.fill();
-        lctx.fillStyle = "rgba(255, 30, 30, 0.95)";
-        lctx.beginPath(); lctx.arc(cx, cy, 5.5, 0, 7); lctx.fill();
-      }
-      if (trail.length) wakeLaser();
+      // 창 전체 canvas 라 화면 px 로 옮겨 그린다 — 모양은 청중 drawSpot 과 같은 paintLaser 다
+      paintLaser(lctx, trail.map(t => ({ x: sx(t.x), y: sy(t.y), t: t.t, brk: t.brk })), cursor && { x: sx(cursor.x), y: sy(cursor.y), a: ta }, now, 1);
+      if (trail.length || (cursor && !press)) wakeLaser();
     }
+    // hideTip 은 끝 빛을 곧바로 숨긴다 — 포인터가 창을 떠나거나(pointerleave) 취소되거나(pointercancel) 창이 포커스를 잃거나 쉬는 화면으로 들어갈 때다.
+    function hideTip() {
+      cursor = null;
+      tipUp = false;
+      emitLaser(book, null);
+      wakeLaser();
+    }
+    // 자취는 누른 채 끈 것만 남는다 — 누르지 않은 움직임은 끝 빛(cursor)만 옮긴다. 누르기 하나가 획 하나다: 누른 자리(onDown)부터 LASER_DRAG 를 넘기 전의
+    // 점까지 획 앞부분으로 넣어 틈이 없게 하고, 넘지 못하고 뗀 누르기(클릭)는 unpress 가 그 점들을 거둔다. 점은 누르기(press)를 달고 있다.
+    // laserMove 는 누른 동안 펜처럼 getCoalescedEvents 의 점을 모두 넣어 빠른 움직임도 촘촘히 잇는다. 전송(emitLaser)은 지금처럼 마지막 점 하나다.
     function laserMove(e, p) {
-      const line = !!(press && press.line);
-      trail.push({ x: p.x, y: p.y, t: performance.now(), life: line ? LASER_LINE : LASER_TAIL, brk: !cursor });
+      const line = !!(press && press.line), now = performance.now();
+      if (press) {
+        const evs = e.getCoalescedEvents && e.getCoalescedEvents().length ? e.getCoalescedEvents().map(toDesign) : [p];
+        for (const q of evs) trail.push({ x: q.x, y: q.y, t: now, brk: false, press });
+      }
       cursor = e.target && e.target.closest && e.target.closest(BLOCKED) ? null : p;
+      tipFrom = now + LASER_TIP_IDLE; // 움직이면 곧바로 보이고, 누르지 않은 채 LASER_TIP_IDLE 가만 있으면 옅어지기 시작한다
+      tipUp = false;
       emitLaser(book, cursor && inSlide(p) ? [o.idx(), r1(p.x), r1(p.y), line] : null);
       wakeLaser();
     }
@@ -946,6 +954,13 @@
           const c = pairTouch(press, touches.values()); // 덱 밖이어도 짝은 지어 둔다 — 그 접촉이 뒤 누르기와 짝지어지지 않게
           press.state = !deck.contains(e.target) ? "loud" : c ? (c.cancel ? "quiet" : "loud") : "pending";
         }
+        const p = toDesign(e);
+        trail.push({ x: p.x, y: p.y, t: performance.now(), brk: true, press }); // 획의 첫 점 — 끌기가 되지 않으면 unpress 가 거둔다
+        // 누르는 동안은 끝 빛이 보인다 — 호버가 없는 터치처럼 움직이기 전에도 누른 자리에 켠다(아직 선이 아니다)
+        cursor = p;
+        tipUp = false;
+        emitLaser(book, inSlide(p) ? [o.idx(), r1(p.x), r1(p.y), false] : null);
+        wakeLaser();
       } else {
         const p = toDesign(e);
         if (tool === "erase") { wiped = book.wiped = { list: pageOf(book, o.idx()).list.slice(), at: o.idx() }; eraseAt(p); }
@@ -974,9 +989,15 @@
     function up(e) {
       if (other(e) || notPen(e)) return;
       const p = press;
+      if (e.type === "pointercancel") { settle(); hideTip(); return; }
       if (!p || e.type !== "pointerup" || o.paused()) { settle(); return; }
       press = null;
       settle();
+      unpress(p);
+      // 떼면 끝 빛은 그 자리에서 LASER_TIP_FADE 동안 옅어진다(획은 그대로 남았다가 LASER_HOLD 뒤 옅어진다)
+      tipFrom = performance.now();
+      tipUp = true;
+      wakeLaser();
       // x 는 누른 자리의 창 x 좌표 — 발표의 가장자리 넘김(present.js edgeAt). 넷째 값은 뒤따르는 click 을 먹을 깃발의 주인이다(owner — 이미 뗐다).
       // quiet 면 null 이다 — 이 누르기의 click 은 오지 않으므로 깃발을 세우지 않는다(남이 세운 깃발은 건드리지 않는다 — present.js inkClick)
       const own = p.state === "quiet" ? null : { up: true };
@@ -994,6 +1015,7 @@
       if (wiped) endErase();
       if (press) {
         const q = press;
+        unpress(q);
         press = null;
         if (q.state !== "quiet") { const own = { up: false }; loose.set(q.id, own); o.eatClick(own); }
       }
@@ -1001,15 +1023,24 @@
       pointer = null;
       if (id !== null) try { root.releasePointerCapture(id); } catch (err) { /* 이미 놓였다 */ }
     }
+    // unpress 는 끌기가 되지 못한 레이저 누르기 p 의 점을 꼬리에서 거둔다 — 클릭은 획을 남기지 않는다. 끌기가 된 누르기의 획은 그대로 남아 옅어진다.
+    function unpress(p) {
+      if (!p.line) { trail = trail.filter(t => t.press !== p); wakeLaser(); }
+    }
     // pause 는 한눈에 보기·검은 화면으로 들어갈 때 부른다 — 레이저 자취는 drawLaser 가 쉬는 동안 지운다. 라이트박스는 누르기로만 열려 진행 중인 입력이 없다.
     function pause() {
       settle();
-      emitLaser(book, null);
-      wakeLaser();
+      hideTip();
     }
-    const on = [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp], ["lostpointercapture", onUp]];
+    // onLeave 는 포인터가 창(root)을 떠날 때다 — 끝 빛을 곧바로 숨긴다. 다만 뗀 뒤 옅어지는 중이면 그대로 둔다(터치·펜은 떼자마자 떠난다).
+    function onLeave(e) {
+      if (other(e) || notPen(e) || tipUp) return;
+      hideTip();
+    }
+    function onBlur() { settle(); hideTip(); }
+    const on = [["pointerdown", onDown], ["pointermove", onMove], ["pointerup", onUp], ["pointercancel", onUp], ["lostpointercapture", onUp], ["pointerleave", onLeave]];
     for (const [t, f] of on) root.addEventListener(t, f);
-    window.addEventListener("blur", settle);
+    window.addEventListener("blur", onBlur);
 
     // ---- 터치 기본 동작 취소(itda-doc#157). iPad 웹뷰는 Pointer Events 만 듣는 판서에서 펜 접촉 일부를 페이지에 보내지 않는다(이슈의 실기 관찰 —
     // 빠진 획은 touchstart·pointerdown 이 둘 다 오지 않았다). 그래서 판서 입력이 될 접촉의 touchstart 를 시작부터 취소한다(onTouchStart).
@@ -1227,7 +1258,7 @@
       press = null;
       pointer = null;
       for (const [t, f] of on) root.removeEventListener(t, f);
-      window.removeEventListener("blur", settle);
+      window.removeEventListener("blur", onBlur);
       for (const [t, f] of touchOn) window.removeEventListener(t, f, { capture: true });
       touches.clear();
       loose.clear();
