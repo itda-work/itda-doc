@@ -21,7 +21,15 @@ import (
 // 뗀 뒤 0.8초 넘은 click, false·Promise false·throw·reject·undefined 실패, Promise true, 풀기·함수 아님), 쓰기 없음의 눌림 확정 모양·취소,
 // 실패 까닭(코드 글) 24.
 // 단순화(2026-12-02 사용자 결정 — 2회차 리뷰 P2-4·P3): Promise 쓰기의 호출 차례·최신 요청만 알림 2, 같은 환경의 동결된 Error(throw·reject) 2 — 4.
-const codeCopyCases = 189
+// 터미널에 입력(setDraft — itda-doc#168, 1차 이름 「터미널 초안에 담기」): 없음·명령 블록에만·단추 꼴·복사 단추 하나·code 글자·멱등·새 arm·풀기·함수 아님,
+// 넘긴 글(명령·copyPlan 과 같음·이음과 여러 명령·Alt·길게 누르기)·알림·아이콘, 결과 8 가지, 연타·늦은 실패·늦은 성공 3, 복사와 따로 1,
+// 누름 2, 발표 중·#present 안·발표 뒤 3, 쪽 나눔·노트 조각 3 — 36.
+// 2차(itda-doc#168 — 사용자 결정 2026-12-03, 프롬프트 없는 한 줄 셸 블록): 한 줄·아님 표 22, oneLine 1, $ 블록 그대로 1, 조각 2 — 26.
+// 3차(사용자 결정 2026-12-03 — 앱 확인 대화상자, 답 값 true·"cancel"·그 밖): cancel·Promise cancel 2, 비슷한 글은 실패 3,
+// 취소가 앞 × 를 거둠·남은 타이머 2, 취소와 최신만 알림 2 — 9.
+// 5차(사용자 결정 2026-12-03 — 발표 중에도 단추): 「#present 안에 달지 않음」 1 을 빼고, 덱·노트에 닮 1, 덱 넘김·상태 칸 1, 노트 1, 실패 상태 칸 1,
+// 취소 알림 없음 1, 자격 없음(지난 장·닫힌 노트·검은 화면·한눈에 보기·청중) 5, 검은 화면 위 노트 1, 발표 안 mousedown 1, 풀기·다시 걸기 2 — +13.
+const codeCopyCases = 273
 
 // 실제 present.js 와 함께 싣는 시험(testdata/code_copy_present.cjs) 사례 수 — 길게 누른 채 장 넘김·노트 접기·한눈에 보기·검은 화면(3회차),
 // 발표 중 가장자리 띠 안 단추의 터치·펜 탭(손가락·펜·레이저·펜만 판서 — 복사 한 번·체크 아이콘·상태 칸·넘김 없음) 4,
@@ -31,7 +39,10 @@ const codeCopyCases = 189
 // (호환 사건이 단추 밖 — 길게 × 세 도구·탭·노트·앱 쓰기·앱 링크, 반대 방향 click 만 단추) 8, 받아들임 P1-2(문턱 뒤 움직임·리모컨 다음·노트 접기) 3,
 // 2회차 P1 둘째 손가락 2, 주 포인터 하나(다른 종류 주 포인터·둘째 손가락 시작·button 2·떼기 놓친 같은 id) 4, P2-1 키보드 활성화 2,
 // P2-2 남은 펜 누르기 깃발 2, P2-3 문턱 전 자격 상실(공개 단계·청중 화면과 대조·쓰기 없음의 눌림 모양) 5, 창 blur 1 — 27.
-const codeCopyPresentCases = 66
+// 터미널에 입력(itda-doc#168 — 5차, 사용자 결정 2026-12-03: 발표 덱·노트에도 단다): 덱 사본·노트에 있음·가려진 원문 안 넘김 2,
+// 가장자리 띠 안 탭(손가락·펜·레이저·펜만 판서 — 한 번·체크·상태 칸·넘김 없음) 4, 지난 장·새 장·다시 만든 노트·열린 노트·접은 노트·실패 상태 칸·
+// 검은 화면 덱·검은 화면 위 노트·풀기 9, 청중 화면 2 — 17.
+const codeCopyPresentCases = 83
 
 func TestCodeCopy(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -161,5 +172,51 @@ func TestCodeCopyWiring(t *testing.T) {
 	}
 	if !strings.Contains(readText(t, "ink.js"), ".itda-codecopy") {
 		t.Error("ink.js BLOCKED 에 .itda-codecopy 가 없다")
+	}
+	// 터미널에 입력 단추(itda-doc#168): 모양·인쇄 숨김·썸네일·축소본 숨김·발표 노트 칸 색, 판서·넘김·확대 제외.
+	// 5차(사용자 결정 2026-12-03): 발표 덱·노트에도 단다 — 발표·발표 중 숨김과 덱 복제에서 떼기는 없다(청중·검은 화면은 present.css)
+	for _, want := range []string{
+		"button.itda-codedraft { position: absolute; top: 2px; right: 44px;",
+		".pr-static button.itda-codedraft, #side-thumbs button.itda-codedraft { display: none; }",
+		":where(.page-body, .sn-body, .pr-notes-body) pre:hover > button.itda-codedraft,",
+		".pr-notes-body pre button.itda-codedraft { color: #9aa3b0; }",
+		".pr-notes-body pre button.itda-codedraft.copied { color: #8fdfb2; }",
+		".pr-notes-body pre button.itda-codedraft.failed { color: #ff9b9b; }",
+		"button.itda-codedraft::after { content: \"\"; position: absolute; inset: -6px; }",
+		"  button.itda-codedraft { display: none !important; }", // 인쇄
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("viewer.css 에 %q 가 없다", want)
+		}
+	}
+	for _, gone := range []string{"#present button.itda-codedraft", "body.presenting button.itda-codedraft"} {
+		if strings.Contains(css, gone) {
+			t.Errorf("viewer.css 에 발표 숨김 %q 가 남았다(5차 — 발표 중에도 단추)", gone)
+		}
+	}
+	for _, want := range []string{
+		"#present.pr-audience .pr-deck .itda-codedraft, #present.pr-black-on .pr-deck .itda-codedraft { display: none !important; }",
+		".itda-codedraft, .itda-codedraft *,", // 가장자리 커서 예외
+	} {
+		if !strings.Contains(pc, want) {
+			t.Errorf("present.css 에 %q 가 없다", want)
+		}
+	}
+	if !strings.Contains(readText(t, "ink.js"), ".itda-codecopy, .itda-codedraft,") {
+		t.Error("ink.js BLOCKED 에 .itda-codedraft 가 없다")
+	}
+	pj := readText(t, "present.js")
+	for _, want := range []string{
+		`.pr-zoom-reset, .itda-codecopy, .itda-codedraft, .itda-codetitle";`, // NOT_STAGE
+		`.pr-lightbox, .itda-codecopy, .itda-codedraft, .itda-codetitle";`,   // Z_BLOCKED
+		`.itda-section-ask, .itda-codecopy, .itda-codedraft")) x.remove();`,  // 돋보기 사본
+		`.itda-section-ask, .itda-codecopy, .itda-codedraft";`,               // 다음 장 미리보기 NEXT_DROP
+	} {
+		if !strings.Contains(pj, want) {
+			t.Errorf("present.js 에 %q 가 없다", want)
+		}
+	}
+	if strings.Contains(pj, `".ink-preview, .itda-codedraft"`) {
+		t.Error("present.js 가 덱 복제에서 .itda-codedraft 를 뗀다(5차 — 발표 덱에도 단추)")
 	}
 }

@@ -48,8 +48,8 @@
 //
 // 누름: 단추에서 시작한 pointerdown·mousedown·touchstart·contextmenu 는 문서 붙잡기 단계에서 전파를 막는다 — 발표 넘김·판서·크게 보기·끌기·
 // 스와이프로 새지 않는다(present.js onMouse·ink.js BLOCKED 도 .itda-codecopy 를 거른다). 다만 발표(#present) 안의 mousedown 은 막지 않는다 —
-// 발표 root 의 onMouse 가 지난 누르기의 click 먹기 표지(lbEat)를 먼저 내리고 .itda-codecopy 를 걸러 돌아가야, 앞선 판서 누르기의 click 이
-// 오지 않았을 때도 이 단추의 click 이 창 붙잡기 단계(present.js eatClick)에 먹히지 않는다. click 은 handler 가 받아 기본 동작·전파를 막는다.
+// 발표 root 의 onMouse 가 뗀 지난 누르기의 click 먹기 깃발(eats — 주인 있는 깃발 목록)을 먼저 내리고 .itda-codecopy 를 걸러 돌아가야, 앞선 판서
+// 누르기의 click 이 오지 않았을 때도 이 단추의 click 이 창 붙잡기 단계(present.js eatClick)에 먹히지 않는다. click 은 handler 가 받아 기본 동작·전파를 막는다.
 // 길게 누르기는 터치·펜 pointerdown 에서 500ms(LONG_MS) 타이머로 판단한다. 호스트 쓰기가 걸려 있으면 문턱이 지나는 순간(손을 떼기 전) 블록 전체를
 // 복사하고 알린다(그 뒤 떼기는 먹는다). 없으면 문턱에서 단추를 「눌림 확정」 모양(class held — viewer.css)으로 바꾸고 손을 뗄 때(pointerup — 사용자
 // 활성화 사건. 브라우저 클립보드는 활성화 없는 타이머 쓰기를 거절한다) 블록 전체를 복사한다.
@@ -69,6 +69,30 @@
 // 마우스 오른쪽 클릭 메뉴는 그대로 둔다(전파는 어느 쪽이든 막는다 — itda-hyve#1148 과 같은 범위).
 // 숨긴 textarea 로 복사한 뒤에는 그 전의 포커스(복사 단추 자신은 빼고)와 문서 선택·입력란 선택을 되돌린다.
 // 누른 뒤에는 단추에 포커스를 남기지 않는다(blur — 발표 키가 단추로 가지 않게).
+//
+// 터미널에 입력(itda-doc#168 — 받는 쪽 itda-hyve-ios#92. 3차 사용자 결정 2026-12-03: 앱이 확인 대화상자를 띄우고 「입력」 이면 지금 터미널 세션에
+// 한 번 넣는다. 5차(같은 날): 대화상자에서 글을 고치고 「Enter 도 누르기」(기본 켬)로 실행까지 할지는 앱이 정한다 — 웹은 고른 글만 넘긴다.
+// 이름 setDraft 는 1차 그대로): 호스트가 ItdaCodeCopy.setDraft(fn) 로 걸면(스크립트를 싣는 순간부터 받는다 —
+// setDraft(null)·함수 아닌 값은 푼다) 복사 단추가 달린 블록 가운데 넘길 명령이 있는 블록(draftPlan — 쪽 나눔 조각은 모은 블록 기준)에만 복사 단추
+// 옆 button.itda-codedraft(type=button, aria-label·title 「터미널에 입력」, 글자 없이 터미널 SVG)를 단다. 걸거나 풀면 문서에 이미 단
+// 단추도 곧바로 달거나 뗀다(syncDraft — 복사 단추가 있는 pre 를 다시 본다). 넘길 명령은
+//   ① copyPlan(pre, false) 이 「$ 」 프롬프트로 명령을 고른(commands — 위 「복사 글」) 블록이면 고른 명령 글(끝 줄바꿈을 뗀 것 — 이음·여러 명령이면
+//      줄바꿈이 든 글 그대로, 한 줄 제한은 앱이 판정한다),
+//   ② 아니면 프롬프트 없는 셸 블록 글이 한 줄 명령일 때 그 한 줄(앞뒤 공백 뗌 — oneLine: 앞뒤 빈 줄·끝 줄바꿈을 떼고 줄바꿈 없는 한 줄,
+//      「#」 주석 줄·이음 글자로 끝나는 줄은 아니다 — itda-doc#168 2차, 사용자 결정 2026-12-03)다.
+// 프롬프트 없는 여러 줄 셸 블록·셸이 아닌 블록에는 달지 않는다(전체로 대신하지 않는다).
+// 누르면(탭·click — 길게 누르기·Alt 는 뜻이 없다, 같은 click) 그 글을 fn(글) 에 곧바로 한 번 넘긴다. fn 의 답(값 또는 Promise 의 값)은 셋이다:
+//   정확히 true → 「터미널에 입력했습니다」(체크 아이콘), 정확히 문자열 "cancel"(확인 대화상자 취소·무응답 등) → 알림 없이 단추를 원래대로(취소는
+//   실패가 아니다), 그 밖(false·undefined·다른 값·throw·reject) → 「터미널에 입력하지 못했습니다 — 앱이 거절했습니다」(× 아이콘).
+// 까닭 안내는 앱 화면 몫이다 — 한 줄 제한 등도 앱이 판정한다. 알림은 이 단추들의 최신 요청 결과만(draftSeq — 복사 요청 번호와 따로라 서로의
+// 대체 쓰기·알림을 막지 않는다).
+// 범위는 복사 단추와 같다(5차 — 사용자 결정 2026-12-03 「발표 모드에서도 보이게」): 문서 본문(문서 보기의 노트 칸 .slide-note 포함)과 발표 기기의
+// 덱·노트(#present — 덱 사본에는 문서 쪽 단추가 따라오고, 노트 칸은 present.js 의 arm 이 단다). 넘길 수 있는가는 복사 단추의 자격(copyable — 지금 장·
+// 열린 노트·검은 화면과 한눈에 보기 아님·발표 중 가려진 원문 아님)에 청중 화면(pr-audience) 아님을 더한 것이다(draftable). 청중 화면·검은 화면의 덱·
+// 썸네일·축소본·다음 장 미리보기·돋보기 사본에는 보이지 않는다(present.css·viewer.css 가 숨기고, present.js 가 사본에서 뗀다). setDraft 를 걸지 않은
+// 호스트에는 없다. 발표 안 결과 알림은 복사처럼 #present 상태 칸에도 같은 글을 보인다(취소는 알리지 않는다). 누르기는 복사 단추처럼 문서 붙잡기
+// 단계에서 전파를 막아 장 넘김·크게 보기·판서로 새지 않는다 — 발표 안 mousedown 만은 발표 root 까지 보낸다(위 「누름」. present.js NOT_STAGE·
+// Z_BLOCKED·ink.js BLOCKED 가 .itda-codedraft 를 거른다).
 (function (root) {
   "use strict";
 
@@ -84,6 +108,10 @@
   // 알림 글(머리 주석 「알림」). 실패는 MSG.fail + 「 — 」 + 까닭(why — 쓰기 길이 단 표지 itdaWhy)
   const MSG = { copied: "복사했습니다", whole: "전체를 복사했습니다", fail: "복사하지 못했습니다",
     why: { blocked: "브라우저가 클립보드 쓰기를 막았습니다", app: "앱이 클립보드 쓰기를 거절했습니다", read: "코드 글을 읽지 못했습니다" } };
+  // 터미널에 입력 단추(머리 주석 「터미널에 입력」). 아이콘은 Lucide terminal 꼴. CANCEL 은 앱이 확인 대화상자에서 취소했을 때의 답 값
+  const DRAFT = "itda-codedraft", DRAFT_LABEL = "터미널에 입력", CANCEL = "cancel";
+  const SVG_TERM = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m4 17 6-6-6-6M12 19h8"/></svg>';
+  const DMSG = { ok: "터미널에 입력했습니다", fail: "터미널에 입력하지 못했습니다 — 앱이 거절했습니다" };
   const HELD = "held"; // 호스트 쓰기(setWriter)가 없을 때 길게 누르기 문턱을 넘긴 단추 — 「뗄 때 전체를 복사한다」 모양(viewer.css)
 
   // ---- 셸 명령 고르기(순수 함수)
@@ -196,8 +224,8 @@
     if (langOf(code) === "mermaid") return true;
     return !!(pre.closest && pre.closest(".diagram"));
   }
-  function ownButton(pre) {
-    return [...(pre.children || [])].find(c => c.tagName === "BUTTON" && c.classList.contains(BTN)) || null;
+  function ownButton(pre, cls) {
+    return [...(pre.children || [])].find(c => c.tagName === "BUTTON" && c.classList.contains(cls || BTN)) || null;
   }
   // arm 은 scope 안 코드 블록마다 단추를 붙인다(이미 있으면 다시 달지 않는다 — 멱등). 쪽 나눔이 끝난 뒤에 부른다(나누기 전에 붙으면
   // splitPre 가 단추를 함께 복제한다). 돌려주는 값은 새로 단 단추 수다.
@@ -216,7 +244,117 @@
       pre.appendChild(b);
       n++;
     }
+    if (drafter) for (const pre of scope.querySelectorAll("pre")) if (ownButton(pre)) armDraft(pre);
     return n;
+  }
+
+  // ---- 터미널에 입력 단추(머리 주석 「터미널에 입력」 — 코드 안 이름은 1차의 draft 그대로)
+
+  // draftPlan 은 pre 에서 초안으로 넘길 글이다(머리 주석 「터미널에 입력」 — 모은 블록 기준). 명령을 고르지 못했거나 읽다 깨지면 null.
+  // 1) 「$ 」 프롬프트로 명령을 고른 블록(copyPlan commands)은 고른 명령(끝 줄바꿈 뗌 — 여러 줄이어도 그대로).
+  // 2) 아니면 한 줄 셸 블록(oneLine)의 그 한 줄.
+  function draftPlan(pre) {
+    try {
+      const r = copyPlan(pre, false);
+      if (r.commands === true) return r.text.replace(/(?:\r?\n)+$/, "");
+      const parts = pieces(pre, scopeOf(pre));
+      return oneLine(langOf(codeOf(parts[0])), blockText(parts));
+    } catch (_) { return null; }
+  }
+  // oneLine 은 프롬프트 없는 셸 블록 글이 한 줄 명령이면 그 줄(앞뒤 공백 뗌), 아니면 null 이다(itda-doc#168 2차 — 사용자 결정 2026-12-03).
+  // 한 줄 = 앞뒤 빈 줄(공백뿐 포함)·끝 줄바꿈을 뗀 원문이 줄바꿈 없는 한 줄. 「#」 로 시작하는 주석 줄, 이음 글자(continues — pwsh·powershell 은 「`」,
+  // 그 밖은 「\」)로 끝나는 줄, 「$」 만 남는 빈 프롬프트는 한 줄 명령이 아니다. 셸 판정은 pick 과 같은 SHELLS 다.
+  function oneLine(lang, text) {
+    const l = normLang(lang);
+    if (SHELLS.indexOf(l) < 0) return null;
+    const lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (lines.length !== 1) return null;
+    const one = lines[0].trim();
+    if (one.startsWith("#") || /^\$\s*$/.test(one) || continues(one, l === "pwsh" || l === "powershell" ? "`" : "\\")) return null;
+    return one;
+  }
+  // armDraft 는 복사 단추가 달린 pre 하나에 초안 단추를 맞춘다 — 걸려 있고 명령을 고른 블록이면 달고(멱등 — 발표 안 덱·노트도 같다, 5차), 아니면 뗀다.
+  function armDraft(pre) {
+    const has = ownButton(pre, DRAFT);
+    const want = !!drafter && draftPlan(pre) !== null;
+    if (want && !has) {
+      const b = root.document.createElement("button");
+      b.type = "button";
+      b.classList.add(DRAFT);
+      b.setAttribute("aria-label", DRAFT_LABEL);
+      b.title = DRAFT_LABEL;
+      b.innerHTML = SVG_TERM;
+      pre.appendChild(b);
+    } else if (!want && has) has.parentNode.removeChild(has);
+  }
+  // syncDraft 는 문서에 이미 단 복사 단추 곁의 초안 단추를 지금 걸림 상태에 맞춘다(setDraft 가 부른다).
+  function syncDraft() {
+    const doc = root.document;
+    if (!doc || !doc.body || !doc.body.querySelectorAll) return;
+    for (const pre of doc.body.querySelectorAll("pre")) {
+      if (ownButton(pre)) armDraft(pre);
+      else { const d = ownButton(pre, DRAFT); if (d) d.parentNode.removeChild(d); }
+    }
+  }
+  // drafter 는 호스트의 초안 함수다(setDraft). 스크립트를 싣는 순간부터 받고, 쪽 나눔·다시 그리기와 상관없이 남는다
+  let drafter = null;
+  function setDraft(fn) { drafter = typeof fn === "function" ? fn : null; syncDraft(); }
+  // draftable 은 지금 초안 단추 b 로 넘길 수 있는가다 — 걸려 있고, 복사 단추의 자격(copyable — 지금 화면에서 조작할 수 있는 단추)이 있고,
+  // 청중 화면(#present.pr-audience — 덱 사본의 단추는 숨고 click 은 present.js 가 먹는다)이 아니다.
+  function draftable(b) {
+    if (!drafter || !copyable(b)) return false;
+    const pr = b.closest("#present");
+    return !(pr && pr.classList.contains("pr-audience"));
+  }
+  // draftOf 는 t 가 든, 지금 넘길 수 있는 초안 단추다.
+  function draftOf(t) {
+    if (t && t.nodeType === 3) t = t.parentNode;
+    const b = t && t.closest ? t.closest("button." + DRAFT) : null;
+    return b && draftable(b) ? b : null;
+  }
+  let draftSeq = 0; // 초안 요청 번호 — 최신 요청의 결과만 알린다(복사 요청 번호 seq 와 따로)
+  // draft 는 초안 단추 b 의 블록 명령을 drafter 에 곧바로 한 번 넘기고 알린다. 자격이 없으면 null, 아니면 Promise<bool>(성공을 알렸으면 true,
+  // 취소·실패이거나 더 새 요청이 있어 알리지 않았으면 false). 답이 정확히 "cancel" 이면 알리지 않고 단추를 원래대로 둔다(취소는 실패가 아니다 —
+  // 최신 요청일 때만, 그 단추의 앞 체크·× 표시도 거둔다). 단추에 포커스는 남기지 않는다.
+  function draft(b, deps) {
+    if (!draftable(b)) return null;
+    const fn = drafter, id = ++draftSeq, latest = () => id === draftSeq;
+    const toast = deps && typeof deps.toast === "function" ? deps.toast : () => {};
+    // 발표 안 단추면 결과를 그 발표의 상태 칸에도 알린다(복사와 같다 — 발표 중에는 토스트가 가려진다. 발표가 끝났으면 만들지 않는다)
+    const ctx = context(b), status = (msg, bad) => { const pr = liveRoot(ctx); if (pr) presentStatus(pr, msg, bad); };
+    let p;
+    try {
+      const t = draftPlan(b.closest("pre"));
+      if (t === null) throw new Error("고른 명령이 없다");
+      const r = fn(t);
+      p = Promise.resolve(r).then(ok => {
+        if (ok === CANCEL) return CANCEL;
+        if (ok !== true) throw new Error("앱이 거절했다");
+        return true;
+      });
+    } catch (err) { p = Promise.reject(err); }
+    if (b.blur) b.blur();
+    return p.then(v => {
+      if (!latest()) return false;
+      if (v === CANCEL) {
+        clearTimeout(b._itdaCodeCopyT);
+        b.innerHTML = SVG_TERM;
+        b.classList.remove("copied", "failed");
+        return false;
+      }
+      flash(b, false, SVG_TERM);
+      status(DMSG.ok, false);
+      toast(DMSG.ok);
+      return true;
+    }, () => {
+      if (!latest()) return false;
+      flash(b, true, SVG_TERM);
+      status(DMSG.fail, true);
+      toast(DMSG.fail);
+      return false;
+    });
   }
 
   // ---- 클립보드
@@ -305,13 +443,13 @@
   let writer = null;
   function setWriter(fn) { writer = typeof fn === "function" ? fn : null; }
 
-  // flash 는 단추 아이콘을 잠깐 체크(실패면 ×·failed 표지)로 바꾼다.
-  function flash(b, bad) {
+  // flash 는 단추 아이콘을 잠깐 체크(실패면 ×·failed 표지)로 바꾸고 FLASH_MS 뒤 제 아이콘(base — 없으면 복사 아이콘)으로 되돌린다.
+  function flash(b, bad, base) {
     clearTimeout(b._itdaCodeCopyT);
     b.innerHTML = bad ? SVG_FAIL : SVG_CHECK;
     b.classList.remove(bad ? "copied" : "failed");
     b.classList.add(bad ? "failed" : "copied");
-    b._itdaCodeCopyT = setTimeout(() => { b.innerHTML = SVG_COPY; b.classList.remove("copied", "failed"); }, FLASH_MS);
+    b._itdaCodeCopyT = setTimeout(() => { b.innerHTML = base || SVG_COPY; b.classList.remove("copied", "failed"); }, FLASH_MS);
   }
   // presentStatus 는 발표 root pr(#present — 복사를 시작할 때 잡아 둔 것)의 상태 칸에 글을 잠깐 보인다 — 발표 중에는 토스트가 가려진다.
   function presentStatus(pr, msg, bad) {
@@ -461,9 +599,12 @@
       if (press && (e.pointerId === press.id || (e.isPrimary !== false && e.pointerType === press.type))) endPress();
       if (!press && e.isPrimary !== false) clearEat(); // 새 주 누르기 — 앞 누르기의 click 먹기 표지를 내린다
     }
+    // 초안 단추의 누르기는 전파만 막는다 — 길게 누르기·메뉴 막기는 없다. 발표 안 mousedown 은 복사 단추처럼 발표 root 까지 보낸다(아래·머리 주석 「누름」)
+    const dr = draftOf(e.target);
+    if (dr) { if (!(e.type === "mousedown" && dr.closest("#present"))) e.stopPropagation(); return; }
     const b = btnOf(e.target);
     if (!b) return;
-    // 발표 안 mousedown 은 발표 root(onMouse — lbEat 내리기 뒤 .itda-codecopy 거르기)까지 보낸다(머리 주석 「누름」)
+    // 발표 안 mousedown 은 발표 root(onMouse — 뗀 지난 누르기의 깃발 eats 내리기 뒤 .itda-codecopy 거르기)까지 보낸다(머리 주석 「누름」)
     if (!(e.type === "mousedown" && b.closest("#present"))) e.stopPropagation();
     if (e.type === "contextmenu") {
       // 길게 누르기의 기본 메뉴는 이 단추의 터치·펜 누르기가 진행 중이거나 HELD_MS 안에 길게 누른 단추일 때만 막는다 — 마우스 오른쪽 클릭 메뉴는 그대로
@@ -514,12 +655,19 @@
     return true;
   }
 
-  // handler 는 위임 click 처리기다 — 문서(document)에 한 번 단다(share.js). d = { toast(글) }.
+  // handler 는 위임 click 처리기다 — 문서(document)에 한 번 단다(share.js). d = { toast(글) }. 초안 단추의 click 은 draft 로 간다(Alt 도 같다).
   // Alt+누르기는 블록 전체, 아니면 pick 규칙. 길게 누르기로 이미 복사한 단추의 포인터 click 은 먹는다(키보드·접근성 활성화 — detail 0 — 는 복사한다).
   function handler(d) {
     deps = d || null;
     if (root.document) guard(root.document);
     return function (e) {
+      const dr = draftOf(e.target);
+      if (dr) {
+        if (e.preventDefault) e.preventDefault();
+        e.stopPropagation();
+        draft(dr, d);
+        return;
+      }
       const b = btnOf(e.target);
       if (!b) return;
       if (e.preventDefault) e.preventDefault();
@@ -532,5 +680,6 @@
   if (root.document) guard(root.document);
 
   root.ItdaCodeCopy = { BTN, STATUS, SHELLS, LONG_MS, MSG, SVG_COPY, SVG_CHECK, SVG_FAIL, presentStatus, normLang, isShell, countLines, continues, pick,
-    contentText, sameBlock, chain, scopeOf, noteOf, pieces, blockText, langOf, copyPlan, arm, write, legacyCopy, flash, connected, copyable, focusHost, context, copy, guard, handler, setWriter, HELD };
+    contentText, sameBlock, chain, scopeOf, noteOf, pieces, blockText, langOf, copyPlan, arm, write, legacyCopy, flash, connected, copyable, focusHost, context, copy, guard, handler, setWriter, HELD,
+    DRAFT, DMSG, CANCEL, SVG_TERM, setDraft, draftable, draft, oneLine };
 })(typeof window !== "undefined" ? window : globalThis);
