@@ -136,9 +136,12 @@ const settle = () => new Promise(r => setImmediate(r));
 const touch = { pointerType: "touch", pointerId: 7, buttons: 1 };
 const NOTE = '<pre><code class="language-console">$ note\n</code></pre>';
 
-function open(notes) {
+// setup(w) 은 쪽에 단추를 달기 전에 부른다(호스트가 스크립트를 싣자마자 거는 setDraft 등)
+function open(notes, setup) {
   const w = world();
+  if (setup) setup(w);
   const pages = [slide([pre("language-console", "$ A\noutput A\n")]), slide([pre("language-console", "$ B\n")]), slide([])];
+  w.pages = pages;
   for (const p of pages) w.C.arm(p); // 문서 화면에서 단 단추가 발표 사본에 따라온다
   w.H.start({ pages, notes: notes || [NOTE, NOTE, ""], index: 0, ratio: "16:9", onExit() {} });
   w.root = w.body.kids.find(k => k.id === "present");
@@ -648,6 +651,106 @@ function longPress(w, b) { dispatch(w, b, "pointerdown", touch); runTimers(); } 
     dispatch(w, b, "click", at);
     await settle();
     ok("앱 쓰기·탭: 명령만 앱으로 한 번·상태 칸 「복사했습니다」·넘김 없음", JSON.stringify(got) === JSON.stringify(["A"]) && w.status().textContent === "복사했습니다" && w.P.idx === 0, got);
+    w.H.stop();
+  }
+
+  // ---- 7. 터미널에 입력(setDraft — itda-doc#168). 5차(사용자 결정 2026-12-03): 발표 기기의 덱·노트에도 단다 — 덱 사본에는 문서 쪽 단추가
+  // 따라오고 노트 칸은 present.js arm 이 단다. 누르기는 장 넘김·판서·가장자리 넘김으로 새지 않고, 결과는 발표 상태 칸에도 보인다.
+  // 자격은 복사 단추와 같다(지난 장·검은 화면의 덱은 아니다, 검은 화면 위 노트는 쓴다). 청중 화면에서는 넘기지 않는다. 가려진 원문 단추도 넘기지 않는다
+  const dbtn = (w, i) => w.P.slides[i].querySelector("button.itda-codedraft");
+  const dnbtn = w => w.root.querySelector(".pr-notes-body").querySelector("button.itda-codedraft");
+  const at7 = { clientX: 1256, clientY: 96 };
+  const tap = (w, b, kind) => { // 터치·펜 탭 — 가장자리 띠 안(오른쪽 끝)에서 누르고 떼고, 호환 mousedown·click 까지
+    b.getBoundingClientRect = () => ({ left: 1196, top: 80, right: 1228, bottom: 112, width: 32, height: 32 });
+    dispatch(w, b, "pointerdown", Object.assign({}, kind, at7));
+    dispatch(w, b, "pointerup", Object.assign({}, kind, at7, { buttons: 0 }));
+    dispatch(w, b, "mousedown", Object.assign({ buttons: 1 }, at7));
+    return dispatch(w, b, "click", at7);
+  };
+  {
+    const got = [];
+    const w = open(null, w => w.C.setDraft(t => { got.push(t); return true; }));
+    ok("초안 발표: 덱 사본(명령 블록 장)·노트 칸에 초안 단추가 있다(복사 단추 옆)",
+      !!dbtn(w, 0) && !!dbtn(w, 1) && !!dnbtn(w) && !!w.btn(0) && !!w.nbtn());
+    const src = w.pages[0].querySelector("button.itda-codedraft");
+    w.body.appendChild(w.pages[0]); // 원문 쪽이 문서에 붙어 있다(가려졌을 뿐)
+    dispatch(w, src, "click");
+    await settle();
+    eq("초안 발표: 발표 중 가려진 원문 단추는 넘기지 않는다", got, []);
+    w.H.stop();
+  }
+  for (const [name, kind, tool] of [["손가락", touch, ""], ["펜", { pointerType: "pen", pointerId: 9, buttons: 1 }, ""], ["손가락·레이저", touch, "laser"], ["펜·펜 도구(펜만 판서)", { pointerType: "pen", pointerId: 9, buttons: 1 }, "pen"]]) {
+    const got = [];
+    const w = open(null, w => w.C.setDraft(t => { got.push(t); return true; }));
+    if (tool === "pen") w.H.setPenOnly(true);
+    if (tool) w.H.ink().setTool(tool);
+    const b = dbtn(w, 0);
+    const c = tap(w, b, kind);
+    await settle(); await settle();
+    const st = w.status();
+    ok(`초안 발표 탭 ${name}: 지금 장 명령 한 번·체크 아이콘·상태 칸 「터미널에 입력했습니다」·넘김 없음·복사 없음`,
+      JSON.stringify(got) === JSON.stringify(["A"]) && b.classList.contains("copied") && !!st && st.textContent === "터미널에 입력했습니다" && w.P.idx === 0 && w.copied.length === 0 && c.defaultPrevented,
+      { got, st: st && st.textContent, idx: w.P.idx, copied: w.copied });
+    w.H.stop();
+  }
+  {
+    const got = [];
+    let ret = true;
+    const w = open(null, w => w.C.setDraft(t => { got.push(t); return ret; }));
+    const b0 = dbtn(w, 0);
+    w.H.next();
+    runTimers();
+    dispatch(w, b0, "click");
+    await settle(); await settle();
+    eq("초안 발표: 지난 장 단추는 넘기지 않는다(DOM 에 남아 있어도)", got, []);
+    dispatch(w, dbtn(w, 1), "click");
+    await settle(); await settle();
+    eq("초안 발표: 새 지금 장 단추는 그 장 명령", got, ["B"]);
+    w.H.setNotes(true);
+    ok("초안 발표: 장을 넘겨 다시 만든 노트 칸에도 단다", !!dnbtn(w));
+    dispatch(w, dnbtn(w), "click");
+    await settle(); await settle();
+    eq("초안 발표: 열린 노트 칸 단추는 노트 명령", got, ["B", "note"]);
+    w.H.setNotes(false);
+    dispatch(w, dnbtn(w), "click");
+    await settle(); await settle();
+    eq("초안 발표: 접은 노트 칸 단추는 넘기지 않는다", got, ["B", "note"]);
+    ret = false;
+    dispatch(w, dbtn(w, 1), "click");
+    await settle(); await settle();
+    ok("초안 발표: 실패는 상태 칸에 실패 글(bad)", w.status().textContent === "터미널에 입력하지 못했습니다 — 앱이 거절했습니다" && w.status().classList.contains("bad"), w.status().textContent);
+    w.H.setBlack(true);
+    const idx = w.P.idx;
+    ret = true;
+    got.length = 0;
+    dispatch(w, dbtn(w, idx), "pointerdown", { buttons: 1 });
+    dispatch(w, dbtn(w, idx), "mousedown", { buttons: 1 });
+    dispatch(w, dbtn(w, idx), "pointerup", {});
+    dispatch(w, dbtn(w, idx), "click");
+    await settle(); await settle();
+    eq("초안 발표: 검은 화면의 덱 단추는 넘기지 않는다", got, []);
+    w.H.setNotes(true);
+    dispatch(w, dnbtn(w), "click");
+    await settle(); await settle();
+    eq("초안 발표: 검은 화면 위 열린 노트 단추는 넘긴다", got, ["note"]);
+    w.H.setBlack(false);
+    w.C.setDraft(null);
+    ok("초안 발표: setDraft 를 풀면 덱·노트 단추를 뗀다(복사 단추는 남는다)", !dbtn(w, 0) && !dbtn(w, 1) && !dnbtn(w) && !!w.btn(0) && !!w.nbtn());
+    w.H.stop();
+  }
+  {
+    // 청중 화면(같은 문서에서 연 따라가기 — 앱의 AudienceSurface 는 setDraft 를 걸지 않는다): 덱 사본에 단추가 따라와도 넘기지 않는다
+    const w = world(), got = [];
+    w.C.setDraft(t => { got.push(t); return true; });
+    const pages = [slide([pre("language-console", "$ A\n")])];
+    for (const p of pages) w.C.arm(p);
+    w.H.start({ pages, notes: [""], index: 0, ratio: "16:9", audience: true, onExit() {} });
+    const root = w.body.kids.find(k => k.id === "present");
+    const b = w.P.slides[0].querySelector("button.itda-codedraft");
+    ok("초안 청중: 단추가 있어도(present.css 가 숨긴다) 자격이 없다", !!b && w.C.draftable(b) === false);
+    dispatch(w, b, "click");
+    await settle(); await settle();
+    ok("초안 청중: 넘기지도 상태 칸을 만들지도 않는다", got.length === 0 && !root.kids.some(k => k.classList.contains("itda-codecopy-status")), got);
     w.H.stop();
   }
 

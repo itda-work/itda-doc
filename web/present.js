@@ -207,7 +207,7 @@
   // 가장자리 넘김(머리 주석 「조작」 누르기): 폭 = 무대 너비 × EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다. present.css 의 .pr-edge 폭(clamp)과 같은 값이다
   const EDGE_FRAC = 0.07, EDGE_MIN = 48, EDGE_MAX = 96; // 본문 왼쪽 여백(기본 테마 슬라이드 너비의 약 7.7%)에 들지 않게
   // 슬라이드 누르기가 아닌 부품(onMouse 가 먼저 빼고, edgeHover 도 이 위에서는 가장자리를 진하게 하지 않는다)
-  const NOT_STAGE = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .itda-codecopy, .itda-codetitle";
+  const NOT_STAGE = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .itda-codecopy, .itda-codedraft, .itda-codetitle";
   const OVERLAY = "[data-pr-overlay]", OVERLAY_HIDDEN = "pr-overlay-hidden"; // 겹침 층 표지·가림 클래스(머리 주석 「호스트 계약」)
   const inOverlay = t => !!(t && t.closest && t.closest(OVERLAY));
   // 포커스를 받을 수 있는 것 — 청중 열기에서 덱 사본의 이것들을 포커스 차례에서 뺀다(startAudience)
@@ -323,7 +323,7 @@
       for (const x of c.querySelectorAll(".src-active, .chart-wait, .chart-play")) x.classList.remove("src-active", "chart-wait", "chart-play");
       for (const x of c.querySelectorAll("[id]")) x.removeAttribute("id"); // 미리보기와 id 가 겹치지 않게
       // 미리보기의 읽기 전용 판서 층(ink.js preview)은 따라오지 않는다: 발표는 같은 판서를 자기 층(attachInk)에 그리므로, 따라오면 두 겹이 되고
-      // 지우개·되돌리기·전부 지우기가 복제된 층을 지우지 못한다
+      // 지우개·되돌리기·전부 지우기가 복제된 층을 지우지 못한다. 코드 복사·터미널에 입력 단추(codecopy.js)는 따라와 덱에서도 쓴다
       for (const x of c.querySelectorAll(".ink-preview")) x.remove();
       plainTerms(c);
       c.classList.add("pr-slide");
@@ -707,7 +707,7 @@
   // 돋보기 배율(보이는 크기의 몇 배) · 창 가운데가 누른 자리보다 위에 오는 거리(반지름의 몇 배 — 누른 자리는 창 안 가운데 조금 아래. 지름 220 이면 33px)
   const LOUPE_MAG = 2, LOUPE_LIFT = 0.3;
   // 확대 입력을 받지 않는 자리 — onMouse 의 제외 목록에 한눈에 보기·크게 보기·원래 크기 단추를 더한 것. 그 밖(슬라이드와 둘레 여백)에서 시작한 것만 받는다
-  const Z_BLOCKED = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .pr-grid, .pr-lightbox, .itda-codecopy, .itda-codetitle";
+  const Z_BLOCKED = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-zoom-reset, .pr-grid, .pr-lightbox, .itda-codecopy, .itda-codedraft, .itda-codetitle";
   const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   let stageBox = null, zoomBtn = null;
@@ -981,7 +981,7 @@
     const pg = P.slides[i], c = pg.querySelector(LOUPE_MEDIA) ? copyStill(pg) : pg.cloneNode(true);
     c.classList.remove("pr-out", "pr-in", "pr-back");
     c.classList.add("pr-cur");
-    for (const x of c.querySelectorAll(".ink-live, .ink-laser-page, .itda-section-ask, .itda-codecopy")) x.remove();
+    for (const x of c.querySelectorAll(".ink-live, .ink-laser-page, .itda-section-ask, .itda-codecopy, .itda-codedraft")) x.remove();
     for (const x of c.querySelectorAll(".chart-play, .chart-wait")) x.classList.remove("chart-play", "chart-wait");
     for (const x of c.querySelectorAll("[id]")) x.removeAttribute("id");
     for (const x of c.querySelectorAll(FOCUSABLE)) x.setAttribute("tabindex", "-1");
@@ -1056,8 +1056,8 @@
 
   // ---- 다음 장 미리보기(머리 주석 「발표자 보조」). 칸은 노트 칸 안(머리 아래)에 늘 만들고, 보이기는 pr-next-on(present.css)이다.
   // 상자는 한눈에 보기 썸네일(.pr-thumb)과 같은 규칙으로 사본을 그린다 — 덱 밖이라 쪽 크기 변수를 상자에 건다(한눈에 보기 칸과 같다).
-  // 사본에서 떼는 것: 판서 층(발표자의 판서를 미리보기에 넣지 않는다)·섹션 묻기 단추·코드 복사 단추(입력 부품)
-  const NEXT_DROP = ".ink-hl, .ink-pen, .ink-live, .ink-laser-page, .ink-preview, .itda-section-ask, .itda-codecopy";
+  // 사본에서 떼는 것: 판서 층(발표자의 판서를 미리보기에 넣지 않는다)·섹션 묻기 단추·코드 복사·터미널에 입력 단추(입력 부품)
+  const NEXT_DROP = ".ink-hl, .ink-pen, .ink-live, .ink-laser-page, .ink-preview, .itda-section-ask, .itda-codecopy, .itda-codedraft";
   // 장을 넘어 이어지는 CSS 카운터 — 이름과 그 카운터를 올리는 요소의 선택자. base.css 의 증가 규칙과 정확히 같은 선택자다:
   //   fig ← `.page-body figcaption::before { counter-increment: fig }`(base.css 388 부근), tbl ← `.page-body caption::before { counter-increment: tbl }`(678 부근).
   //   둘의 시작은 `.pages { counter-reset: fig tbl }`(384 부근 — 덱 .pr-deck.pages 가 이것을 받는다). base.css 의 다른 카운터(list-item)는 목록마다 새로

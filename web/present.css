@@ -17,6 +17,8 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 검은 화면 동안 덱 안 복사 단추도 숨긴다 — 덮개(.pr-black)는 누르기를 통과시키므로 단추가 남으면 가려진 코드를 복사한다. 그 자리 누르기는 발표의 「다음」이다.
    덮개 위에 따로 보이는 노트 칸의 단추는 그대로다(itda-doc#160) */
 #present.pr-black-on .pr-deck .itda-codecopy { display: none !important; }
+/* 터미널에 입력 단추(codecopy.js setDraft — itda-doc#168 5차)도 복사 단추와 같다: 청중 화면·검은 화면의 덱에서는 숨기고, 노트 칸의 것은 그대로 */
+#present.pr-audience .pr-deck .itda-codedraft, #present.pr-black-on .pr-deck .itda-codedraft { display: none !important; }
 /* 코드 복사 알림(itda-doc#160 — codecopy.js presentStatus): 발표 중에는 body 의 토스트가 가려지므로 #present 안 상태 칸에 같은 글을 잠깐 보인다.
    누르기를 가리지 않는다(pointer-events: none). 청중 화면에는 만들지 않는다 */
 #present .itda-codecopy-status { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 60; max-width: 80vw;
@@ -130,7 +132,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-edge-next { right: 0; }
 #present.pr-edge-at-prev:not(.pr-idle) .pr-edge-prev, #present.pr-edge-at-next:not(.pr-idle) .pr-edge-next { opacity: 0.4; }
 #present:is(.pr-edge-at-prev, .pr-edge-at-next):not(.pr-idle, .pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on, .pr-zoom-on) .pr-stage
-  :not(.itda-codecopy, .itda-codecopy *, .itda-codetitle, .itda-codetitle *) { cursor: default; }
+  :not(.itda-codecopy, .itda-codecopy *, .itda-codedraft, .itda-codedraft *, .itda-codetitle, .itda-codetitle *) { cursor: default; }
 #present.pr-idle .pr-edge { opacity: 0; cursor: none; }
 #present:is(.pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on) .pr-edge { display: none; }
 /* 아래: 진행 막대·번호·경과 시간·조작 안내. 마우스를 가만히 두면 숨는다. */

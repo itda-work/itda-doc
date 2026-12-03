@@ -21,20 +21,21 @@ function ok(name, cond, detail) {
 }
 const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), { got, want });
 
-// ---- 가짜 DOM(필요한 만큼). 선택자는 쉼표 목록의 단순 선택자 — 태그·.클래스·#id·태그.클래스
+// ---- 가짜 DOM(필요한 만큼). 선택자는 쉼표 목록의 단순 선택자 — 태그·.클래스·#id·태그.클래스·[속성](있음만)
 class Text {
   constructor(t) { this.nodeType = 3; this.data = t; this.parentNode = null; }
   get textContent() { return this.data; }
 }
 function simple(e, s) {
   s = s.trim();
-  const m = /^([a-z]*)((?:[.#][\w-]+)*)$/i.exec(s);
+  const m = /^([a-z]*)((?:[.#][\w-]+)*)((?:\[[\w-]+\])*)$/i.exec(s);
   if (!m) throw new Error("모르는 선택자 " + s);
   if (m[1] && e.tagName !== m[1].toUpperCase()) return false;
   for (const p of m[2].match(/[.#][\w-]+/g) || []) {
     if (p[0] === "." && !e.classList.contains(p.slice(1))) return false;
     if (p[0] === "#" && e.getAttribute("id") !== p.slice(1)) return false;
   }
+  for (const a of m[3].match(/[\w-]+/g) || []) if (e.getAttribute(a) === null) return false;
   return true;
 }
 const matches = (e, sel) => sel.split(",").some(s => simple(e, s));
@@ -1017,6 +1018,340 @@ function rig(clip = "api") {
     R2.dispatch("click", b2);
     await R2.settle(); await R2.settle();
     eq("동결된 Error 로 거절한 쓰기: 「앱이 거절」", R2.toasts, [app]);
+  }
+
+  // ---- 터미널에 입력(setDraft — itda-doc#168, 3차에서 「터미널 초안에 담기」 를 바꿈): 건 호스트만, 명령을 고른 블록에만, 걸기·풀기 즉시, 끝 줄바꿈 없는 고른 명령,
+  // true·Promise true 만 성공, 최신 요청만 알림, 발표 중 없음, 누르기가 복사·넘김으로 새지 않음, 쪽 나눔 조각
+  {
+    const R = rig("api");
+    const D = pre => pre.children.find(c => c.tagName === "BUTTON" && c.classList.contains("itda-codedraft")) || null;
+    const mk = (cls, t) => { const p = h(R.doc, "pre", {}, h(R.doc, "code", { class: cls }, t)); R.doc.body.appendChild(p); return p; };
+    const cmd = mk("language-console", "$ ls\nout\n");
+    const cont = mk("language-bash", "$ docker run \\\n  -p 80:80 \\\n  nginx\n$ ls\n");
+    const bare = mk("language-bash", "npm install\nnpm test\n"); // 프롬프트 없는 여러 줄 셸 블록
+    const py = mk("language-python", "$ ls\nprint(1)\n");     // 셸이 아닌 블록
+    const empty = mk("language-console", "$ \nout\n");         // 빈 프롬프트뿐
+    R.C.arm(R.doc.body);
+    ok("초안: setDraft 없으면 단추가 없다", [cmd, cont, bare, py, empty].every(p => !D(p)));
+    const got = [];
+    let ret = true;
+    const F = t => { got.push(t); return typeof ret === "function" ? ret() : ret; };
+    R.C.setDraft(F);
+    eq("초안: 걸면 이미 그린 블록 가운데 명령을 고른 블록에만 곧바로 단다(프롬프트 없는 여러 줄·셸 아님·빈 프롬프트 없음)",
+      [cmd, cont, bare, py, empty].map(p => !!D(p)), [true, true, false, false, false]);
+    const db = D(cmd);
+    ok("초안: button.itda-codedraft type=button aria-label·title 「터미널에 입력」, 글자 없이 터미널 SVG",
+      db.type === "button" && db.getAttribute("aria-label") === "터미널에 입력" && db.title === "터미널에 입력" && db.innerHTML === R.C.SVG_TERM && db.textContent === "");
+    ok("초안: 복사 단추는 그대로 하나", cmd.children.filter(c => c.tagName === "BUTTON" && c.classList.contains("itda-codecopy")).length === 1);
+    eq("초안: code 글자는 더럽히지 않는다", cmd.querySelector("code").textContent, "$ ls\nout\n");
+    R.C.arm(R.doc.body);
+    R.C.setDraft(F);
+    eq("초안: 다시 arm·같은 함수로 다시 걸어도 단추는 하나(멱등)", cmd.children.filter(c => c.classList.contains("itda-codedraft")).length, 1);
+    const later = mk("language-console", "$ pwd\n");
+    R.C.arm(R.doc.body);
+    ok("초안: 걸린 뒤 새로 arm 한 블록에도 단다", !!D(later));
+    R.C.setDraft(null);
+    ok("초안: setDraft(null) 이면 곧바로 모두 뗀다", [cmd, cont, later].every(p => !D(p)));
+    R.C.setDraft("아님");
+    ok("초안: 함수가 아니면 걸리지 않는다", !D(cmd));
+    R.C.setDraft(F);
+    const reset = () => { got.length = 0; R.toasts.length = 0; R.doc.copied.length = 0; R.tick(2000); };
+    // 넘기는 글
+    let ev = R.dispatch("click", D(cmd));
+    await R.settle();
+    eq("초안 click: 끝 줄바꿈 없는 고른 명령 한 번·「터미널에 입력했습니다」·클립보드는 건드리지 않는다",
+      [got, R.toasts, R.doc.copied], [["ls"], ["터미널에 입력했습니다"], []]);
+    ok("초안 click: 기본 동작·전파를 막고 포커스를 남기지 않는다", ev.prevented && ev.stopped && D(cmd).blurs >= 1);
+    ok("초안 click: 잠깐 체크 아이콘 → 1.5초 뒤 터미널 아이콘", D(cmd).innerHTML === R.C.SVG_CHECK && D(cmd).classList.contains("copied") &&
+      (R.tick(1500), D(cmd).innerHTML === R.C.SVG_TERM && !D(cmd).classList.contains("copied")));
+    eq("초안: 넘긴 글이 copyPlan(pre, false) 고른 명령과 같다", got[0], R.C.copyPlan(cmd, false).text);
+    reset();
+    R.dispatch("click", D(cont));
+    await R.settle();
+    eq("초안 click: 이음·여러 명령은 줄바꿈이 든 글 그대로", got, ["docker run \\\n  -p 80:80 \\\n  nginx\nls"]);
+    reset();
+    R.dispatch("click", D(cmd), { altKey: true });
+    await R.settle();
+    eq("초안 Alt+click: 뜻이 없다 — 같은 고른 명령", [got, R.toasts], [["ls"], ["터미널에 입력했습니다"]]);
+    reset();
+    // 길게 누르기는 뜻이 없다 — 문턱이 지나도 넘기지 않고 복사도 하지 않는다
+    const t7 = { pointerType: "touch", pointerId: 7, clientX: 0, clientY: 0 };
+    R.dispatch("pointerdown", D(cmd), t7);
+    R.tick(800);
+    R.dispatch("pointerup", D(cmd), t7);
+    await R.settle();
+    eq("초안 길게 누르기: 문턱에서도 뗄 때도 넘기거나 복사하지 않는다", [got, R.doc.copied, R.toasts], [[], [], []]);
+    reset();
+    // 성공·실패
+    const fail = "터미널에 입력하지 못했습니다 — 앱이 거절했습니다";
+    for (const [name, r, good] of [["true", true, true], ["Promise true", () => Promise.resolve(true), true], ["false", false, false],
+      ["Promise false", () => Promise.resolve(false), false], ["throw", () => { throw new Error("x"); }, false],
+      ["reject", () => Promise.reject(new Error("x")), false], ["undefined", () => undefined, false], ["1(참 같은 값)", 1, false]]) {
+      ret = r;
+      R.dispatch("click", D(cmd));
+      await R.settle(); await R.settle();
+      ok("초안 결과(" + name + "): " + (good ? "성공 문구·체크" : "실패 문구·× 아이콘"),
+        R.toasts.join() === (good ? "터미널에 입력했습니다" : fail) && D(cmd).classList.contains(good ? "copied" : "failed") &&
+        D(cmd).innerHTML === (good ? R.C.SVG_CHECK : R.C.SVG_FAIL) && got.length === 1 && R.doc.copied.length === 0, [R.toasts, got]);
+      reset();
+    }
+    // 3차(사용자 결정 2026-12-03 — 앱 확인 대화상자): 정확히 "cancel" 이면 알림 없이 단추를 원래대로. 비슷한 글은 실패다
+    for (const [name, r] of [["cancel", "cancel"], ["Promise cancel", () => Promise.resolve("cancel")]]) {
+      ret = r;
+      R.dispatch("click", D(cmd));
+      await R.settle(); await R.settle();
+      ok("초안 결과(" + name + "): 알림 없음·터미널 아이콘 그대로·체크도 × 도 아님",
+        R.toasts.length === 0 && D(cmd).innerHTML === R.C.SVG_TERM && !D(cmd).classList.contains("copied") && !D(cmd).classList.contains("failed") && got.length === 1, [R.toasts, got]);
+      reset();
+    }
+    for (const [name, r] of [["CANCEL", "CANCEL"], ["cancelled", "cancelled"], ["{ cancel }", { cancel: true }]]) {
+      ret = r;
+      R.dispatch("click", D(cmd));
+      await R.settle(); await R.settle();
+      ok("초안 결과(" + name + "): 정확히 \"cancel\" 이 아니면 실패", R.toasts.join() === fail && D(cmd).classList.contains("failed"), R.toasts);
+      reset();
+    }
+    // 실패 × 표시가 남은 단추를 다시 눌러 취소하면 × 를 거두고 원래대로(1.5초를 기다리지 않는다)
+    ret = false;
+    R.dispatch("click", D(cmd));
+    await R.settle(); await R.settle();
+    ret = "cancel";
+    R.dispatch("click", D(cmd));
+    await R.settle(); await R.settle();
+    ok("초안 취소: 앞 실패의 × 를 곧바로 거둔다(실패 알림은 앞 요청의 것 하나)",
+      R.toasts.join("|") === fail && D(cmd).innerHTML === R.C.SVG_TERM && !D(cmd).classList.contains("failed"), [R.toasts, D(cmd).innerHTML]);
+    R.tick(1500);
+    ok("초안 취소: 앞 실패의 되돌림 타이머가 남아 단추를 건드리지 않는다", D(cmd).innerHTML === R.C.SVG_TERM && !D(cmd).classList.contains("failed"));
+    reset();
+    {
+      // 최신만: 앞 요청이 늦게 성공해도 더 새 요청이 취소였으면 아무것도 알리지 않는다. 앞 요청이 늦게 취소해도 최신 성공의 체크는 그대로
+      const dq = [];
+      ret = () => new Promise(res => dq.push(res));
+      R.dispatch("click", D(cmd));
+      R.dispatch("click", D(cmd));
+      dq[1]("cancel");
+      await R.settle(); await R.settle();
+      dq[0](true);
+      await R.settle(); await R.settle();
+      ok("초안 취소 최신: 새 요청 취소 뒤 앞 요청의 늦은 성공은 알리지 않는다", R.toasts.length === 0 && D(cmd).innerHTML === R.C.SVG_TERM, R.toasts);
+      reset();
+      dq.length = 0;
+      R.dispatch("click", D(cmd));
+      R.dispatch("click", D(cmd));
+      dq[1](true);
+      await R.settle(); await R.settle();
+      dq[0]("cancel");
+      await R.settle(); await R.settle();
+      ok("초안 취소 최신: 앞 요청의 늦은 취소는 최신 성공의 체크를 거두지 않는다",
+        R.toasts.join() === "터미널에 입력했습니다" && D(cmd).innerHTML === R.C.SVG_CHECK && D(cmd).classList.contains("copied"), R.toasts);
+      reset();
+    }
+    // 연타·늦은 응답 — 요청마다 곧바로 부르고, 알림은 최신 요청 하나
+    const done = [];
+    ret = () => new Promise(res => done.push(res));
+    R.dispatch("click", D(cmd));
+    R.dispatch("click", D(cont));
+    eq("초안 연타: 앞 요청을 기다리지 않고 차례대로 부른다", got, ["ls", "docker run \\\n  -p 80:80 \\\n  nginx\nls"]);
+    done[1](true);
+    await R.settle(); await R.settle();
+    done[0](false);
+    await R.settle(); await R.settle();
+    ok("초안 늦은 응답: 앞 요청의 늦은 실패는 알리지 않는다(최신 성공 하나·앞 단추 아이콘 그대로)",
+      R.toasts.join("|") === "터미널에 입력했습니다" && D(cont).classList.contains("copied") && !D(cmd).classList.contains("failed"), R.toasts);
+    reset();
+    done.length = 0;
+    R.dispatch("click", D(cmd));
+    R.dispatch("click", D(cont));
+    done[1](false);
+    await R.settle(); await R.settle();
+    done[0](true);
+    await R.settle(); await R.settle();
+    ok("초안 늦은 응답: 앞 요청의 늦은 성공도 알리지 않는다(최신 실패 하나)",
+      R.toasts.join("|") === "터미널에 입력하지 못했습니다 — 앱이 거절했습니다" && !D(cmd).classList.contains("copied"), R.toasts);
+    reset();
+    // 초안 요청 번호는 복사 요청 번호와 따로 — 초안을 눌러도 앞서 누른 복사의 알림은 남는다
+    ret = true;
+    R.dispatch("click", cmd.querySelector("button.itda-codecopy"));
+    R.dispatch("click", D(cmd));
+    await R.settle(); await R.settle();
+    eq("초안·복사 따로: 둘 다 알린다", R.toasts.slice().sort(), ["복사했습니다", "터미널에 입력했습니다"].sort());
+    reset();
+    // 누르기가 복사·넘김·판서로 새지 않는다
+    const seen = [];
+    // click 은 복사 단추처럼 문서 거품 단계의 위임 처리기가 받는다(발표의 click 은 present.js NOT_STAGE 가 거른다 — code_copy_present.cjs)
+    for (const t of ["pointerdown", "mousedown", "touchstart", "contextmenu"]) R.inner.push({ type: t, fn: () => seen.push(t) });
+    R.dispatch("pointerdown", D(cmd), { pointerType: "mouse", pointerId: 1, clientX: 0, clientY: 0 });
+    R.dispatch("mousedown", D(cmd));
+    R.dispatch("touchstart", D(cmd));
+    const cm = R.dispatch("contextmenu", D(cmd));
+    const ck = R.dispatch("click", D(cmd));
+    await R.settle();
+    eq("초안 누름: pointerdown·mousedown·touchstart·contextmenu 는 안쪽(발표·판서)으로 가지 않고, click 은 초안만(복사 없음)",
+      [seen, R.doc.copied, got, ck.stopped && ck.prevented], [[], [], ["ls"], true]);
+    ok("초안 누름: contextmenu 기본 메뉴는 막지 않는다(전파만)", cm.stopped && !cm.prevented);
+    R.inner.length = 0;
+    reset();
+    // 발표 중(body.presenting): 가려진 원문 단추는 눌러도 넘기지 않는다(복사 단추의 copyable 과 같다)
+    R.doc.body.classList.add("presenting");
+    ev = R.dispatch("click", D(cmd));
+    await R.settle();
+    eq("초안 발표 중: 가려진 원문 단추는 넘기지도 알리지도 않는다", [got, R.toasts], [[], []]);
+    // 5차(사용자 결정 2026-12-03): 발표 기기의 덱·노트(#present)에도 단다 — 복사 단추와 같은 자리·자격
+    const present = h(R.doc, "div", { id: "present", class: "pr-notes-on" });
+    const deckPre = h(R.doc, "pre", {}, h(R.doc, "code", { class: "language-console" }, "$ ls deck\n"));
+    const notePre = h(R.doc, "pre", {}, h(R.doc, "code", { class: "language-console" }, "$ ls note\n"));
+    const oldPre = h(R.doc, "pre", {}, h(R.doc, "code", { class: "language-console" }, "$ ls old\n"));
+    present.appendChild(h(R.doc, "div", { class: "pr-stage" }, h(R.doc, "div", { class: "pr-deck pages" },
+      h(R.doc, "div", { class: "page pr-slide pr-cur" }, deckPre), h(R.doc, "div", { class: "page pr-slide" }, oldPre))));
+    present.appendChild(h(R.doc, "div", { class: "pr-notes" }, h(R.doc, "div", { class: "pr-notes-body" }, notePre)));
+    R.doc.body.appendChild(present);
+    R.C.arm(present);
+    ok("초안 발표: #present 안 덱·노트에도 복사 단추 옆에 단다(arm)", !!D(deckPre) && !!D(notePre) && !!deckPre.querySelector("button.itda-codecopy") && !!notePre.querySelector("button.itda-codecopy"));
+    const pstatus = () => present.children.find(c => c.classList.contains("itda-codecopy-status")) || null;
+    R.dispatch("click", D(deckPre));
+    await R.settle(); await R.settle();
+    const ps = pstatus();
+    ok("초안 발표: 지금 장 덱 단추는 넘기고 토스트·발표 상태 칸에 「터미널에 입력했습니다」",
+      JSON.stringify(got) === JSON.stringify(["ls deck"]) && R.toasts.join() === "터미널에 입력했습니다" && !!ps && ps.textContent === "터미널에 입력했습니다" && D(deckPre).classList.contains("copied"),
+      [got, R.toasts, ps && ps.textContent]);
+    reset();
+    R.dispatch("click", D(notePre));
+    await R.settle(); await R.settle();
+    eq("초안 발표: 열린 노트 칸 단추도 넘긴다", got, ["ls note"]);
+    reset();
+    ret = false;
+    R.dispatch("click", D(deckPre));
+    await R.settle(); await R.settle();
+    ok("초안 발표: 실패는 상태 칸에 실패 글(bad)", pstatus().textContent === "터미널에 입력하지 못했습니다 — 앱이 거절했습니다" && pstatus().classList.contains("bad"), pstatus().textContent);
+    reset();
+    ret = "cancel";
+    pstatus().textContent = "";
+    R.dispatch("click", D(deckPre));
+    await R.settle(); await R.settle();
+    ok("초안 발표: 취소는 상태 칸·토스트에 알리지 않는다", pstatus().textContent === "" && R.toasts.length === 0, [pstatus().textContent, R.toasts]);
+    reset();
+    ret = true;
+    // 자격은 복사 단추와 같다: 지난 장·닫힌 노트·검은 화면의 덱·한눈에 보기·청중 화면이면 넘기지 않고, 누르기를 막지도 않는다(발표로 간다)
+    const cases5 = [
+      ["지난 장", D(oldPre), null],
+      ["닫힌 노트", D(notePre), "-pr-notes-on"],
+      ["검은 화면의 덱", D(deckPre), "pr-black-on"],
+      ["한눈에 보기의 덱", D(deckPre), "pr-grid-on"],
+      ["청중 화면의 덱", D(deckPre), "pr-audience"],
+    ];
+    for (const [name, b, cls] of cases5) {
+      if (cls && cls[0] === "-") present.classList.remove(cls.slice(1)); else if (cls) present.classList.add(cls);
+      const pd = R.dispatch("pointerdown", b, { pointerType: "mouse", pointerId: 1, clientX: 0, clientY: 0 });
+      const ck = R.dispatch("click", b);
+      await R.settle(); await R.settle();
+      ok("초안 발표(" + name + "): 넘기지 않고 누르기·click 을 막지 않는다", got.length === 0 && R.toasts.length === 0 && !pd.stopped && !ck.prevented, [got, R.toasts, pd.stopped, ck.prevented]);
+      if (cls && cls[0] === "-") present.classList.add(cls.slice(1)); else if (cls) present.classList.remove(cls);
+      reset();
+    }
+    present.classList.add("pr-black-on");
+    R.dispatch("click", D(notePre));
+    await R.settle(); await R.settle();
+    eq("초안 발표: 검은 화면 중 노트 칸 단추", got, ["ls note"]);
+    present.classList.remove("pr-black-on");
+    reset();
+    // 발표 안 mousedown 은 발표 root 까지 보낸다(복사 단추와 같다 — eats 내리기). 다른 누르기는 문서 붙잡기 단계에서 막는다
+    const md = R.dispatch("mousedown", D(deckPre));
+    const pd2 = R.dispatch("pointerdown", D(deckPre), { pointerType: "mouse", pointerId: 1, clientX: 0, clientY: 0 });
+    ok("초안 발표: 덱 단추 mousedown 은 막지 않고 pointerdown 은 막는다", !md.stopped && pd2.stopped, [md.stopped, pd2.stopped]);
+    // 걸지 않은 호스트에는 없다
+    R.C.setDraft(null);
+    ok("초안 발표: setDraft 를 풀면 덱·노트 단추도 뗀다", !D(deckPre) && !D(notePre) && !!deckPre.querySelector("button.itda-codecopy"));
+    R.C.setDraft(F);
+    ok("초안 발표: 다시 걸면 덱·노트에 다시 단다", !!D(deckPre) && !!D(notePre));
+    R.doc.body.removeChild(present);
+    R.doc.body.classList.remove("presenting");
+    R.dispatch("click", D(cmd));
+    await R.settle();
+    eq("초안: 발표가 끝나면 다시 넘긴다", got, ["ls"]);
+    reset();
+  }
+  {
+    // 쪽 나눔 조각 — 조각마다 단추가 있고 어느 조각에서 눌러도 모은 블록의 고른 명령. 노트 칸(문서 보기 .slide-note)도 같다
+    const R = rig("api");
+    const d = splitDoc(R.doc);
+    R.C.arm(R.doc.body);
+    const got = [];
+    R.C.setDraft(t => { got.push(t); return true; });
+    const D = pre => pre.children.find(c => c.classList.contains("itda-codedraft")) || null;
+    ok("초안 조각: 앞·뒷조각·노트 조각 모두 단추", !!(D(d.a) && D(d.b) && D(d.lone) && D(d.n1) && D(d.n2)));
+    R.dispatch("click", D(d.b));
+    R.dispatch("click", D(d.a));
+    R.dispatch("click", D(d.n2));
+    await R.settle();
+    eq("초안 조각: 뒷조각·앞조각 모두 이은 블록의 명령, 노트는 노트 안에서", got, ["make \\\n  all\nmake test", "make \\\n  all\nmake test", "note one\nnote two"]);
+    // 조각이 출력뿐인 뒷조각이어도 모은 블록에 명령이 있으면 단다
+    const R2 = rig("api");
+    const code = (t) => h(R2.doc, "code", { class: "language-console" }, t);
+    const a2 = h(R2.doc, "pre", { "data-body-line": "1" }, code("$ make\n"));
+    const b2 = h(R2.doc, "pre", { class: "cont", "data-body-line": "2" }, code("out only\n"));
+    R2.doc.body.appendChild(h(R2.doc, "div", { class: "pages" }, a2, b2));
+    R2.C.setDraft(() => true); // 걸고 나서 arm 해도 단다
+    R2.C.arm(R2.doc.body);
+    ok("초안 조각: 출력뿐인 뒷조각도 모은 블록에 명령이 있으면 단다", !!b2.children.find(c => c.classList.contains("itda-codedraft")));
+  }
+  {
+    // 2차(itda-doc#168 — 사용자 결정 2026-12-03): 프롬프트 없는 한 줄 셸 블록에도 단다. 넘기는 글은 그 한 줄(앞뒤 공백 뗌)
+    const R = rig("api");
+    const got = [];
+    R.C.setDraft(t => { got.push(t); return true; });
+    const D = pre => pre.children.find(c => c.tagName === "BUTTON" && c.classList.contains("itda-codedraft")) || null;
+    const mk = (lang, t) => { const p = h(R.doc, "pre", {}, h(R.doc, "code", { class: "language-" + lang }, t)); R.doc.body.appendChild(p); return p; };
+    for (const [name, lang, src, want] of [
+      ["한 줄 bash(깨지는 입력)", "bash", "ls -la\n", "ls -la"],
+      ["앞뒤 빈 줄·공백", "bash", "\n  \n  npm install  \n\n", "npm install"],
+      ["끝 줄바꿈 없음", "bash", "make", "make"],
+      ["CRLF", "bash", "\r\nls\r\n", "ls"],
+      ["console", "console", "uv run train.py\n", "uv run train.py"],
+      ["shell-session", "shell-session", "git status\n", "git status"],
+      ["sh", "sh", "echo hi\n", "echo hi"],
+      ["zsh", "zsh", "brew install jq\n", "brew install jq"],
+      ["pwsh 의 \\ 끝은 이음이 아님", "pwsh", "dir C:\\\n", "dir C:\\"],
+      ["\\\\(짝) 끝은 이음이 아님", "bash", "echo a\\\\\n", "echo a\\\\"],
+      ["$x 로 시작하는 한 줄", "bash", "$HOME/bin/run\n", "$HOME/bin/run"],
+      ["두 줄", "bash", "npm install\nnpm test\n", null],
+      ["빈 줄 낀 두 줄", "bash", "a\n\nb\n", null],
+      ["주석 + 명령", "bash", "# 설치\nnpm install\n", null],
+      ["주석 한 줄", "bash", "# 설치\n", null],
+      ["\\ 이음", "bash", "docker run \\\n  nginx\n", null],
+      ["\\ 로 끝나는 한 줄", "bash", "ls \\\n", null],
+      ["pwsh ` 이음 한 줄", "pwsh", "Get-ChildItem `\n", null],
+      ["빈 프롬프트만", "console", "$ \n", null],
+      ["빈 블록", "bash", "\n\n", null],
+      ["셸 아닌 한 줄(python)", "python", "print(1)\n", null],
+      ["언어 이름 shell 은 셸 판정 밖(SHELLS 그대로)", "shell", "ls\n", null],
+    ]) {
+      const p = mk(lang, src);
+      R.C.arm(R.doc.body);
+      got.length = 0;
+      if (D(p)) { R.dispatch("click", D(p)); await R.settle(); }
+      eq("초안 한 줄: " + name, [!!D(p), got[0] === undefined ? null : got[0]], [want !== null, want]);
+    }
+    eq("초안 한 줄: oneLine 순수 함수", [R.C.oneLine("bash", " ls \n"), R.C.oneLine("python", "ls\n"), R.C.oneLine("bash", "a\nb")], ["ls", null, null]);
+    // $ 프롬프트가 있는 블록은 지금 그대로 — 고른 명령(여러 줄이면 그대로)
+    const pr = mk("console", "$ ls\n$ pwd\nout\n");
+    R.C.arm(R.doc.body);
+    got.length = 0;
+    R.dispatch("click", D(pr));
+    await R.settle();
+    eq("초안 한 줄: $ 프롬프트 블록은 고른 명령 그대로(여러 줄)", got, ["ls\npwd"]);
+    // 쪽 나눔 조각 — 모은 블록 기준: 한 줄 블록은 잘리지 않지만, 두 조각을 모으면 두 줄이라 어느 조각에도 달지 않는다
+    const a = h(R.doc, "pre", { "data-body-line": "1" }, h(R.doc, "code", { class: "language-bash" }, "npm install\n"));
+    const b = h(R.doc, "pre", { class: "cont", "data-body-line": "2" }, h(R.doc, "code", { class: "language-bash" }, "npm test\n"));
+    R.doc.body.appendChild(h(R.doc, "div", { class: "pages" }, a, b));
+    R.C.arm(R.doc.body);
+    ok("초안 한 줄 조각: 모은 블록이 두 줄이면 앞·뒷조각 모두 없다", !D(a) && !D(b));
+    const a2 = h(R.doc, "pre", { "data-body-line": "1" }, h(R.doc, "code", { class: "language-bash" }, "ls\n"));
+    const b2 = h(R.doc, "pre", { class: "cont", "data-body-line": "2" }, h(R.doc, "code", { class: "language-bash" }, "\n"));
+    R.doc.body.appendChild(h(R.doc, "div", { class: "pages" }, a2, b2));
+    R.C.arm(R.doc.body);
+    got.length = 0;
+    if (D(b2)) { R.dispatch("click", D(b2)); await R.settle(); }
+    ok("초안 한 줄 조각: 뒤 빈 줄뿐인 뒷조각을 모아도 한 줄 — 두 조각 모두 달고 뒷조각에서도 그 줄", !!D(a2) && !!D(b2) && got.join() === "ls", got);
   }
 
   console.log("R160 CODECOPY DONE cases=" + cases + " failed=" + failed);

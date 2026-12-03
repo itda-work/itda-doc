@@ -146,10 +146,32 @@ body.look-slides #pages .page { border-radius: 2px; }
   .pr-notes-body pre button.itda-codecopy.copied { color: #8fdfb2; }
   .pr-notes-body pre button.itda-codecopy.failed { color: #ff9b9b; }
   .pr-static button.itda-codecopy, #side-thumbs button.itda-codecopy { display: none; }
+  /* 터미널에 입력(itda-doc#168 — codecopy.js setDraft 를 건 호스트만): 복사 단추 왼쪽 옆, 같은 모양. 터치 기기의 넓힌 누를 자리(::after 6px)가
+     겹치지 않게 10px 띄운다. 자리·숨김은 복사 단추와 같다 — 발표 덱·노트에도 보이고(5차), 썸네일·축소본에는 없다(청중·검은 화면은 present.css) */
+  button.itda-codedraft { position: absolute; top: 2px; right: 44px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
+    margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--code-title-fg, #596579); cursor: pointer;
+    opacity: .35; transition: opacity .12s; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button.itda-codedraft .ic { width: 16px; height: 16px; pointer-events: none; }
+  :where(.page-body, .sn-body, .pr-notes-body) pre:hover > button.itda-codedraft,
+  :where(.page-body, .sn-body, .pr-notes-body) pre:focus-within > button.itda-codedraft,
+  button.itda-codedraft:focus-visible, button.itda-codedraft.copied, button.itda-codedraft.failed { opacity: 1; }
+  button.itda-codedraft:hover { color: var(--ink, #23272f); background: color-mix(in srgb, currentColor 12%, transparent); }
+  button.itda-codedraft:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+  button.itda-codedraft.copied { color: #2563eb; }
+  button.itda-codedraft.failed { color: #c62828; }
+  .pr-notes-body pre button.itda-codedraft { color: #9aa3b0; }
+  .pr-notes-body pre button.itda-codedraft:hover { color: #e6e9ee; }
+  .pr-notes-body pre button.itda-codedraft:focus-visible { outline-color: #8db4ff; }
+  .pr-notes-body pre button.itda-codedraft.copied { color: #8fdfb2; }
+  .pr-notes-body pre button.itda-codedraft.failed { color: #ff9b9b; }
+  .pr-static button.itda-codedraft, #side-thumbs button.itda-codedraft { display: none; }
 }
 @media screen and (hover: none) {
   button.itda-codecopy { opacity: .8; }
   button.itda-codecopy::after { content: ""; position: absolute; inset: -6px; }
+  button.itda-codedraft { opacity: .8; }
+  button.itda-codedraft::after { content: ""; position: absolute; inset: -6px; }
 }
 
 /* ---- 메뉴·알림 */
@@ -185,6 +207,7 @@ body.dropping .viewer { outline: 3px dashed var(--ui-accent); outline-offset: -8
   :root:root:root { color-scheme: light; }
   html, body { height: auto; overflow: visible; background: #fff; display: block; }
   .bar, .sidebar, .toc-back, .toast, .stage, .menu, .warn-panel, .viewer-empty, .share-err, .follow-back, .paste-dlg, button.itda-codecopy { display: none !important; }
+  button.itda-codedraft { display: none !important; }
   .main, .viewer { display: block; overflow: visible; }
   .pages { display: block; padding: 0 !important; gap: 0; transform: none !important; margin: 0 !important; }
   .pages-box { width: auto !important; height: auto !important; overflow: visible !important; }

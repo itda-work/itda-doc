@@ -491,7 +491,7 @@ func TestPresentEdgeCSS(t *testing.T) {
 		"justify-content: center;\n  pointer-events: none;",
 		// 진해짐·화살표 커서는 present.js edgeHover 의 root 클래스로 한다
 		"#present.pr-edge-at-prev:not(.pr-idle) .pr-edge-prev, #present.pr-edge-at-next:not(.pr-idle) .pr-edge-next { opacity: 0.4; }",
-		"#present:is(.pr-edge-at-prev, .pr-edge-at-next):not(.pr-idle, .pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on, .pr-zoom-on) .pr-stage\n  :not(.itda-codecopy, .itda-codecopy *, .itda-codetitle, .itda-codetitle *) { cursor: default; }",
+		"#present:is(.pr-edge-at-prev, .pr-edge-at-next):not(.pr-idle, .pr-ink-on, .pr-black-on, .lb-on, .pr-grid-on, .pr-zoom-on) .pr-stage\n  :not(.itda-codecopy, .itda-codecopy *, .itda-codedraft, .itda-codedraft *, .itda-codetitle, .itda-codetitle *) { cursor: default; }",
 	} {
 		if !strings.Contains(string(css), w) {
 			t.Errorf("present.css 에 %q 가 없다", w)
