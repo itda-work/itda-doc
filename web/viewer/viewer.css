@@ -182,6 +182,65 @@ body.look-slides #pages .page { border-radius: 2px; }
 pre.has-dm .dm { -webkit-user-select: none; user-select: none; }
 pre code.language-console .hl-gp, pre code.language-shell-session .hl-gp { -webkit-user-select: none; user-select: none; }
 
+/* ---- 크게 보기(itda-doc#174 — lightbox.js, 데스크톱 itda-hyve app.css 의 같은 규칙을 옮김). 위 복사 단추처럼 창 틀 몫이라 자기 app.css·lightbox.js 를
+   내는 데스크톱 호스트에는 실리지 않는다. 쪽 안 이미지·표·그림을 어두운 바탕 위에 크게. 발표는 #present 안(노트·검은 화면·한눈에 보기보다 위),
+   공유 보기·웹 뷰어의 그림 크게 보기(share.js figTips)는 body 직계(창에 고정 — 아래 body > .lb). 열고 닫을 때 짧은 페이드(움직임 줄이기면 body 직계는 없앤다).
+   닫힌 동안은 visibility 로 숨겨 누르기를 받지 않는다. 넘치는 표는 이 안에서 굴린다(자식의 margin:auto — 가운데 맞춤이 넘칠 때 위·왼쪽이 잘리지 않게).
+   열림 표시(.lb-on)는 root(#present 또는 body)에 붙는다 — .lb-on > .lb 는 root 의 직계 .lb 만 고른다(body 의 .lb-on 이 발표 안 .lb 를 열지 않게).
+   원본과 다른 곳: 데스크톱 문서 창 미리보기 전용인 「크게 보기」 단추(.lb-btn)와 Wails 끌기 표지(--wails-draggable)는 옮기지 않았고, 돋보기 커서의 링크 제외에서
+   데스크톱 전용 앵커(#hyve-syntax:)의 예외는 뺐다. 바탕·글자 색은 원본부터 테마와 상관없는 고정 값이라 그대로다(캡션 글꼴만 이 파일의 --ui-font). */
+.lb { position: absolute; inset: 0; z-index: 10; display: flex; overflow: auto; background: rgba(0, 0, 0, 0.88); cursor: zoom-out;
+  opacity: 0; visibility: hidden; transition: opacity 0.16s ease, visibility 0s linear 0.16s; }
+/* 공유 보기: 창에 고정, 메뉴(40)·그림 설명 툴팁(share.css .fig-tip 44) 위 */
+body > .lb { position: fixed; z-index: 45; outline: none; }
+/* 공유 보기는 명시적으로만 닫는다(Esc·닫기 단추·바탕 누르기 — share.js figTips): 누르면 닫힌다는 돋보기 커서(zoom-out)를 쓰지 않는다. 복제본(그림·캡션 —
+   .lb 의 자식)은 카드 상자만 누르기를 받고 그 안쪽은 받지 않는다 — 카드 위 누르기의 대상이 카드가 되어 바탕(.lb 자신)과 가른다.
+   발표의 .lb(#present 안)는 그대로 — 아래 .lb > * 규칙·zoom-out 커서 */
+body > .lb { cursor: default; }
+body > .lb > * { pointer-events: auto; }
+body > .lb > * * { pointer-events: none; }
+.lb-on > .lb { opacity: 1; visibility: visible; transition: opacity 0.16s ease; }
+.lb > * { margin: auto; flex: none; pointer-events: none; } /* 복제본은 누르기를 받지 않는다(표 안 링크 등 — 발표는 누르기를 라이트박스가 받아 닫기만, itda-hyve#556 리뷰 R1-1). 휠은 라이트박스가 굴린다 */
+.lb .lb-img { display: block; max-width: none; max-height: none; object-fit: contain; }
+/* 그림 설명 캡션(lightbox.js opts.caption — itda-doc#121 공유 읽기 화면만): 그림 아래 가운데, 어두운 바탕 위 밝은 글자(테마와 상관없이).
+   줄바꿈 없는 긴 글도 폭 안에서 꺾는다. 그림과의 사이 10px 는 lightbox.js CAP_GAP 과 같다 */
+.lb .lb-fig { display: flex; flex-direction: column; align-items: center; }
+.lb .lb-cap { box-sizing: border-box; margin-top: 10px; padding: 0 8px; color: #f2f4f7; font: 15px/1.55 var(--ui-font, system-ui, sans-serif);
+  text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; overscroll-behavior: contain; flex: none; }
+/* 긴 캡션은 lightbox.js 가 건 max-height 안에서 굴린다 — 위 누르기 막음(body > .lb > * *)을 넘어 휠·끌기를 받는다(누르기는 바탕이 아니라 닫지 않는다) */
+body > .lb .lb-fig > .lb-cap { pointer-events: auto; }
+/* 표·그림은 쪽 껍데기(.page > .page-body 의 얕은 복제)에 든다 — 테마의 .page-body table 같은 규칙·쪽 변수가 그대로 걸린다.
+   쪽 상자의 고정 크기·잘라내기·절대 배치만 풀어 내용 크기의 카드로 만든다. 크기는 lightbox.js 가 zoom 으로 건다.
+   .lb 를 겹쳐 쓴 특이도(0,4,0)로 덱의 .pr-deck .page·.page.slide·base.css .page(0,1,0~0,2,0)의 절대 배치·크기를 이긴다. #present 한정 규칙
+   (#present .pr-deck .page 등 1,x,0)은 카드에 닿지 않는다 — 카드는 덱(.pr-deck) 밖이다 */
+.lb.lb .lb-page.lb-page { position: relative; left: auto; top: auto; width: auto; height: auto; overflow: visible; contain: none; visibility: visible;
+  padding: 14px 18px; border-radius: 4px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5); animation: none; }
+.lb.lb .lb-page.lb-page > .page-body { position: static; inset: auto; overflow: visible; display: block; box-sizing: content-box; }
+.lb.lb .lb-page.lb-page > .page-body > * { margin: 0; }
+/* 중간 부모 껍데기(lightbox.js shellsOf — 결재란·다단·상자 등): 서식(색·선·안쪽 여백·글자·display)은 두고 자리 잡기만 푼다 — 형제 없이 홀로
+   든 단(.column 의 flex·data-w 인라인 폭)이 표를 좁은 폭에 묶지 않게(인라인 폭을 넘으려고 !important) */
+.lb.lb .lb-page.lb-page .lb-shell { width: auto !important; min-width: 0 !important; max-width: none !important; height: auto !important;
+  flex: none !important; float: none !important; margin: 0 !important; }
+/* 표는 내용 너비로(테마의 width:100% 대신 — 좁은 표가 더 크게 보이게, 본문 너비가 상한), 그림은 lightbox.js 가 건 크기 그대로(테마의 최대 높이를 풀어) */
+.lb.lb .lb-page.lb-page table { width: auto; }
+.lb.lb .lb-page.lb-page svg { max-width: none; max-height: none; }
+#present.pr-idle .lb { cursor: none; }
+/* 공유 보기 크게 보기 닫기 단추(share.js figTips .lb-close.fig-lb-close): 열린 동안만 창 오른쪽 위 고정 자리 — 라이트박스(45) 위.
+   라이트박스가 표로 굴러가도 자리는 그대로다. 어두운 바탕 위라 테마와 상관없이 밝은 글자 */
+.lb-close { position: fixed; z-index: 46; top: 14px; right: 14px; width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.14); color: #fff; border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 50%; cursor: pointer; }
+.lb-close[hidden] { display: none; }
+.lb-close:hover { background: rgba(255, 255, 255, 0.26); }
+@media print { .lb-close, body > .lb { display: none !important; } }
+/* 크게 볼 수 있는 것 위에서는 돋보기 커서(present.js zoomTarget 과 같은 대상 — 로고·아직 나타나지 않은 단계 요소는 아니다).
+   누르면 링크가 열리는 것(present.js linkAt 과 같은 href 판정, 파일 링크는 크게 보기라 돋보기 그대로) 안의 그림은 빼고, 표 안 링크는 링크 자체의 커서가 보인다 */
+#present:not(.pr-idle, .pr-black-on, .pr-ink-on) .pr-deck .page.pr-cur .page-body :is(img, table, svg.chart-svg, svg.diagram-svg):not(.sc-logo, .sf-logo, .pr-pending, .pr-pending *, a:is([href^="#"], [href^="http:" i], [href^="https:" i], [href^="mailto:" i], [href^="tel:" i]) *) { cursor: zoom-in; }
+/* 분할 그림(쪽의 직접 자식 .slide-panel 안 img)도 같다. 배경 그림 장(직접 자식 .slide-bg 안 img — 링크로 감싼 배경은 아니다)은 슬라이드 어디든 배경 크게 보기라
+   지금 장 전체가 돋보기다(present.js zoomTarget 2) — 링크는 링크 자체의 커서, 가장자리(.pr-edge — present.css)는 넘김의 화살표 커서가 위에 보인다 */
+#present:not(.pr-idle, .pr-black-on, .pr-ink-on) .pr-deck .page.pr-cur > .slide-panel img:not(a:is([href^="#"], [href^="http:" i], [href^="https:" i], [href^="mailto:" i], [href^="tel:" i]) *) { cursor: zoom-in; }
+#present:not(.pr-idle, .pr-black-on, .pr-ink-on) .pr-deck .page.pr-cur:has(> .slide-bg img:not(a *)) { cursor: zoom-in; }
+@media (prefers-reduced-motion: reduce) { body > .lb { transition: none !important; } }
+
 /* ---- 메뉴·알림 */
 .menu { position: fixed; z-index: 40; min-width: 180px; background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 9px;
   box-shadow: var(--ui-shadow); padding: 5px; display: flex; flex-direction: column; }

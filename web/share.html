@@ -12,6 +12,9 @@
      코드 복사(codecopy.js)는 이 모듈이 기본판을 제공한다(itda-doc#160 — 모양은 창 틀 CSS 몫, 기본 모양은 web/viewer/viewer.css). 같은 자리를 스스로 내는 호스트는 자기 파일을 쓴다.
      코드 줄 감싸기(codelines.js — 줄 번호·줄 강조·줄 흐리기·단 나누기·diff 표지)도 이 모듈이 기본판을 제공한다(itda-doc#172 — 번호·띠 모양은 base.css,
      선택 제외 모양은 창 틀 CSS 몫, 기본은 web/viewer/viewer.css). 같은 자리를 스스로 내는 호스트는 자기 파일을 쓴다.
+     크게 보기(lightbox.js — window.ItdaLightbox, 발표의 그림·표·차트와 읽기 화면의 그림)도 이 모듈이 기본판을 제공한다(itda-doc#174 — 모양은 창 틀 CSS 몫,
+     기본 모양은 web/viewer/viewer.css). 같은 자리를 스스로 내는 호스트는 자기 파일을 쓴다. EXT_HEAD 앞에 싣는다 — 확장이 크게 보기 부품을 다시 실으면 그것이
+     나중에 돌아 이긴다. 경로를 내지 않는 옛 호스트(404)에서는 다른 호스트 몫 스크립트처럼 그 기능만 빠진다(share.js·present.js 가 없으면 건너뛴다).
      강의 MCP 섹션 단추(ask.js)는 이 모듈이 제공한다. -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
@@ -29,6 +32,7 @@
 <script src="{{BASE}}/_/tablecopy.js"></script>
 <script src="{{BASE}}/_/codecopy.js"></script>
 <script src="{{BASE}}/_/codelines.js"></script>
+<script src="{{BASE}}/_/lightbox.js"></script>
 <script src="{{BASE}}/_/tablesort.js"></script>
 {{EXT_HEAD}}
 <script src="{{BASE}}/_/share.js" defer></script>
