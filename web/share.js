@@ -53,7 +53,8 @@
 // 호스트 부품: 표 복사·표 정렬·코드 복사·코드 줄·YouTube 재생(share.html 이 share.js 앞에 싣는 호스트의 script)은 정식 이름 window.Itda*(ItdaTableCopy·
 // ItdaTableSort·ItdaCodeCopy·ItdaCodeLines·ItdaYT)로 찾고, 없으면 옛 이름 window.Hyve* 로 물러선다(hostPart·extInit — 둘 다 pick). 이 파일은 window.ItdaShare 로
 // 내보내고 옛 이름 window.HyveShare 도 같은 객체다. 호스트 부품이 없으면(설치 없는 뷰어 — web/viewer) 그 기능만 빠지고 그리기는 이어 간다.
-// 코드 복사(ItdaCodeCopy)는 itda-doc 이 기본판(web/codecopy.js — itda-doc#160)을 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다.
+// 코드 복사(ItdaCodeCopy)는 itda-doc 이 기본판(web/codecopy.js — itda-doc#160)을, 코드 줄(ItdaCodeLines)도 기본판(web/codelines.js — itda-doc#172)을
+// 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다.
 // 강의 MCP와 번들 문서 id를 받은 경우 ask.js가 원문 제목에 서비스별 단추를 단다.
 // YouTube 재생 부품(ItdaYT)의 꼴: init(o)(o = { inScope(a), src(id, start), referrerPolicy, noSrc() } — 누른 블록 a 를 그 자리 틀로 바꾼다)·
 // stop()(지금 틀을 떼고 대표 그림을 되살린다). 부품이 없으면 YouTube 블록은 보통 링크다.
@@ -2162,8 +2163,9 @@
       TableSort.mark(flow);
       if (sort && TableSort.apply(flow, sort)) sorted = sort;
     }
-    // 코드 줄 번호(itda-hyve#435 — 호스트 부품 CodeLines): 쪽 나눔·슬라이드 나눔 전에 감싼다(호스트 앱 창과 같은 자리).
-    // frontmatter code.line-numbers: false 면 줄 강조(itda-hyve#479 data-hl)·단 나누기(itda-hyve#487 data-cols) 블록만 번호 없이 감싼다. 스크립트가 404 여도(허용 목록 누락 — 리뷰 R1) 렌더는 깨지 않는다.
+    // 코드 줄 번호(itda-hyve#435 — 호스트 부품 CodeLines, 호스트가 내지 않으면 itda-doc 기본판 web/codelines.js — itda-doc#172): 쪽 나눔·슬라이드 나눔 전에
+    // 감싼다(호스트 앱 창과 같은 자리 — 이 줄은 testdata/code_lines.cjs 가 그대로 떼어 부른다).
+    // frontmatter code.line-numbers: false 면 줄 강조(itda-hyve#479 data-hl)·줄 흐리기(itda-hyve#1130 data-dim)·단 나누기(itda-hyve#487 data-cols)·diff 블록만 번호 없이 감싼다. 스크립트가 404 여도(허용 목록 누락 — 리뷰 R1) 렌더는 깨지 않는다.
     if (CodeLines) CodeLines.wrap(flow, { numbers: (v.code || {}).line_numbers !== false });
     if (Ask) {
       Ask.set(v.ask, { title: v.title });
