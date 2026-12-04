@@ -129,7 +129,7 @@
 //     떠 있는 동안 그 장의 판서가 바뀌면 다시 만든다(ink.js view 의 painted → audPainted). 중계가 이어지지 않았으면 청중 화면은 원래 크기 그대로다.
 //   호스트: ItdaPresent.inkHeld() 는 집기·확대 중 옮기기 동안에도 참이다 — 호스트의 손가락 밀기(장 넘김)가 그 입력을 넘김으로 치지 않게.
 //     ItdaPresent.setZoom(k, x, y)·resetZoom() 으로 호스트가 바꿀 수 있다(슬라이드 발표의 발표자 화면에서만 — 아니면 false). onState 에는 싣지 않는다.
-// 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
+// 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL, 기본판은 web/lightbox.js — itda-doc#174), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
 // window.ItdaInk(판서 — ink.js), window.ItdaWhiteboard(화이트보드 — whiteboard.js). 늘 있어야 하는 것: window.ItdaSlides(slides.js — 쪽 크기·노트 글자 단계).
 // 조작: → Space PageDown = 다음(차례로 나타낼 것이 남았으면 그것부터), ← PageUp Backspace = 이전(이전 슬라이드는 다 나타난 모습),
 //       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 발표자 노트, Esc = 끝,
@@ -201,9 +201,9 @@
   const TOC_W_DEF = 22, TOC_W_MIN = 16, TOC_W_MAX = 40; // 목차 칸 너비(창의 % — 너비를 기억하는 호스트의 범위와 같게 둔다)
   const CARD_M = 24; // 떠 있는 카드의 기본 자리 — 창 위·오른쪽에서 띄우는 px(present.css 의 max-height 여백과 같다)
   const HUD_H = 40;  // 아래 줄(.pr-hud — 진행 막대·번호·시간) 높이(present.css) — 카드는 그 위까지만 옮긴다
-  // 라이트박스(그리기·크기 규칙은 호스트의 크게 보기 부품 ItdaLightbox): 크게 볼 수 있는 것은 슬라이드 본문(.page-body)의 ItdaLightbox.SEL
+  // 라이트박스(그리기·크기 규칙은 크게 보기 부품 ItdaLightbox — 기본판 web/lightbox.js, 같은 자리를 스스로 내는 호스트는 자기 것): 크게 볼 수 있는 것은 슬라이드 본문(.page-body)의 ItdaLightbox.SEL
   // (이미지·표·차트·다이어그램 SVG)과 분할 그림·배경 그림(slides.js slotBox — 쪽의 직접 자식 .slide-panel·.slide-bg 안 img, zoomTarget).
-  // 머리·꼬리의 로고(.sc-logo·.sf-logo, slides.js)는 아니다. 호스트의 cursor: zoom-in 규칙과 같은 대상이다
+  // 머리·꼬리의 로고(.sc-logo·.sf-logo, slides.js)는 아니다. 창 틀 CSS 의 cursor: zoom-in 규칙(기본판 web/viewer/viewer.css)과 같은 대상이다
   // 가장자리 넘김(머리 주석 「조작」 누르기): 폭 = 무대 너비 × EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다. present.css 의 .pr-edge 폭(clamp)과 같은 값이다
   const EDGE_FRAC = 0.07, EDGE_MIN = 48, EDGE_MAX = 96; // 본문 왼쪽 여백(기본 테마 슬라이드 너비의 약 7.7%)에 들지 않게
   // 슬라이드 누르기가 아닌 부품(onMouse 가 먼저 빼고, edgeHover 도 이 위에서는 가장자리를 진하게 하지 않는다)
@@ -1672,7 +1672,7 @@
     const href = a.getAttribute("href");
     return /^(#|https?:|mailto:|tel:)/i.test(href) && !hostCall("ownLink", href) ? a : null;
   }
-  // attachLightbox 는 이 발표 root 에 라이트박스(호스트의 크게 보기 부품 ItdaLightbox — 그리기·크기 규칙·닫힘 페이드. 없으면 붙이지 않는다)를 붙인다. 쪽 카드는 지금 슬라이드, 배율은 덱 배율,
+  // attachLightbox 는 이 발표 root 에 라이트박스(크게 보기 부품 ItdaLightbox — 그리기·크기 규칙·닫힘 페이드. 없으면 붙이지 않는다)를 붙인다. 쪽 카드는 지금 슬라이드, 배율은 덱 배율,
   // 표 번호는 덱에서 센다. 열고 닫을 때 P.lightbox(종류 "img"·"table"·"svg" — 닫혔으면 "")·P.lbZoom 을 채운다(호스트의 시험이 본다)
   function attachLightbox() {
     if (!window.ItdaLightbox) { lb = lbEl = null; return; }

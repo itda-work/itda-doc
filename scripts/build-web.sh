@@ -3,7 +3,7 @@
 #   scripts/build-web.sh
 # 먼저 scripts/build-wasm.sh 로 build/web/ 의 wasm 산출물을 만들고, build/web/viewer/ 에 다음을 모은다(커밋하지 않음 — .gitignore 의 build/):
 #   index.html·viewer.js·viewer.css·itda-doc.js   web/viewer/ 그대로
-#   base.css·pager.js·slides.js·codecopy.js·codelines.js·share.js·share.css web/ 그대로(공유 화면과 같은 파일 — 뷰어는 share.js 의 그리기를 쓴다)
+#   base.css·pager.js·slides.js·codecopy.js·codelines.js·lightbox.js·share.js·share.css web/ 그대로(공유 화면과 같은 파일 — 뷰어는 share.js 의 그리기를 쓴다)
 #   fonts/*.woff2·fonts/OFL-Pretendard.txt·LICENSE-Lucide.txt
 #   LICENSE-Go.txt(wasm_exec.js — Go 의 LICENSE, BSD)·LICENSE-Temml.txt(temml.min.js — texmath/temml/LICENSE, MIT)
 #   itda-doc.wasm·.wasm.gz·.wasm.br·wasm_exec.js·temml.min.js   build/web/ 의 2a 산출물(.br 은 여기서 brotli -q 11 로)
@@ -18,7 +18,7 @@ OUT=build/web/viewer
 rm -rf "$OUT"
 mkdir -p "$OUT/fonts" "$OUT/samples"
 cp web/viewer/index.html web/viewer/viewer.js web/viewer/viewer.css web/viewer/itda-doc.js "$OUT/"
-cp web/base.css web/pager.js web/slides.js web/codecopy.js web/codelines.js web/share.js web/share.css web/LICENSE-Lucide.txt "$OUT/"
+cp web/base.css web/pager.js web/slides.js web/codecopy.js web/codelines.js web/lightbox.js web/share.js web/share.css web/LICENSE-Lucide.txt "$OUT/"
 cp web/fonts/*.woff2 web/fonts/OFL-Pretendard.txt "$OUT/fonts/"
 cp build/web/itda-doc.wasm build/web/itda-doc.wasm.gz build/web/wasm_exec.js build/web/temml.min.js "$OUT/"
 GOROOT_DIR=$(go env GOROOT)
