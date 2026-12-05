@@ -113,10 +113,55 @@ body.look-slides #pages .page { border-radius: 2px; }
 /* ---- 발표자 노트 칸(slides.js placeNotes·layoutNotes) — #pages 의 형제 상자(#notes)라 transform 을 타지 않는다. 크기·글자·선은 화면 픽셀이고 자리는 layoutNotes 가 잡는다 */
 #notes { position: absolute; left: 0; top: 0; }
 .slide-note { position: absolute; box-sizing: border-box; font: calc(var(--note-fs, 14) * 1px)/1.6 var(--ui-font); color: #1f2937; background: #fbfbf8;
-  border: 1px solid #e3e1d8; border-radius: 6px; padding: 0.9em 1.1em; overflow-wrap: anywhere; color-scheme: light; }
-.slide-note[hidden] { display: none; }
-#pages.notes-right ~ #notes .slide-note { overflow: auto; }
+  border: 1px solid #e3e1d8; border-radius: 6px; padding: 0.9em 1.1em; overflow-wrap: anywhere; color-scheme: light;
+  -webkit-user-select: text; user-select: text; }
+/* 오른쪽 칸은 슬라이드 높이로 자르고 글(.sn-body)만 굴린다 — 손잡이(.sn-grip)가 칸에 붙어 굴러가지 않게(데스크톱 app.css 와 같다) */
+#pages.notes-right ~ #notes .slide-note { overflow: hidden; display: flex; flex-direction: column; }
+#pages.notes-right ~ #notes .slide-note .sn-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.slide-note[hidden] { display: none !important; } /* 숨은 쪽의 칸·아래 배치의 빈 칸(layoutNotes) — 위 display: flex 를 이긴다 */
 @media screen { #pages.notes-below > .page { margin-bottom: var(--sn-after, 0px); } }
+/* 오른쪽 칸 너비 손잡이(slides.js placeNotes grip — 끌기는 share.js bindNoteGrip, 끌 때의 touch-action 은 share.css). 오른쪽 배치에서만 보인다 */
+.sn-grip { display: none; position: absolute; left: 0; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 1; }
+.sn-grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 34px; margin-top: -17px;
+  border-radius: 2px; background: #d6d9df; }
+.sn-grip:hover::after, body.dragging-note .sn-grip::after { background: var(--ui-accent, #2f6fed); }
+#pages.notes-right ~ #notes .sn-grip { display: block; }
+body.dragging-note { cursor: col-resize; }
+/* 노트 없는 장의 칸(slides.js placeNotes — .sn-empty 안의 「노트 없음」 .sn-none): 점선 틀, 흐린 글자 */
+.slide-note .sn-none { margin: 0; color: #9aa1ab; font-size: 0.9em; }
+.slide-note.sn-empty { background: transparent; border-style: dashed; }
+.slide-note.sn-empty .sn-none { color: #b6bcc5; }
+
+/* ---- 노트 글의 서식(itda-doc#176). 노트 글(문서 보기 .sn-body·발표 노트 칸 .pr-notes-body)은 쪽(.page) 밖이라 테마·base.css 의 쪽 규칙이 닿지 않는다.
+   데스크톱 itda-hyve app.css 의 「노트 글의 서식(밝은 바탕)」 블록과 같은 값이다 — 고치면 함께 고친다. 이 파일을 창 틀로 거는 호스트(웹 뷰어·iOS 앱)에만
+   실리고, 자기 app.css 를 내는 데스크톱에는 실리지 않는다. 발표 노트 칸의 어두운 바탕 색(th 배경·선 색·code·인용·링크·.box)은 present.css 가
+   같은 특이도로 덮는다 — present.css 가 이 파일 뒤에 실리므로(공유 화면 share.html 의 창 틀 자리 → 발표 자원 순) 그 값이 이긴다. */
+.sn-body > :first-child { margin-top: 0; } .sn-body > :last-child { margin-bottom: 0; }
+.sn-body p, .pr-notes-body p { margin: 0 0 0.6em; }
+.sn-body ul, .sn-body ol, .pr-notes-body ul, .pr-notes-body ol { padding-left: 1.3em; margin: 0 0 0.6em; }
+.sn-body li > p, .pr-notes-body li > p { margin: 0; }
+.sn-body :is(h1, h2, h3, h4, h5, h6), .pr-notes-body :is(h1, h2, h3, h4, h5, h6) { font-weight: 700; line-height: 1.35; margin: 0.9em 0 0.35em; }
+.sn-body h1, .pr-notes-body h1 { font-size: 1.25em; } .sn-body h2, .pr-notes-body h2 { font-size: 1.18em; }
+.sn-body h3, .pr-notes-body h3 { font-size: 1.1em; } .sn-body :is(h4, h5, h6), .pr-notes-body :is(h4, h5, h6) { font-size: 1em; }
+.sn-body .header-section-number, .pr-notes-body .header-section-number { margin-right: 0.4em; }
+.sn-body a, .pr-notes-body a { color: #2463d1; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+/* 넓은 표는 칸을 밀어 넓히지 않고 칸 안에서 가로로 굴린다(display: block + overflow-x) */
+.sn-body table, .pr-notes-body table { border-collapse: collapse; margin: 0.4em 0 0.8em; font-size: 0.92em; max-width: 100%; display: block; overflow-x: auto; }
+.sn-body :is(th, td), .pr-notes-body :is(th, td) { border: 1px solid #d5d9e0; padding: 0.25em 0.55em; text-align: left; vertical-align: top; }
+.sn-body th { background: #eef1f5; font-weight: 600; }
+.sn-body caption, .pr-notes-body caption { caption-side: top; text-align: left; font-size: 0.9em; opacity: 0.75; padding-bottom: 0.2em; }
+.sn-body code, .pr-notes-body code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.9em; background: #eef0f3; border-radius: 3px; padding: 0.05em 0.3em; }
+.sn-body pre, .pr-notes-body pre { font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.86em; line-height: 1.5; background: #f1f3f6; border-radius: 5px;
+  padding: 0.6em 0.8em; margin: 0.4em 0 0.8em; overflow-x: auto; white-space: pre; }
+.sn-body pre code, .pr-notes-body pre code { background: none; padding: 0; font-size: inherit; }
+.sn-body blockquote, .pr-notes-body blockquote { margin: 0.4em 0 0.8em; padding: 0.1em 0 0.1em 0.9em; border-left: 3px solid #cfd5dd; color: #4b5563; }
+.sn-body blockquote > :last-child, .pr-notes-body blockquote > :last-child { margin-bottom: 0; }
+.sn-body figure, .pr-notes-body figure { margin: 0.5em 0 0.8em; }
+.sn-body img, .pr-notes-body img, .sn-body svg, .pr-notes-body svg { max-width: 100%; height: auto; }
+.sn-body figcaption, .pr-notes-body figcaption { font-size: 0.88em; opacity: 0.75; margin-top: 0.25em; }
+.sn-body hr, .pr-notes-body hr { border: 0; border-top: 1px solid #d5d9e0; margin: 0.8em 0; }
+.sn-body .box, .pr-notes-body .box { padding: 0.5em 0.8em; margin: 0.5em 0 0.8em; border-radius: 5px; }
+.sn-body .notes, .pr-notes-body .notes { display: block; }
 
 /* ---- 코드 블록 복사 단추(itda-doc#160 — codecopy.js). 이 파일은 웹 뷰어와, 호스트 창 틀(app.css) 자리에 이 파일을 거는 호스트의 창 틀이다 —
    자기 app.css·codecopy.js 를 내는 데스크톱 호스트에는 실리지 않아 그 모양을 바꾸지 않는다. 화면에서만: 평소 옅고, 블록에 올리거나 포커스가 닿으면
