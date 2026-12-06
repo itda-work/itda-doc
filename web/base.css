@@ -83,6 +83,13 @@
   --code-hl-bg: #fdf0c4;
   --code-hl-bar: #d4a017;
   --code-dim-opacity: 0.45;
+  /* 글자 강조(itda-hyve#1173)·TODO·FIXME 표지(itda-hyve#1171) — initial(값 없음)이면 규칙(아래 pre .codemark·.codetag-*)이 그 코드 상자에서 섞은 대체값을 쓴다 */
+  --code-mark-bg: initial;
+  --code-mark-line: initial;
+  --code-todo-bg: initial;
+  --code-todo-fg: initial;
+  --code-fixme-bg: initial;
+  --code-fixme-fg: initial;
   --ln-w: 2ch;
   --quote-bar: var(--rule);
   --quote-ink: var(--ink);
@@ -873,7 +880,37 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 :where(.page-body, .sn-body, .pr-notes-body) pre .hl-gd { background: var(--code-diff-del); }
 .pr-notes-body { --code-title-fg: #aab7c9; --code-title-line: #3a4250; --code-hl-bg: #4a4020; --code-hl-bar: #e6c04a;
   --code-kw: #c9a5ff; --code-str: #8fdfb2; --code-com: #aab7c9; --code-num: #ffbf83;
-  --code-fn: #99c5ff; --code-type: #8dd8ed; --code-op: #f4a5a5; --code-diff-add: #24513e; --code-diff-del: #59333b; }
+  --code-fn: #99c5ff; --code-type: #8dd8ed; --code-op: #f4a5a5; --code-diff-add: #24513e; --code-diff-del: #59333b;
+  --code-mark-bg: #514210; }
+/* 코드 블록 주석 안 TODO·FIXME(itda-hyve#1171 — codelines.js markTags 가 단 span.codetag): 배경색 + 글자색, 주석 기울임 해제(굵게는 같은 줄 열 정렬을
+   실제 창에서 재기 전이라 넣지 않았다). 고정폭 열이 밀리지 않게 가로 padding·margin·border 는 주지 않고 둘레 여백은 box-shadow 로만 그린다.
+   색은 코드 상자를 따른다 — 배경은 노랑(TODO)·빨강(FIXME) 22% 를 상자 바탕 --code-bg 에 섞고, 글자는 테마가 그 상자에 맞춰 둔 코드 색(TODO 는
+   숫자색 --code-num, FIXME 는 연산자색 --code-op)이다(대비는 itda-hyve#1171 보고 — 이 저장소에서는 미검증). 테마가 --code-todo-bg·--code-todo-fg·
+   --code-fixme-bg·--code-fixme-fg 를 정하면 그 값이 이긴다. 발표 노트 칸(.pr-notes-body)은 상자 바탕(present.css #222731)을 --code-bg 로 두지 않아
+   배경만 그 바탕으로 섞은 값을 따로 둔다. 흐린 줄(.ln.dim)의 불투명도는 덮어쓰지 않는다. 인쇄·PDF 에서도 배경이 찍히게 print-color-adjust: exact.
+   값은 데스크톱 itda-hyve 의 app.css(#1171)에서 그대로 옮겼다 — 원본의 규칙 안 지역 변수(--ct-bg)는 같은 식을 background·box-shadow 에 펼쳐 적었다
+   (이 저장소는 base.css 가 쓰는 토큰마다 :root 기본값을 둔다 — page/theme_test.go TestTokenTableMatchesBaseCSS). 네 토큰의 :root 기본값은 initial
+   (값 없음)이라 테마가 정하지 않으면 규칙 자리에서 그 코드 상자의 --code-bg 로 섞은 대체값이 쓰인다 */
+.pr-notes-body { --code-todo-bg: color-mix(in srgb, #f5b400 22%, #222731); --code-fixme-bg: color-mix(in srgb, #e5484d 22%, #222731); }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag { font-style: normal; border-radius: 2px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag-todo { background: var(--code-todo-bg, color-mix(in srgb, #f5b400 22%, var(--code-bg)));
+  color: var(--code-todo-fg, var(--code-num)); box-shadow: 0 0 0 1.5px var(--code-todo-bg, color-mix(in srgb, #f5b400 22%, var(--code-bg))); }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag-fixme { background: var(--code-fixme-bg, color-mix(in srgb, #e5484d 22%, var(--code-bg)));
+  color: var(--code-fixme-fg, var(--code-op)); box-shadow: 0 0 0 1.5px var(--code-fixme-bg, color-mix(in srgb, #e5484d 22%, var(--code-bg))); }
+/* 코드 글자 강조(itda-hyve#1173 — 펜스 mark="…", mdoc codemark.go 의 pre[data-mark] 를 codelines.js 가 span.codemark 로 감싼다): 형광펜 바탕 +
+   아래 밑줄. 바탕은 본문 형광펜(==글== — --mark-bg)과 뜻을 맞춰 --mark-bg 80% 를 코드 상자 바탕 --code-bg 에 섞는다(규칙 자리에서 섞으므로
+   그 상자의 값을 따른다). 어두운 코드 상자는 이 섞기로는 밝은 토큰 색 대비가 무너져(바탕이 밝아진다) 그 상자를 정한 곳이 --code-mark-bg 에
+   어두운 호박색을 직접 준다 — 발표 노트 칸(위 .pr-notes-body)·night 어두운 토큰 블록·hyrule 슬라이드 토큰 블록(theme.css). 코드 기본 글자색과
+   --code-kw·str·com·num·fn·type·op 가 이 바탕 위에서 4.5:1 이상이다(내장 테마 값으로 계산 — itda-hyve#1173 보고, 시험으로 묶지는 않았다).
+   밑줄은 inset box-shadow(--code-mark-line, 없으면 줄 강조 막대색 --code-hl-bar)라 줄 강조 띠(--code-hl-bg — 밝은 상자에서 바탕이 거의 같다) 안에서도
+   보이고, TODO·FIXME 표지(.codetag — 둘레 테두리·글자색 바꿈)와 눈으로 갈린다. 고정폭 열이 밀리지 않게 가로 padding·margin·border 는 없고
+   글자색·굵기·기울임은 그대로다(토큰 색). 인쇄·PDF 에서도 찍히게 print-color-adjust: exact. :root 의 --code-mark-bg·--code-mark-line 기본값은
+   initial(값 없음)이라 아래 대체값이 쓰인다(--code-todo-bg 와 같은 까닭 — :root 에서 섞으면 밝은 :root 의 --code-bg 로 굳어 내려온다) */
+:where(.page-body, .sn-body, .pr-notes-body) pre .codemark {
+  background: var(--code-mark-bg, color-mix(in srgb, var(--mark-bg, #fff1a8) 80%, var(--code-bg)));
+  box-shadow: inset 0 -2px 0 var(--code-mark-line, var(--code-hl-bar)); border-radius: 1px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
 /* 정의 목록 */
 .page-body dl { display: grid; grid-template-columns: max-content 1fr; column-gap: 8mm; row-gap: 2pt; margin: 0 0 var(--paragraph-gap); }

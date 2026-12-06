@@ -32,6 +32,21 @@
 // (keepPrompt). 창 틀 CSS(웹 뷰어 viewer.css 의 기본)가 그 span 을 user-select:none 으로 둬 끌어 선택·복사할 때 「$ 」가 통째로 빠진다.
 // 글자(textContent)·복사 단추·검색은 그대로다. 감싸기(wrapPre)와 따로, 번호·감싸기 여부와 상관없이 모든 pre 에 돈다. 이미 공백으로 끝나는
 // 프롬프트는 건너뛴다(멱등).
+// TODO·FIXME 표지(itda-hyve#1171): Chroma 주석 토큰(hl-c·hl-c1·hl-cm·hl-cs — 전처리 hl-cp·hl-cpf·hashbang hl-ch 는 뺀다) 안의 대소문자 구분 낱말
+// TODO·FIXME(앞뒤가 ASCII 영숫자·_ 가 아닐 때)를 <span class="codetag codetag-todo|codetag-fixme"> 로 감싼다(markTags — DOM API 로만, 모양은
+// base.css). keepPrompt 와 같이 감싸기 전에, 번호·감싸기 여부와 상관없이 모든 pre 에(.raw-source 는 빼고) 돈다. 글자(textContent)·복사 단추·
+// 검색은 그대로이고, 이미 감싼 span 안은 다시 보지 않는다(멱등). Chroma 주석 토큰이 없는 블록(언어를 적지도, 파일명으로
+// 짐작하지도 못한 블록 등 — 펜스 title 파일명으로 언어를 짐작하면 주석 토큰이 생겨 강조된다)·문자열 토큰 안 낱말은 그대로다(판정은 토큰 클래스 기준).
+// pptx·docx 내보내기는 서버 HTML 을 따로 읽어 따라가지 않는다.
+// 글자 강조(itda-hyve#1173): mdoc 이 펜스 낱말 mark="…" 를 pre[data-mark](JSON 문자열 배열)로 내면 code 글자(textContent)에서 그 값과 글자 그대로
+// (대소문자 구분) 일치하는 구간을 찾아, 구간에 걸친 글자 노드 조각마다 <span class="codemark"> 로 감싼다(markText — DOM API 로만, 모양은 base.css).
+// 구간이 Chroma 토큰 span 여럿에 걸치면 토큰마다 따로 감싸 이어 보인다. 받은 값을 다시 믿지 않는다(hlLines 와 같은 태도 — markValues): JSON 이
+// 아니거나 배열이 아니거나 문자열 아닌 항목이 있으면 속성 전체를 무시하고, 빈 문자열은 버리고, 16개·200글자(코드 포인트) 상한이다. 찾기는 글자 처음부터
+// 차례로, 한 자리에서 여러 값이 맞으면 긴 것, 칠한 구간 뒤부터 다시 찾는다(겹침 없음 — markRanges). keepPrompt·markTags 뒤, 감싸기(wrapPre) 전에
+// 돈다 — 줄 span 사본(조상 사슬 복제)이 codemark span 도 그대로 따르고, 줄을 넘는 구간은 줄마다 나뉜다. .raw-source 는 건너뛰고, 이미 .codemark 가
+// 있는 code 는 다시 하지 않는다(멱등). 글자(textContent)·복사 단추·검색·쪽 나눔 글자는 그대로다. 표지·글자 강조를 마친 code 에는 빈 속성
+// data-codemarks 를 달아 다음 wrap(쪽 나눔 사본 포함)에서 둘 다 건너뛴다 — 강조가 나눈 글자 노드를 표지가 따로 읽어 낱말이 아니던 글자에
+// 표지가 생기지 않게(itda-hyve#1173 리뷰 1회차 [2]).
 // 블록 하나만 번호 끄기(itda-hyve#1024): mdoc 이 펜스 낱말 nonumber 를 pre[data-ln="off"] 로 내면 그 블록은 numbers:false 와 같은 꼴이다 —
 // 줄 강조·단·diff 표지는 위 규칙 그대로 감싸고 has-ln·data-ln-digits 는 달지 않는다(그 밖이 없으면 감싸지 않는다). 다른 값은 무시한다.
 // node 시험: web/codelines_test.go(testdata/code_lines.cjs — 가짜 DOM, pager.js 의 실제 splitPre 로 조각 나눔).
@@ -232,6 +247,162 @@
     return n;
   }
 
+  // COMMENT_CLASSES 는 TODO·FIXME 표지(itda-hyve#1171)를 찾는 Chroma 주석 토큰 클래스다 — Comment·Comment.Single·Comment.Multiline·
+  // Comment.Special. 전처리(hl-cp·hl-cpf — `#define TODO 1` 은 주석이 아니다)·hashbang(hl-ch)은 뺀다.
+  const COMMENT_CLASSES = ["hl-c", "hl-c1", "hl-cm", "hl-cs"];
+  // CODETAG 는 대소문자 구분 낱말 TODO·FIXME 이고, 앞뒤가 ASCII 영숫자·_ 가 아닐 때만 낱말이다(TODO:·TODO(x)·TODO를 은 맞고
+  // TODOS·MY_TODO·todo 는 아니다). 앞 경계는 lookbehind 대신 잡은 앞 글자(그룹 1)로 본다 — 오래된 WebView 를 위해.
+  const CODETAG = /(^|[^A-Za-z0-9_])(TODO|FIXME)(?![A-Za-z0-9_])/g;
+
+  function isComment(e) {
+    const cl = e.classList;
+    return !!cl && COMMENT_CLASSES.some(c => cl.contains(c));
+  }
+
+  // tagText 는 글자 노드 t(주석 span 의 자식)에 낱말이 있으면 t 의 자리를 「글자 · span.codetag · 글자 …」로 바꾼다. 바꾼 낱말 수를 돌려준다.
+  // 부모의 자식을 모두 떼어 같은 차례로 다시 붙인다(appendChild·removeChild 만 — insertBefore 를 쓰지 않는다). 글자는 그대로다.
+  function tagText(t, doc) {
+    const v = t.data;
+    const parts = [];
+    let last = 0, m;
+    CODETAG.lastIndex = 0;
+    while ((m = CODETAG.exec(v))) {
+      const at = m.index + m[1].length;
+      if (at > last) parts.push(v.slice(last, at));
+      parts.push({ word: m[2] });
+      last = at + m[2].length;
+      CODETAG.lastIndex = last; // 다음 낱말의 앞 경계 글자는 이 낱말 끝 글자 뒤부터 — 「TODO FIXME」처럼 공백 하나로 이어진 둘도 잡는다
+    }
+    if (!parts.length) return 0;
+    if (last < v.length) parts.push(v.slice(last));
+    const host = t.parentNode;
+    const kids = [...host.childNodes];
+    while (host.firstChild) host.removeChild(host.firstChild);
+    for (const k of kids) {
+      if (k !== t) { host.appendChild(k); continue; }
+      for (const p of parts) {
+        if (typeof p === "string") { host.appendChild(doc.createTextNode(p)); continue; }
+        const s = doc.createElement("span");
+        s.setAttribute("class", "codetag codetag-" + p.word.toLowerCase());
+        s.appendChild(doc.createTextNode(p.word));
+        host.appendChild(s);
+      }
+    }
+    return parts.filter(p => typeof p !== "string").length;
+  }
+
+  // markTags 는 code 안 Chroma 주석 span 의 TODO·FIXME 낱말을 span.codetag(codetag-todo·codetag-fixme)로 감싼다(itda-hyve#1171). 낱말 판정은
+  // 글자 노드 하나 안에서만 한다(Chroma 는 주석 토큰 하나를 글자 노드 하나로 낸다). 이미 감싼 span.codetag 안은 보지 않는다(멱등).
+  // 바꾼 낱말 수를 돌려준다.
+  function markTags(code, doc) {
+    const texts = [];
+    const collect = e => { for (const k of e.childNodes) { if (k.nodeType === 3) texts.push(k); else if (k.nodeType === 1 && !k.classList.contains("codetag")) collect(k); } };
+    (function walk(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (isComment(k)) collect(k); else walk(k); } })(code);
+    let n = 0;
+    for (const t of texts) n += tagText(t, doc);
+    return n;
+  }
+
+  // MARKED_ATTR 는 wrap 이 표지(markTags)·글자 강조(markText)를 마친 code 에 다는 빈 속성이다 — 있으면 두 처리를 다시 하지 않는다(멱등).
+  const MARKED_ATTR = "data-codemarks";
+
+  // MAX_MARKS·MAX_MARK_LEN 은 글자 강조(itda-hyve#1173) 값의 상한이다 — mdoc codemark.go maxCodeMarks·maxCodeMarkLen(룬 — 여기서는 코드 포인트)과 같은 값.
+  const MAX_MARKS = 16, MAX_MARK_LEN = 200;
+
+  // markValues 는 data-mark 를 칠할 값 목록으로 읽는다(재검증 — 받은 HTML 을 믿지 않는다). JSON 이 아니거나 배열이 아니거나 문자열 아닌 항목이 하나라도
+  // 있으면 빈 목록(속성 전체 무시), 빈 문자열·200글자 넘는 값은 버리고, 같은 값은 한 번, 16개까지(앞에서부터).
+  function markValues(v) {
+    if (v == null) return [];
+    let a;
+    try { a = JSON.parse(String(v)); } catch (e) { return []; }
+    if (!Array.isArray(a) || a.some(x => typeof x !== "string")) return [];
+    const out = [];
+    for (const s of a) {
+      if (out.length >= MAX_MARKS) break;
+      if (!s || Array.from(s).length > MAX_MARK_LEN || out.includes(s)) continue;
+      out.push(s);
+    }
+    return out;
+  }
+
+  // markRanges 는 글자 text 에서 칠할 구간([시작, 끝) — UTF-16 위치) 목록이다. 값마다 indexOf 로 모든 시작 자리(겹치는 자리 포함)를 찾아 자리마다 가장 긴
+  // 값의 길이를 적고, 처음부터 차례로 걸으며 칠한 구간 끝 뒤에서 시작하는 자리만 고른다 — 「처음부터 차례로, 한 자리에서 여러 값이 맞으면 긴 것, 칠한 구간
+  // 뒤부터 다시」와 같은 결과다. 비용은 값 수 × 글자 수에 선형(자리마다 한 번 적기)이다.
+  function markRanges(text, vals) {
+    const best = new Map();
+    for (const v of vals) {
+      for (let at = text.indexOf(v); at >= 0; at = text.indexOf(v, at + 1)) {
+        if ((best.get(at) || 0) < v.length) best.set(at, v.length);
+      }
+    }
+    const out = [];
+    let end = 0;
+    for (const at of [...best.keys()].sort((a, b) => a - b)) {
+      if (at < end) continue;
+      end = at + best.get(at);
+      out.push([at, end]);
+    }
+    return out;
+  }
+
+  // markText 는 pre[data-mark] 의 값과 일치하는 code 글자 구간을 span.codemark 로 감싼다(itda-hyve#1173). 글자 노드를 문서 차례로 걸으며 구간에 걸친
+  // 조각마다 따로 감싸고(토큰 span 경계를 넘지 않는다), 부모마다 자식을 한 번 떼어 같은 차례로 다시 붙인다(appendChild·removeChild 만 — tagText 와
+  // 같은 꼴). 이미 .codemark 가 있으면 하지 않는다(멱등). 감싼 조각 수를 돌려준다.
+  function markText(pre, code, doc) {
+    const vals = markValues(pre.getAttribute("data-mark"));
+    if (!vals.length) return 0;
+    const texts = [];
+    let has = false;
+    (function walk(e) {
+      for (const k of e.childNodes) {
+        if (k.nodeType === 3) texts.push(k);
+        else if (k.nodeType === 1) { if (k.classList.contains("codemark")) has = true; walk(k); }
+      }
+    })(code);
+    if (has) return 0;
+    const text = texts.map(t => t.data).join("");
+    const ranges = markRanges(text, vals);
+    if (!ranges.length) return 0;
+    // 글자 노드마다 조각 목록(문자열 = 그대로, {mark} = 감쌀 글자)
+    const plan = new Map();
+    let pos = 0, r = 0, n = 0;
+    for (const t of texts) {
+      const st = pos, en = pos + t.data.length;
+      pos = en;
+      while (r < ranges.length && ranges[r][1] <= st) r++;
+      if (r >= ranges.length || ranges[r][0] >= en) continue;
+      const parts = [];
+      let at = st;
+      for (let k = r; k < ranges.length && ranges[k][0] < en; k++) {
+        const a = Math.max(ranges[k][0], st), b = Math.min(ranges[k][1], en);
+        if (a > at) parts.push(t.data.slice(at - st, a - st));
+        parts.push({ mark: t.data.slice(a - st, b - st) });
+        n++;
+        at = b;
+      }
+      if (at < en) parts.push(t.data.slice(at - st));
+      plan.set(t, parts);
+    }
+    const hosts = new Set();
+    for (const t of plan.keys()) hosts.add(t.parentNode);
+    for (const host of hosts) {
+      const kids = [...host.childNodes];
+      while (host.firstChild) host.removeChild(host.firstChild);
+      for (const k of kids) {
+        const parts = plan.get(k);
+        if (!parts) { host.appendChild(k); continue; }
+        for (const p of parts) {
+          if (typeof p === "string") { host.appendChild(doc.createTextNode(p)); continue; }
+          const s = doc.createElement("span");
+          s.setAttribute("class", "codemark");
+          s.appendChild(doc.createTextNode(p.mark));
+          host.appendChild(s);
+        }
+      }
+    }
+    return n;
+  }
+
   // wrap 은 scope 안 코드 블록을 감싸고 감싼 pre 수를 돌려준다. frontmatter code.line-numbers: false 면 부르는 쪽
   // (share.js render — View.code.line_numbers)이 opts.numbers=false 로 불러 줄 강조(data-hl)·줄 흐리기(data-dim)·단 나누기(data-cols)·
   // diff(itda-hyve#943) 블록만 번호 없이 감싼다.
@@ -243,6 +414,14 @@
     for (const pre of scope.querySelectorAll("pre")) {
       const code = pre.classList.contains("raw-source") ? null : pre.querySelector("code");
       if (code) keepPrompt(code, doc); // 감싸기 전에 — 줄 span 사본이 옮긴 공백을 그대로 따른다
+      // 표지·글자 강조는 code 하나에 한 번만(처리 표지 MARKED_ATTR — itda-hyve#1173 리뷰 1회차 [2]): markText 가 나눈 글자 노드를 다음 wrap 의
+      // markTags 가 따로 읽으면 원래 낱말이 아니던 「TODOS」의 TODO 에 표지가 생긴다. 표지는 code 의 속성이라 쪽 나눔 사본(splitPre 의
+      // cloneNode(false))에도 따라가 조각에서도 다시 돌지 않는다
+      if (code && code.getAttribute(MARKED_ATTR) === null) {
+        markTags(code, doc); // 감싸기 전에 — 줄 span 사본(조상 사슬 복제)이 codetag span 도 그대로 따른다
+        markText(pre, code, doc); // 글자 강조(itda-hyve#1173) — 표지 뒤, 감싸기 전에(줄 span 사본이 codemark span 도 따르고 줄마다 나뉜다)
+        code.setAttribute(MARKED_ATTR, "");
+      }
       if (wrapPre(pre, doc, numbers)) n++;
     }
     return n;

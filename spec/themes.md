@@ -186,6 +186,12 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 | `--code-hl-bg` | 코드 줄 강조 띠 배경(발표 노트 칸은 어두운 값 `#4a4020`) | `#fdf0c4` |
 | `--code-hl-bar` | 코드 줄 강조 띠 왼쪽 막대(2pt, 노트 칸 `#e6c04a`) | `#d4a017` |
 | `--code-dim-opacity` | 코드 줄 흐리기(`dim=`) 줄의 불투명도 | `0.45` |
+| `--code-mark-bg` | 코드 글자 강조(`mark=`) 바탕. `initial`(값 없음)이면 그 코드 상자에서 `--mark-bg` 80% 를 `--code-bg` 에 섞는다 — 어두운 코드 상자는 섞기로는 밝아져 대비가 무너지므로 직접 준다(발표 노트 칸 `#514210`, night 어두운 블록 `#463a0a`, hyrule 슬라이드 `#4d3f0e`) | `initial` |
+| `--code-mark-line` | 코드 글자 강조 아래 밑줄(2px, inset box-shadow). `initial` 이면 `--code-hl-bar` | `initial` |
+| `--code-todo-bg` | 코드 주석 안 `TODO` 표지 바탕. `initial` 이면 노랑 `#f5b400` 22% 를 그 상자의 `--code-bg` 에 섞는다(발표 노트 칸은 `#222731` 에 섞은 값) | `initial` |
+| `--code-todo-fg` | 코드 주석 안 `TODO` 표지 글자색. `initial` 이면 `--code-num` | `initial` |
+| `--code-fixme-bg` | 코드 주석 안 `FIXME` 표지 바탕. `initial` 이면 빨강 `#e5484d` 22% 를 그 상자의 `--code-bg` 에 섞는다(발표 노트 칸은 `#222731` 에 섞은 값) | `initial` |
+| `--code-fixme-fg` | 코드 주석 안 `FIXME` 표지 글자색. `initial` 이면 `--code-op` | `initial` |
 | `--ln-w` | 코드 줄 번호 칸 너비(자릿수만큼 — `pre[data-ln-digits]`가 1·3~5자리를 바꾼다) | `2ch` |
 | `--quote-bar` | 인용 왼쪽 막대 | `var(--rule)` |
 | `--quote-ink` | 인용 글자색 | `var(--ink)` |

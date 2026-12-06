@@ -25,7 +25,7 @@
   --slide-title-color: #f2f6fb;
   --table-head-bg: #1e2a3b; --table-head-ink: #e4eaf3; --table-border: #2d3b50; --table-top-rule: 1.2pt solid #38c6de; --table-stripe: #1a2534;
   --code-bg: #1e2a3b; --code-kw: #c596f0; --code-str: #9ddc8a; --code-com: #9eabbe; --code-num: #f5ab6e; --code-fn: #7fb2ff; --code-type: #6fd8ec; --code-op: #f4889a;
-  --code-diff-add: #173a2b; --code-diff-del: #3d1e27; --code-title-fg: #9eabbe; --code-title-line: #2d3b50; --code-hl-bg: #33301c; --code-hl-bar: #f3b74a;
+  --code-diff-add: #173a2b; --code-diff-del: #3d1e27; --code-title-fg: #9eabbe; --code-title-line: #2d3b50; --code-hl-bg: #33301c; --code-hl-bar: #f3b74a; --code-mark-bg: #463a0a;
   --quote-bar: #38c6de; --quote-ink: #e4eaf3; --quote-bg: #1a2534; --quote-border: #2d3b50;
   --box-border: 0.75pt solid #2d3b50; --box-bg: #1a2534; --lead-bg: #1a2534; --lead-bar: 3pt solid #38c6de;
   --img-border: 0.75pt solid #2d3b50;

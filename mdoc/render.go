@@ -146,6 +146,7 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 		if entering {
 			if out, ok := r.st.math(rawLines(fc, src), true, r.st.lines.line(fc.Pos())); ok {
 				r.st.mathDone[fc] = true
+				r.st.codeMarkIgnored(fc, info) // 그림이 된 수식은 글자 강조를 쓰지 않는다(itda-hyve#1173)
 				r.st.mathOut[fc] = out
 				r.mathDiv(w, fc, out)
 				return ast.WalkSkipChildren, nil
@@ -160,6 +161,7 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 		if entering {
 			if out, ok := r.st.diagram(fc, src); ok {
 				r.st.diagramDone[fc] = true
+				r.st.codeMarkIgnored(fc, info) // 그림이 된 mermaid 는 글자 강조를 쓰지 않는다(itda-hyve#1173)
 				_, _ = w.WriteString(`<figure class="diagram"`)
 				dataAttrs(w, fc)
 				// 그림 자리(itda-hyve#475): 펜스 줄 ratio·width·height — 그림이 성공했을 때만 값과 경고를 낸다(diagramsize.go)
@@ -237,6 +239,22 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 	}
 	if dim := r.codeDim(node, info, nLines, hl); dim != "" {
 		attr(w, "data-dim", dim) // 줄 흐리기(itda-hyve#1130) — 화면(codelines.js)이 줄 span 에 dim 클래스를 단다(codedim.go)
+	}
+	if info.hasMark {
+		// 글자 강조(itda-hyve#1173): 블록 코드 글자(src 블록은 불러온 글자)에 없는 값은 경고한다 — 화면(codelines.js)이 span.codemark 로 감싼다(codemark.go)
+		var text string
+		if cs != nil {
+			text = cs.text
+		} else {
+			var b strings.Builder
+			for i := 0; i < lines.Len(); i++ {
+				b.Write(segValue(lines.At(i), src))
+			}
+			text = b.String()
+		}
+		if marks := r.codeMarks(node, info, text); marks != "" {
+			attr(w, "data-mark", marks)
+		}
 	}
 	_, _ = w.WriteString("><code")
 	if lang != "" {
