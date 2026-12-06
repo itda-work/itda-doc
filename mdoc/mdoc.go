@@ -140,6 +140,12 @@ const (
 	WarnCodeSrcUncommitted = "code-src-uncommitted" // 커밋에 없음(묶기 — 호출자가 판정) — 오류 칸
 	WarnCodeSrcIgnored     = "code-src-ignored"     // src 와 블록 안 글이 함께(src 를 씀), 또는 mermaid·수식의 src(쓰지 않음 — :::chart 의 src 는 chart 경고) — 렌더는 그대로
 	WarnCodeSrcEOL         = "code-src-eol"         // src 파일의 줄 끝이 섞여 있음 — 화면은 그대로, 내려받으면 많은 쪽 하나로 맞춰짐
+	// 코드 블록 글자 강조 mark=(itda-hyve#1173, codemark.go) — 경고 줄은 여는 펜스 줄, 블록은 그대로 그린다
+	WarnCodeMarkEmpty   = "code-mark-empty"    // mark= 값이 비었음(mark=""·mark=·닫히지 않은 따옴표) — 그 값을 버림
+	WarnCodeMarkTooLong = "code-mark-too-long" // mark= 값 하나가 200글자를 넘음 — 그 값을 버림
+	WarnCodeMarkTooMany = "code-mark-too-many" // 한 블록의 mark= 값이 16개를 넘음(같은 값은 한 번으로 셈) — 뒤의 값을 버림
+	WarnCodeMarkMissing = "code-mark-missing"  // mark= 값이 블록 코드 글자(src 블록은 불러온 글자)에 없음(대소문자 구분) — 오타 알림, 값은 그대로 냄
+	WarnCodeMarkIgnored = "code-mark-ignored"  // 그림으로 그린 mermaid·수식 블록의 mark= — 쓰지 않음
 )
 
 // Render 는 마크다운 원문을 렌더한다. 오류는 내부 렌더 실패뿐이다 — 문법 문제는 Warnings 로 알린다.

@@ -13,7 +13,11 @@ import (
 // 기본 코드 줄 감싸기(codelines.js — itda-doc#172, 원본은 데스크톱 itda-hyve#435 의 같은 이름 파일과 그 시험 97 사례)의 사례 수(testdata/code_lines.cjs).
 // 원본 97 사례에서 쪽 나눔 흉내 2 를 실제 splitPre 3 으로 바꾸고(+1), diffKinds·isDiff 내보냄 1, 깨지는 입력(번호 끈 문서의 2줄 블록에 dim=2 만 —
 // 번호 없이 2번째 줄만 흐림·textContent 불변) 6, share.js 길(pick·감싸기 줄 찾기·차례·번호 끔·번호 켬 쪽 나눔) 10 을 더했다.
-const codeLinesCases = 115
+// TODO·FIXME 표지(itda-hyve#1171 — markTags) 22 는 원본 시험에서 옮겼다(쪽 나눔 흉내는 실제 splitPre 로). 글자 강조(itda-hyve#1173 — markText) 24 는
+// 언어 없는 블록·토큰 교차·여러 값·긴 것 우선·겹침 없음·대소문자·틀린 JSON·빈 값·200자·16개·같은 값·없는 값·raw-source·글자 불변·멱등과
+// 번호·줄 강조·흐리기·줄을 넘는 값·console 프롬프트·codetag·diff 표지와 함께, 실제 splitPre 조각을 본다.
+// 표지 × 글자 강조 멱등(itda-hyve#1173 리뷰 1회차 [2]) 8 은 비대상 낱말 일부·원래 표지를 mark 한 블록의 두 번째 wrap(번호 끔·켬)과 쪽 나눔 조각 다시 wrap 을 본다.
+const codeLinesCases = 169
 
 func TestCodeLines(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -93,7 +97,8 @@ func TestCodeLinesWiring(t *testing.T) {
 	}
 	// 줄 번호·강조·흐리기·단의 모양은 문서 CSS(base.css) 몫이다 — 감싸기가 다는 표지와 이름이 맞는지 묶는다
 	base := readText(t, "base.css")
-	for _, want := range []string{"pre.has-ln .ln::before { content: attr(data-n);", "pre.has-hl .ln.hl {", "pre.has-dim .ln.dim { opacity: var(--code-dim-opacity); }", "pre.has-cols[data-cols] > code {"} {
+	for _, want := range []string{"pre.has-ln .ln::before { content: attr(data-n);", "pre.has-hl .ln.hl {", "pre.has-dim .ln.dim { opacity: var(--code-dim-opacity); }", "pre.has-cols[data-cols] > code {",
+		"pre .codetag-todo {", "pre .codetag-fixme {", "pre .codemark {"} {
 		if !strings.Contains(base, want) {
 			t.Errorf("base.css 에 %q 가 없다 — codelines.js 의 표지 이름과 맞춘다", want)
 		}

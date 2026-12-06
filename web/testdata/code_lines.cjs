@@ -660,5 +660,230 @@ const shape = p => p.querySelector("code").els().map(s => [s.getAttribute("class
   }
 }
 
+// ---- TODO·FIXME 표지(itda-hyve#1171 — markTags, 원본 시험 22 사례를 옮김): 주석 span(hl-c·hl-c1·hl-cm·hl-cs) 안 낱말만 span.codetag 로. 전처리·hashbang·
+// 문자열·plain 은 그대로, 낱말 경계, TODO·FIXME 클래스 구분, 한 주석에 둘 이상, 글자 불변, 멱등, 여러 줄 hl-cm 의 줄 감싸기, raw-source, 줄 강조·흐리기와 함께.
+// 원본의 쪽 나눔 흉내(복제 알고리즘)는 pager.js 의 실제 splitPre 로 바꿨다.
+{
+  const tagsOf = p => { const out = []; (function w(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codetag")) out.push([k.getAttribute("class"), k.textContent]); else w(k); } })(p.querySelector("code")); return out; };
+  const one = (cls, s) => pre({}, null, [h("span", { class: cls }, s), "\n"]);
+  const flow = h("div", {});
+  const byCls = {};
+  for (const c of ["hl-c", "hl-c1", "hl-cm", "hl-cs", "hl-cp", "hl-cpf", "hl-ch", "hl-s", "hl-s2"]) { byCls[c] = one(c, "# TODO: x"); flow.append(byCls[c]); }
+  const plain = pre({}, "# TODO: x\n");
+  const words = {};
+  for (const w of ["TODO:", "TODO(x)", "TODO를", "TODOS", "MY_TODO", "todo", "FIXME", "XFIXME", "TODO_", "TODO1"]) { words[w] = one("hl-c1", "// " + w + " y"); flow.append(words[w]); }
+  const two = one("hl-c1", "# TODO FIXME, TODO");
+  flow.append(plain, two);
+  const all = flow.querySelectorAll("pre");
+  const before = all.map(p => p.querySelector("code").textContent);
+  L.wrap(flow, { numbers: false });
+  eq("표지: 주석 클래스 hl-c·hl-c1·hl-cm·hl-cs 는 감싼다", ["hl-c", "hl-c1", "hl-cm", "hl-cs"].map(c => tagsOf(byCls[c])),
+    Array(4).fill([["codetag codetag-todo", "TODO"]]));
+  eq("표지: hl-cp·hl-cpf·hl-ch·문자열·plain 블록은 그대로", ["hl-cp", "hl-cpf", "hl-ch", "hl-s", "hl-s2"].map(c => tagsOf(byCls[c])).concat([tagsOf(plain)]), Array(6).fill([]));
+  eq("표지: 낱말 경계(TODO:·TODO(x)·TODO를·FIXME 는 감싸고 TODOS·MY_TODO·todo·XFIXME·TODO_·TODO1 은 아님)",
+    Object.keys(words).map(w => tagsOf(words[w]).length), [1, 1, 1, 0, 0, 0, 1, 0, 0, 0]);
+  eq("표지: FIXME 는 codetag-fixme", tagsOf(words.FIXME), [["codetag codetag-fixme", "FIXME"]]);
+  eq("표지: 한 주석에 셋(공백·쉼표로 이어짐)", tagsOf(two), [["codetag codetag-todo", "TODO"], ["codetag codetag-fixme", "FIXME"], ["codetag codetag-todo", "TODO"]]);
+  eq("표지: 주석 span 안 차례 그대로(글자·표지·글자)", two.querySelector("code").els()[0].childNodes.map(k => k.nodeType === 3 ? k.data : "<" + k.textContent + ">"),
+    ["# ", "<TODO>", " ", "<FIXME>", ", ", "<TODO>"]);
+  ok("표지: 글자 불변", all.every((p, i) => p.querySelector("code").textContent === before[i]), {});
+  L.wrap(flow, { numbers: false });
+  eq("표지: 멱등(겹 감싸기 없음)", [tagsOf(two).length, tagsOf(byCls["hl-c1"]).length, two.querySelector("code").els()[0].els().every(e => !e.els().length)], [3, 1, true]);
+  ok("표지: 두 번째 뒤에도 글자 불변", all.every((p, i) => p.querySelector("code").textContent === before[i]), {});
+}
+{
+  const tagsOf = p => { const out = []; (function w(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codetag")) out.push(k); else w(k); } })(p.querySelector("code")); return out; };
+  const cls = sp => sp.map(s => s.getAttribute("class"));
+  const flow = h("div", {});
+  // 여러 줄 블록 주석: 둘째 줄에 TODO, 셋째 줄에 FIXME — 번호·줄 강조·흐리기와 함께
+  const p = pre({ "data-hl": "2", "data-dim": "3" }, null, [h("span", { class: "hl-cm" }, "/* 첫\n * TODO: 둘\n * FIXME 셋 */"), "\nx = 1\n"]);
+  const raw = pre({ class: "raw-source" }, null, [h("span", { class: "hl-c1" }, "# TODO"), "\n"]);
+  flow.append(p, raw);
+  const before = p.querySelector("code").textContent;
+  L.wrap(flow);
+  const spans = p.querySelector("code").els();
+  const tg = tagsOf(p);
+  eq("표지 × 줄 감싸기: 줄 span 4개·강조·흐리기·번호", [cls(spans), p.classList.contains("has-ln")], [["ln", "ln hl", "ln dim", "ln"], true]);
+  eq("표지 × 줄 감싸기: TODO 는 2줄 hl-cm 사본 안, FIXME 는 3줄 hl-cm 사본 안",
+    tg.map(t => [t.getAttribute("class"), t.textContent, t.parentNode.getAttribute("class"), t.parentNode.parentNode.getAttribute("data-n")]),
+    [["codetag codetag-todo", "TODO", "hl-cm", "2"], ["codetag codetag-fixme", "FIXME", "hl-cm", "3"]]);
+  ok("표지 × 줄 감싸기: 글자 불변", p.querySelector("code").textContent === before, { got: p.querySelector("code").textContent });
+  eq("표지: raw-source 는 건너뜀", tagsOf(raw).length, 0);
+  L.wrap(flow);
+  eq("표지 × 줄 감싸기: 멱등", [tagsOf(p).length, p.querySelector("code").els().length], [2, 4]);
+}
+{
+  // diff 표지와 함께: + 줄 주석 안 TODO — 첫 글자 span.dm 은 따로, 낱말은 codetag
+  const flow = h("div", {});
+  const p = pre({}, null, [h("span", { class: "hl-gi" }, "+", h("span", { class: "hl-c1" }, "# TODO x")), "\n a\n"]);
+  // 실제 Chroma diff 렉서는 주석을 따로 칠하지 않지만, 표지·dm 이 함께 서도 글자와 구조가 깨지지 않는지 본다
+  p.querySelector("code").setAttribute("class", "language-diff");
+  flow.append(p);
+  const before = p.querySelector("code").textContent;
+  L.wrap(flow);
+  const first = p.querySelector("code").els()[0];
+  const flat = []; (function w(e) { for (const k of e.childNodes) { if (k.nodeType === 3) flat.push(k.data); else { flat.push("<" + k.getAttribute("class") + ">"); w(k); } } })(first);
+  eq("표지 × diff: dm 표지와 codetag 가 함께", flat, ["<hl-gi>", "<dm>", "+", "<hl-c1>", "# ", "<codetag codetag-todo>", "TODO", " x", "\n"]);
+  ok("표지 × diff: 글자 불변", p.querySelector("code").textContent === before, {});
+}
+{
+  // 주석 span 안에 다른 요소(예: 렉서가 낸 하위 span)가 섞이고 그 앞뒤에 글자 노드가 있는 경우 — 요소 안 글자도 같은 규칙, 차례·글자 불변·멱등
+  const flow = h("div", {});
+  const p = pre({}, null, [h("span", { class: "hl-cm" }, "/* TODO a ", h("span", { class: "x-sub" }, "FIXME b"), " c TODO */"), "\n"]);
+  flow.append(p);
+  const before = p.querySelector("code").textContent;
+  const shapeOf = e => e.childNodes.map(k => k.nodeType === 3 ? k.data : (k.classList.contains("codetag") ? "<" + k.getAttribute("class") + ":" + k.textContent + ">" : [k.getAttribute("class"), shapeOf(k)]));
+  L.wrap(flow, { numbers: false });
+  const cm = p.querySelector("code").els()[0];
+  const want = ["/* ", "<codetag codetag-todo:TODO>", " a ", ["x-sub", ["<codetag codetag-fixme:FIXME>", " b"]], " c ", "<codetag codetag-todo:TODO>", " */"];
+  eq("표지 × 주석 안 요소: 앞 글자·요소 안·뒤 글자 차례", shapeOf(cm), want);
+  ok("표지 × 주석 안 요소: 글자 불변", p.querySelector("code").textContent === before, {});
+  L.wrap(flow, { numbers: false });
+  eq("표지 × 주석 안 요소: 멱등", [shapeOf(p.querySelector("code").els()[0]), p.querySelector("code").textContent === before], [want, true]);
+}
+{
+  // 쪽 나눔: pager.js 의 실제 splitPre 로 한 쪽 2줄씩 나눈다. TODO·FIXME 가 든 여러 줄 주석을 줄 경계에서 나눠도 조각마다 codetag 가 남고,
+  // 뒷조각 번호가 이어지고, 조각 글자를 이으면 원문이다.
+  const tagsIn = e => { const out = []; (function w(x) { for (const k of x.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codetag")) out.push([k.getAttribute("class"), k.textContent, k.parentNode.getAttribute("class"), k.parentNode.parentNode.getAttribute("data-n")]); else w(k); } })(e); return out; };
+  const flow = h("div", {});
+  const p = pre({ "data-line": "3" }, null, [h("span", { class: "hl-cm" }, "/* 첫\n * TODO: 둘\n * FIXME 셋\n * TODO 넷 */"), "\nx = 1\n"]);
+  flow.append(p);
+  const before = p.querySelector("code").textContent;
+  L.wrap(flow);
+  cap = 2;
+  const parts = split(p);
+  const nums = x => x.querySelector("code").els().map(s => s.getAttribute("data-n")).join(",");
+  eq("표지 쪽 나눔(실제 splitPre): 앞조각 codetag·번호", [tagsIn(parts[0].querySelector("code")), nums(parts[0])], [[["codetag codetag-todo", "TODO", "hl-cm", "2"]], "1,2"]);
+  eq("표지 쪽 나눔(실제 splitPre): 뒷조각 codetag·번호 이어짐", parts.slice(1).map(x => [tagsIn(x.querySelector("code")), nums(x)]),
+    [[[["codetag codetag-fixme", "FIXME", "hl-cm", "3"], ["codetag codetag-todo", "TODO", "hl-cm", "4"]], "3,4"], [[], "5"]]);
+  ok("표지 쪽 나눔(실제 splitPre): 조각 글자를 이으면 원문", parts.map(x => x.textContent).join("") === before, parts.map(x => x.textContent));
+}
+
+// ---- 글자 강조(itda-hyve#1173 — markText): pre[data-mark] 의 값과 글자 그대로 일치하는 구간을 span.codemark 로. 토큰 경계를 넘으면 조각마다 감싼다
+{
+  // shape 는 code 안을 「글자」·<클래스>[…] 로 편다(줄 span 은 제외하지 않는다)
+  const shape = e => e.childNodes.map(k => k.nodeType === 3 ? k.data : [k.getAttribute("class") || k.tagName, shape(k)]);
+  const marksOf = p => { const out = []; (function w(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codemark")) out.push(k.textContent); w(k); } })(p.querySelector("code")); return out; };
+  const M = (vals, text, kids) => pre({ "data-mark": typeof vals === "string" ? vals : JSON.stringify(vals) }, text, kids);
+  const flow = h("div", {});
+  const plain = M(["pod-1"], "get pod-1 and pod-12\n"); // 언어 없는 블록
+  const cross = M(["fmt.Println"], null, [h("span", { class: "hl-nx" }, "fmt"), h("span", { class: "hl-o" }, "."), h("span", { class: "hl-nf" }, "Println"), h("span", { class: "hl-p" }, "(x)"), "\n"]);
+  const several = M(["b", "d"], "abcde\n");
+  const longFirst = M(["ab", "abc"], "abcab\n"); // 한 자리에서 긴 것
+  const noOverlap = M(["aa"], "aaaa a\n"); // 칠한 구간 뒤부터 — aa|aa, 마지막 a 는 아님
+  const overlapVals = M(["abc", "bcd"], "abcd\n"); // 겹치는 두 값 — 앞에서 먼저 맞는 abc 만
+  const caseSens = M(["Error"], "error Error\n");
+  const badJSON = M("[\"a\"", "a\n");
+  const notArr = M("{\"a\":1}", "a\n");
+  const mixed = M("[\"a\", 1]", "a\n"); // 문자열 아닌 항목이 있으면 전체 무시
+  const emptyVal = M(["", "a"], "a\n");
+  const tooLong = M(["x".repeat(201), "x".repeat(200)], "x".repeat(201) + "\n"); // 201자는 버리고 200자만
+  const many = M(Array.from({ length: 18 }, (_, i) => String.fromCharCode(97 + i)), "abcdefghijklmnopqr\n"); // 16개까지
+  const dup = M(["a", "a"], "a a\n");
+  const missing = M(["zz"], "abc\n");
+  const raw = pre({ class: "raw-source", "data-mark": "[\"a\"]" }, "a\n");
+  const none = pre({}, "a\n");
+  const all = [plain, cross, several, longFirst, noOverlap, overlapVals, caseSens, badJSON, notArr, mixed, emptyVal, tooLong, many, dup, missing, raw, none];
+  flow.append(...all);
+  const before = all.map(p => p.querySelector("code").textContent);
+  L.wrap(flow, { numbers: false });
+  eq("글자 강조: 언어 없는 블록 — 낱말 경계 없이 글자 그대로(pod-12 의 pod-1 도)", [shape(plain.querySelector("code"))],
+    [["get ", ["codemark", ["pod-1"]], " and ", ["codemark", ["pod-1"]], "2\n"]]);
+  eq("글자 강조: 토큰 span 여럿에 걸치면 토큰마다 감싼다(토큰 구조·클래스 보존)", shape(cross.querySelector("code")),
+    [["hl-nx", [["codemark", ["fmt"]]]], ["hl-o", [["codemark", ["."]]]], ["hl-nf", [["codemark", ["Println"]]]], ["hl-p", ["(x)"]], "\n"]);
+  eq("글자 강조: 여러 값", shape(several.querySelector("code")), ["a", ["codemark", ["b"]], "c", ["codemark", ["d"]], "e\n"]);
+  eq("글자 강조: 한 자리에서 긴 값이 이긴다", marksOf(longFirst), ["abc", "ab"]);
+  eq("글자 강조: 같은 값의 겹침 없음(칠한 구간 뒤부터)", marksOf(noOverlap), ["aa", "aa"]);
+  eq("글자 강조: 겹치는 다른 값은 앞에서 먼저 맞는 것만", marksOf(overlapVals), ["abc"]);
+  eq("글자 강조: 대소문자 구분", marksOf(caseSens), ["Error"]);
+  eq("글자 강조: 틀린 JSON·배열 아님·문자열 아닌 항목은 속성 전체 무시", [badJSON, notArr, mixed].map(marksOf), [[], [], []]);
+  eq("글자 강조: 빈 문자열은 버리고 나머지", marksOf(emptyVal), ["a"]);
+  eq("글자 강조: 200자 넘는 값은 버림", marksOf(tooLong).map(s => s.length), [200]);
+  eq("글자 강조: 16개 상한(앞에서부터)", marksOf(many).join(""), "abcdefghijklmnop");
+  eq("글자 강조: 같은 값 두 번 적어도 한 번", marksOf(dup), ["a", "a"]);
+  eq("글자 강조: 블록에 없는 값·raw-source·data-mark 없음은 그대로", [marksOf(missing), marksOf(raw), marksOf(none)], [[], [], []]);
+  ok("글자 강조: 글자(textContent) 바이트 불변", all.every((p, i) => p.querySelector("code").textContent === before[i]), all.map(p => p.textContent));
+  const snap = all.map(p => JSON.stringify(shape(p.querySelector("code"))));
+  L.wrap(flow, { numbers: false });
+  ok("글자 강조: 멱등(두 번째 wrap 뒤 구조 그대로)", all.every((p, i) => JSON.stringify(shape(p.querySelector("code"))) === snap[i]), {});
+  ok("글자 강조: 감싸지 않는 블록(번호 끔·1줄)은 줄 span 없음", plain.querySelector("code").els().every(e => e.classList.contains("codemark")), {});
+}
+{
+  // 위 기능들과 함께: 번호·줄 강조·흐리기·줄을 넘는 값(줄마다 나뉨)·console 프롬프트·codetag
+  const marksOf = p => { const out = []; (function w(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codemark")) out.push([k.textContent, k.parentNode.getAttribute("class"), (k.closest("span.ln") || k).getAttribute("data-n")]); w(k); } })(p.querySelector("code")); return out; };
+  const cls = sp => sp.map(s => s.getAttribute("class"));
+  const flow = h("div", {});
+  // 4줄: 1줄 hl-c 주석 안 TODO 와 값 「TODO: pod」(codetag 를 품고 주석 span 안), 2줄 강조, 3줄 흐리기, 값 「b\nc」 는 줄을 넘는다
+  const p = pre({ "data-hl": "2", "data-dim": "3", "data-mark": JSON.stringify(["TODO: pod", "b\nc", "zz"]) }, null,
+    [h("span", { class: "hl-c1" }, "# TODO: pod"), "\nab\ncd\nzz\n"]);
+  const con = pre({ "data-mark": JSON.stringify(["$ ls -la"]) }, null, [h("span", { class: "hl-gp" }, "$"), " ls -la\n", h("span", { class: "hl-go" }, "out\n")]);
+  con.querySelector("code").setAttribute("class", "language-console");
+  const diff = pre({ "data-mark": JSON.stringify(["+new"]) }, null, [h("span", { class: "hl-gi" }, "+new\n"), " ctx\n"]);
+  diff.querySelector("code").setAttribute("class", "language-diff");
+  flow.append(p, con, diff);
+  const before = [p, con, diff].map(x => x.querySelector("code").textContent);
+  L.wrap(flow);
+  eq("글자 강조 × 줄 감싸기: 줄 span·강조·흐리기·번호", [cls(p.querySelector("code").els()), p.classList.contains("has-ln")], [["ln", "ln hl", "ln dim", "ln"], true]);
+  eq("글자 강조 × 줄 감싸기: codetag 안·주석 사본 안 조각, 줄을 넘는 값은 줄마다 나뉜다", marksOf(p),
+    [["TODO", "codetag codetag-todo", "1"], [": pod", "hl-c1", "1"], ["b\n", "ln hl", "2"], ["c", "ln dim", "3"], ["zz", "ln", "4"]]);
+  // keepPrompt 가 옮긴 공백은 hl-gp 안의 따로 된 글자 노드라 조각이 「$」「 」 둘이다(이어 붙어 보인다)
+  eq("글자 강조 × console 프롬프트: 공백을 품은 hl-gp 안과 밖 조각", marksOf(con), [["$", "hl-gp", "1"], [" ", "hl-gp", "1"], ["ls -la", "ln", "1"]]);
+  const first = diff.querySelector("code").els()[0];
+  const flat = []; (function w(e) { for (const k of e.childNodes) { if (k.nodeType === 3) flat.push(k.data); else { flat.push("<" + k.getAttribute("class") + ">"); w(k); } } })(first);
+  eq("글자 강조 × diff: 표지(dm)는 codemark 사본 안 첫 글자", flat, ["<hl-gi>", "<codemark>", "<dm>", "+", "new", "\n"]);
+  ok("글자 강조 × 함께: 글자 불변", [p, con, diff].every((x, i) => x.querySelector("code").textContent === before[i]), [p, con, diff].map(x => x.textContent));
+  L.wrap(flow);
+  eq("글자 강조 × 함께: 멱등", [marksOf(p).length, marksOf(con).length, p.querySelector("code").els().length], [5, 3, 4]);
+}
+{
+  // 쪽 나눔: 실제 splitPre 로 한 쪽 2줄씩 — 조각마다 codemark 가 남고(줄을 넘는 값은 조각 경계에서도 줄 조각 그대로), 조각 글자를 이으면 원문
+  const marksIn = e => { const out = []; (function w(x) { for (const k of x.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codemark")) out.push(k.textContent); w(k); } })(e); return out; };
+  const flow = h("div", {});
+  const src = "a pod-1\nb\nc pod-1\nd\ne pod-1\n";
+  const p = pre({ "data-line": "7", "data-mark": JSON.stringify(["pod-1", "b\nc"]) }, null, [h("span", { class: "hl-n" }, "a "), "pod-1\nb\nc pod-1\nd\ne pod-1\n"]);
+  flow.append(p);
+  L.wrap(flow);
+  cap = 2;
+  const parts = split(p);
+  eq("글자 강조 쪽 나눔(실제 splitPre): 조각마다 codemark·번호 이어짐", parts.map(x => [marksIn(x.querySelector("code")), x.querySelector("code").els().map(s => s.getAttribute("data-n")).join(",")]),
+    [[["pod-1", "b\n"], "1,2"], [["c", "pod-1"], "3,4"], [["pod-1"], "5"]]);
+  ok("글자 강조 쪽 나눔(실제 splitPre): 조각 글자를 이으면 원문", parts.map(x => x.textContent).join("") === src, parts.map(x => x.textContent));
+}
+
+// ---- 표지 × 글자 강조 멱등(itda-hyve#1173 리뷰 1회차 [2]): 비대상 낱말(TODOS·MY_TODO·XFIXME)의 일부를 mark 해도 두 번째 wrap 이 표지를 만들지 않는다.
+// 첫 호출과 두 번째 호출의 구조(속성·클래스·글자를 편 꼴)가 같다. 원래 표지인 TODO 를 mark 한 사례도 같다. 쪽 나눔 조각을 다시 wrap 해도 같다
+{
+  const ser = e => e.nodeType === 3 ? JSON.stringify(e.data) : "<" + e.tagName + " " + JSON.stringify(e.attrs) + ">" + e.childNodes.map(ser).join("") + "</>";
+  const tagCount = p => { let n = 0; (function w(e) { for (const k of e.childNodes) if (k.nodeType === 1) { if (k.classList.contains("codetag")) n++; w(k); } })(p.querySelector("code")); return n; };
+  const one = (mark, s) => pre({ "data-mark": JSON.stringify([mark]) }, null, [h("span", { class: "hl-c1" }, s), "\n"]);
+  for (const numbers of [false, true]) {
+    const flow = h("div", {});
+    const cs = [one("TODO", "# TODOS"), one("TODO", "# MY_TODO x"), one("FIXME", "# XFIXME"), one("TODO", "# TODO: x"), one("TODO", "# TODOS\n# 둘")];
+    flow.append(...cs);
+    const before = cs.map(p => p.querySelector("code").textContent);
+    L.wrap(flow, { numbers });
+    const first = cs.map(p => ser(p));
+    L.wrap(flow, { numbers });
+    const tag = numbers ? "번호 켬" : "번호 끔";
+    eq("표지 × 글자 강조 멱등(" + tag + "): 비대상 낱말 TODOS·MY_TODO·XFIXME 일부 mark — 표지 0 개 그대로", cs.map(tagCount), [0, 0, 0, 1, 0]);
+    ok("표지 × 글자 강조 멱등(" + tag + "): 두 번째 wrap 뒤 구조가 첫 호출과 같다(원래 표지 TODO 를 mark 한 사례 포함)", cs.every((p, i) => ser(p) === first[i]),
+      cs.map((p, i) => [first[i], ser(p)]).filter(x => x[0] !== x[1]));
+    ok("표지 × 글자 강조 멱등(" + tag + "): 글자 불변", cs.every((p, i) => p.querySelector("code").textContent === before[i]), {});
+  }
+  // 쪽 나눔 사본: 실제 splitPre 조각을 모은 흐름을 다시 wrap 해도 조각 구조가 같다(처리 표지가 code 사본에 따라간다)
+  const p = pre({ "data-line": "1", "data-mark": JSON.stringify(["TODO"]) }, null, [h("span", { class: "hl-cm" }, "/* TODOS\n * TODO a\n * MY_TODO\n * x */"), "\n"]);
+  const flow = h("div", {});
+  flow.append(p);
+  L.wrap(flow);
+  cap = 2;
+  const parts = split(p);
+  const again = h("div", {});
+  again.append(...parts);
+  const snap = parts.map(ser);
+  L.wrap(again);
+  eq("표지 × 글자 강조 멱등: 쪽 나눔 조각 다시 wrap — 표지는 원래 TODO 하나뿐", parts.map(tagCount), [1, 0]);
+  ok("표지 × 글자 강조 멱등: 쪽 나눔 조각 다시 wrap — 구조 같음", parts.every((x, i) => ser(x) === snap[i]), {});
+}
+
 console.log("R172 CODELINES DONE cases=" + cases + " failed=" + failed);
 process.exit(failed ? 1 : 0);

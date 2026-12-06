@@ -62,7 +62,7 @@ func cutHLWord(s string) (rest, spec string, found bool) {
 func hlProtected(s string) [][2]int {
 	var out [][2]int
 	text, lead := codeInfoText(s)
-	for _, m := range titleRe.FindAllStringIndex(text, -1) {
+	for _, m := range titleMatches(text) { // mark= 값 안의 title= 은 빼고(itda-hyve#1173 리뷰 1회차 [1])
 		out = append(out, [2]int{lead + m[0], lead + m[1]})
 	}
 	// src= 값(itda-hyve#880)도 파일 경로라 그 안의 {…} 는 경로 글자 그대로다
@@ -71,6 +71,8 @@ func hlProtected(s string) [][2]int {
 	}
 	// dim= 낱말(itda-hyve#1130)은 낱말 전체가 흐리기 값이다 — 그 안의 {…}(dim=1{2})를 강조로 떼면 흐리기 검사가 틀린 값을 못 본다
 	out = append(out, codeDimRanges(s)...)
+	// mark= 값(itda-hyve#1173)은 칠할 코드 글자다 — 그 안의 {…}(mark="f{1}")는 줄 강조가 아니라 글자 그대로다
+	out = append(out, codeMarkRanges(s)...)
 	first := codeInfoFirst(text)
 	if !strings.ContainsRune(first, '=') {
 		if c := strings.IndexByte(first, ':'); c >= 0 {
