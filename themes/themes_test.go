@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -75,18 +76,43 @@ func TestJSBundleHasNoFonts(t *testing.T) {
 }
 
 // 공개 FS 의 ReadFile·ReadDir·Open 을 직접 부르는 소비자가 네이티브와 js 양쪽에서 컴파일되는지 본다. js 판의 FS 를 fs.FS 로 좁히면 실패한다.
-// 소비자 소스는 저장소에 두지 않고 overlay 로 없는 폴더에 얹는다. ITDA_DOC_TEST_OVERLAY 가 있으면 그 내용(절대 경로)과 합쳐 뮤테이션도 받는다.
+// 소비자 소스는 저장소에 두지 않고 임시 폴더의 따로 선 모듈(module apiprobe)에 쓴다. 그 go.mod 는 이 모듈 go.mod 의 go 지시어를 따르고
+// replace 로 이 모듈 뿌리(go env GOMOD 의 폴더)를 가리키며, go.sum 은 이 모듈의 것을 복사한다. 그래서 저장소 checkout 에서도,
+// 모듈 캐시에 받은 판(go test github.com/itda-work/itda-doc/...)에서도 돈다 — 모듈 캐시 밑 파일은 overlay 로 바꿔 넣을 수 없다.
+// 빌드에는 -mod=readonly 를 명시한다 — 임시 모듈에는 vendor/ 가 없어 부모 GOFLAGS 의 -mod=vendor 를 물려받으면 깨진다(명령줄 플래그가 GOFLAGS 의 -mod 를 덮는다).
+// go 명령은 GOWORK=off 로 부른다(임시 폴더 위의 go.work 를 타지 않게). ITDA_DOC_TEST_OVERLAY 가 있으면 그 overlay 를 -overlay 로
+// 넘겨 뮤테이션을 받는다 — overlay 가 바꿔 끼우는 절대 경로가 replace 가 가리키는 모듈 뿌리 안이다.
 func TestFSPublicMethods(t *testing.T) {
 	gobin, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal("go 명령을 찾지 못함")
 	}
-	cwd, err := os.Getwd()
+	env := append(os.Environ(), "GOWORK=off")
+	gomodCmd := exec.Command(gobin, "env", "GOMOD")
+	gomodCmd.Env = env
+	gomodOut, err := gomodCmd.Output()
+	if err != nil {
+		t.Fatalf("go env GOMOD: %v", err)
+	}
+	gomod := strings.TrimSpace(string(gomodOut))
+	if gomod == "" || gomod == os.DevNull {
+		t.Fatalf("go env GOMOD 가 모듈 go.mod 를 주지 않음: %q", gomod)
+	}
+	root := filepath.Dir(gomod)
+	modSrc, err := os.ReadFile(gomod)
 	if err != nil {
 		t.Fatal(err)
 	}
+	goLine := regexp.MustCompile(`(?m)^go[ \t]+(\S+)[ \t]*$`).FindSubmatch(modSrc)
+	if goLine == nil {
+		t.Fatalf("%s 에 go 지시어가 없음", gomod)
+	}
+	sum, err := os.ReadFile(filepath.Join(root, "go.sum"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	dir := t.TempDir()
-	probe := filepath.Join(dir, "probe.go")
 	const src = `package apiprobe
 
 import "github.com/itda-work/itda-doc/themes"
@@ -105,31 +131,19 @@ func Use() error {
 	return f.Close()
 }
 `
-	if err := os.WriteFile(probe, []byte(src), 0o644); err != nil {
-		t.Fatal(err)
+	mod := "module apiprobe\n\ngo " + string(goLine[1]) + "\n\n" +
+		"require github.com/itda-work/itda-doc v0.0.0\n\n" +
+		"replace github.com/itda-work/itda-doc => " + strconv.Quote(root) + "\n"
+	for name, body := range map[string][]byte{"go.mod": []byte(mod), "go.sum": sum, "probe.go": []byte(src)} {
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
-	overlay := struct{ Replace map[string]string }{}
+	args := []string{"build", "-mod=readonly"}
 	if ov := os.Getenv("ITDA_DOC_TEST_OVERLAY"); ov != "" {
-		b, err := os.ReadFile(ov)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := json.Unmarshal(b, &overlay); err != nil {
-			t.Fatal(err)
-		}
+		args = append(args, "-overlay", ov)
 	}
-	if overlay.Replace == nil {
-		overlay.Replace = map[string]string{}
-	}
-	overlay.Replace[filepath.Join(cwd, "apiprobe", "probe.go")] = probe
-	b, err := json.Marshal(overlay)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ovPath := filepath.Join(dir, "overlay.json")
-	if err := os.WriteFile(ovPath, b, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	args = append(args, ".")
 
 	for _, c := range []struct {
 		name string
@@ -139,8 +153,9 @@ func Use() error {
 		{"js", []string{"GOOS=js", "GOARCH=wasm"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			cmd := exec.Command(gobin, "build", "-overlay", ovPath, "./apiprobe")
-			cmd.Env = append(os.Environ(), c.env...)
+			cmd := exec.Command(gobin, args...)
+			cmd.Dir = dir
+			cmd.Env = append(slices.Clip(env), c.env...)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Errorf("공개 FS 호출 컴파일 실패: %v\n%s", err, out)
 			}
