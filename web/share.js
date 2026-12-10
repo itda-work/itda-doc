@@ -54,7 +54,7 @@
 // ItdaTableSort·ItdaCodeCopy·ItdaCodeLines·ItdaYT)로 찾고, 없으면 옛 이름 window.Hyve* 로 물러선다(hostPart·extInit — 둘 다 pick). 이 파일은 window.ItdaShare 로
 // 내보내고 옛 이름 window.HyveShare 도 같은 객체다. 호스트 부품이 없으면(설치 없는 뷰어 — web/viewer) 그 기능만 빠지고 그리기는 이어 간다.
 // 코드 복사(ItdaCodeCopy)는 itda-doc 이 기본판(web/codecopy.js — itda-doc#160)을, 코드 줄(ItdaCodeLines)도 기본판(web/codelines.js — itda-doc#172)을
-// 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다.
+// 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다. 크게 보기(ItdaLightbox — figTips)도 기본판(web/lightbox.js — itda-doc#174)이 있다.
 // 강의 MCP와 번들 문서 id를 받은 경우 ask.js가 원문 제목에 서비스별 단추를 단다.
 // YouTube 재생 부품(ItdaYT)의 꼴: init(o)(o = { inScope(a), src(id, start), referrerPolicy, noSrc() } — 누른 블록 a 를 그 자리 틀로 바꾼다)·
 // stop()(지금 틀을 떼고 대표 그림을 되살린다). 부품이 없으면 YouTube 블록은 보통 링크다.
@@ -1646,7 +1646,7 @@
   //    위 → 겹침(figTipPlace — 늘 창 안). 높이는 창 높이 - 16px 와 FIG_TIP_MAX_H(약 12줄) 중 작은 쪽까지이고, 넘치면 끝을 「…」 로 줄인다(figClip).
   //    전체 설명은 링크 밖 그림이면 크게 보기 캡션으로 읽는다(링크 그림의 긴 설명 전체를 화면에 보이는 길은 없다 — alt 는 화면 읽기 프로그램에 그대로 간다).
   //    포인터·포커스가 떠나거나 Esc·굴림·창 크기 바뀜·다시 그리기에 닫는다. Esc 로 닫은 그림은 떠났다 올 때까지 다시 열지 않는다.
-  //  - 크게 보기: 링크(a) 안이 아닌 그림을 누르면(클릭·탭) 또는 포커스한 그림에서 Enter·Space 면 호스트의 크게 보기 부품(window.ItdaLightbox — 없으면
+  //  - 크게 보기: 링크(a) 안이 아닌 그림을 누르면(클릭·탭) 또는 포커스한 그림에서 Enter·Space 면 크게 보기 부품(window.ItdaLightbox — 기본판 web/lightbox.js 또는 호스트의 것, 없으면
   //    크게 보기 없이 툴팁만, 누르기는 지금처럼 아무 일도 없다)이 body 에 열고 설명을 아래 캡션으로 보인다. 같은 img 의 얕은 복제(같은 src)다.
   //    닫기는 Esc·바탕 누르기·닫기 단추(.fig-lb-close), 닫으면 원래 그림으로 포커스를 돌린다. 열린 동안 키는 창(window) 붙잡기 단계에서 이것이 먼저
   //    받는다 — 쪽 넘김(Space 등)·목차 서랍 Esc·발표 시작 키로 새지 않는다. 링크·YouTube 대표 그림의 누르기는 지금처럼 링크 동작이다.
@@ -2100,7 +2100,8 @@
   // (viewer/index.html)가 같은 단추·판을 둔다. 둘이 없는 화면(옛 html)은 여닫을 것이 없다(빈 짝)
   const npop = $("notes-btn") && $("notes-pop") ? notesPop({ doc: document, btn: $("notes-btn"), pop: $("notes-pop") }) : { isOpen: () => false, set() {} };
 
-  // 그림 설명·크게 보기(itda-doc#121 — figTips). 크게 보기 부품은 호스트의 ItdaLightbox(공유 화면·묶은 교안이 싣는다 — 뷰어에는 없다)
+  // 그림 설명·크게 보기(itda-doc#121 — figTips). 크게 보기 부품은 ItdaLightbox — 공유 화면(share.html)·웹 뷰어가
+  // 기본판(web/lightbox.js — itda-doc#174)을 싣고, 같은 자리를 스스로 내는 호스트는 자기 것을 쓴다. 없으면(경로가 404 인 옛 호스트) 툴팁만
   const figs = figTips({ doc: document, win: window, scope: $("pages"), viewer: $("viewer"),
     active: () => !!state.view && !state.ended && (state.look === "doc" || state.look === "flow" || state.look === "slides"),
     lightbox: () => { const L = hostPart("Lightbox"); return L && typeof L.create === "function" ? L : null; },
