@@ -1,4 +1,4 @@
-meta: {Present:true Title:그림 견본 — 업무 흐름도 Subtitle:mermaid 흐름도 (설계 1.10) Author:[] Date:2026-10-13 Lang:ko TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme:classic Cover:false DocNo:그림-2026-01 Version: Classification: Organization:잇다워크 주식회사 ListStyle: Slides:<nil> Code:<nil> Extra:[]}
+meta: {Present:true Title:그림 견본 — 업무 흐름도 Subtitle:mermaid 흐름도 (설계 1.10) Author:[] Date:2026-10-13 Lang:ko TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme:classic Cover:false DocNo:그림-2026-01 Version: Classification: Organization:잇다워크 주식회사 ListStyle: ImageMargin: ImagePadding: Slides:<nil> Code:<nil> Extra:[]}
 toc-placed: false
 toc: h1 #결재-흐름 [] 결재 흐름
   toc: h2 #시스템-구성 [] 시스템 구성

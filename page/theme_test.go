@@ -261,13 +261,15 @@ func TestTokenTableMatchesBaseCSS(t *testing.T) {
 	for _, m := range regexp.MustCompile(`var\((--[a-z0-9-]+)`).FindAllStringSubmatch(css, -1) {
 		local := map[string]bool{"--c": true, "--d": true, "--panel-w": true, "--panel-gap": true, "--img-max-h": true, "--slide-head-h": true, "--body-h": true, "--kpi-fit": true, "--board-rows": true, "--tz-left": true, "--tz-top": true, "--tz-width": true, "--tz-height": true,
 			"--tile-status": true, "--tile-enter-delay": true, "--slide-body-scale": true, "--code-scale": true,
-			"--mark-ink": true, "--del-ink": true, "--kbd-line": true, "--head-code-bg": true, "--head-code-line": true, "--footnote-align": true}
+			"--mark-ink": true, "--del-ink": true, "--kbd-line": true, "--head-code-bg": true, "--head-code-line": true, "--footnote-align": true,
+			"--fig-mt": true, "--fig-mr": true, "--fig-mb": true, "--fig-ml": true, "--fig-pt": true, "--fig-pr": true, "--fig-pb": true, "--fig-pl": true}
 		if _, ok := code[m[1]]; !ok && !local[m[1]] {
 			// --c·--d·--panel-w·--panel-gap 은 규칙 안의 지역 변수(알림 색·차트 항목 차례·분할 그림 패널 폭과 틈 itda-hyve#550),
 			// --img-max-h·--slide-head-h·--body-h·--kpi-fit·--board-rows·--tz-* 는 화면(쪽 나눔기·슬라이드 나눔기·보드 나눔기 dashboard.js fitKPI·build·zoomer)이 재어 거는 값,
 			// --tile-status 는 상태 타일 규칙 안의 지역 변수(--status-* 하나를 고른다), --tile-enter-delay 는 dashboard.js enter 가 타일마다 거는 등장 늦춤(itda-hyve#1038 3단계 B·C),
 			// --slide-body-scale·--code-scale 은 slides.js·pager.js 가 그 장·그 코드 블록에만 거는 배율이고 읽는 쪽이 var() 대체값을 갖는다(itda-hyve#1116 — 기본값을 :root 에 두면 장 배율 없는 장에서 대체값이 쓰이지 않는다),
-			// --mark-ink·--del-ink·--kbd-line·--head-code-*·--footnote-align 은 표 머리 규칙 안에서만 값을 얻고 읽는 쪽이 var() 대체값을 갖는 지역 변수(itda-doc#41, page/actionshead_test.go)
+			// --mark-ink·--del-ink·--kbd-line·--head-code-*·--footnote-align 은 표 머리 규칙 안에서만 값을 얻고 읽는 쪽이 var() 대체값을 갖는 지역 변수(itda-doc#41, page/actionshead_test.go),
+			// --fig-m*·--fig-p* 는 mdoc 이 그림마다(figure·가로 배치 img) 정한 변만 거는 그림 여백이고 읽는 쪽이 var() 대체값(테마 여백)을 갖는다(itda-doc#180 — 테마 토큰이 아니다)
 			t.Errorf("base.css 가 쓰는 %s 에 기본값이 없음", m[1])
 		}
 	}

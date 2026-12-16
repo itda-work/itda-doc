@@ -59,6 +59,10 @@ var FrontmatterSchema = []MetaKey{
 	{Key: "organization", Kind: "글자", Default: "테마가 정함", Desc: "조직 이름", Input: "text"},
 	{Key: "list-style", Kind: "열거 또는 목록", Range: "gaejosik·gongmun·plain·[gaejosik, gongmun]", Default: "테마가 정함", Desc: "목록 기호 사다리",
 		Input: "list-style", Values: []string{ListGaejosik, ListGongmun, ListGaejosik + " " + ListGongmun, ListPlain}},
+	{Key: "image-margin", Kind: "길이 1~4개(CSS 축약)", Range: "숫자 + mm·cm·in·pt·pc·px·em·rem·ch(단위 없으면 px), % ·음수 제외", Default: "테마 여백(문서 10pt 0, 슬라이드 6pt 0)",
+		Desc: "그림 바깥 여백 — 그림 속성 margin 이 변 단위로 앞선다", Input: "text"},
+	{Key: "image-padding", Kind: "길이 1~4개(CSS 축약)", Range: "숫자 + mm·cm·in·pt·pc·px·em·rem·ch(단위 없으면 px), % ·음수 제외", Default: "0",
+		Desc: "그림 테두리 안 여백(종이색) — 그림 속성 padding 이 변 단위로 앞선다", Input: "text"},
 	{Key: "slides", Kind: "매핑 또는 참·거짓", Default: "없음", Desc: "발표 자료 — 슬라이드로 여는지는 문서의 이 키만 정한다"},
 	{Key: "code", Kind: "매핑 또는 참·거짓", Default: "줄 번호 켬", Desc: "코드 블록 표시"},
 	// dashboard 하위 키(cols·rows·ratio·level)는 이 표에 두지 않는다 — slides 하위 키와 이름이 겹친다(TestSchemaKeysUnique, typo.go

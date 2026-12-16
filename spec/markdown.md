@@ -96,6 +96,8 @@ number-sections: true
 | `classification` | 글자 | 없음 | 보안 등급(표지·머리글. 예: 대외비) |
 | `organization` | 글자 | 테마가 정함 | 조직 이름 |
 | `list-style` | `gaejosik`·`gongmun`·`plain` 또는 `[gaejosik, gongmun]` | 테마가 정함 | 목록 기호 사다리(8장) |
+| `image-margin` | 길이 1\~4개(CSS 축약, 6장 길이 꼴에서 `%`·음수 제외 — `12pt 24pt`) | 테마 여백(문서 10pt 0, 슬라이드 6pt 0) | 그림 바깥 여백. 그림 속성 `margin` 이 변 단위로 앞선다(7장) |
+| `image-padding` | 길이 1\~4개(`image-margin` 과 같은 꼴) | 0 | 그림 테두리 안 여백(종이색). 그림 속성 `padding` 이 변 단위로 앞선다(7장) |
 | `code` | `true`·`false` 또는 설정 매핑 | 줄 번호 켬 | 코드 블록 표시 — `line-numbers: false` 로 줄 번호를 끈다(8장) |
 | `slides` | `true` 또는 설정 매핑 | 없음 | 발표 자료 — 키는 [발표 안내서](slides.md) |
 | `dashboard` | `true` 또는 설정 매핑 | 없음 | 대시보드(보드로 연다, `slides` 보다 앞선다) — 키는 [대시보드 안내서](dashboard.md). 폴더 기본값은 `slides` 와 같은 규칙 |
@@ -279,11 +281,34 @@ organization: 잇다
 > 끝나면 스스로 지워지는 서버, 경로마다 다른 권한, 초 단위 요금
 ```
 
-**그림**: 이미지 하나만 있는 문단은 그림(`figure`)이 된다. 캡션은 **title**(따옴표 부분)이다 — 대체 글(alt)은 캡션이 아니다. 크기는 `{width=50%}` 로 정한다(6장의 길이 꼴). 슬라이드에서의 자리는 `{.fit}`·`{.left}`·`{.right}`·`{.full}`·`{.fill}`·`split=1:2` 로 고른다(`.left`·`.right` 패널과 `.full` 배경은 그림 하나뿐인 줄만, `.fit` 그림 2장 이상만 든 문단은 가로 배치) — 문서(A4)에서는 보통 그림이다([슬라이드 안내서](slides.md) 6장 「그림 배치」). 그 밖의 이미지 속성(id·다른 클래스·키)은 경고하고 버린다.
+**그림**: 이미지 하나만 있는 문단은 그림(`figure`)이 된다. 캡션은 **title**(따옴표 부분)이다 — 대체 글(alt)은 캡션이 아니다. 크기는 `{width=50%}` 로 정한다(6장의 길이 꼴). 슬라이드에서의 자리는 `{.fit}`·`{.left}`·`{.right}`·`{.full}`·`{.fill}`·`split=1:2` 로 고른다(`.left`·`.right` 패널과 `.full` 배경은 그림 하나뿐인 줄만, `.fit` 그림 2장 이상만 든 문단은 가로 배치) — 문서(A4)에서는 보통 그림이다([슬라이드 안내서](slides.md) 6장 「그림 배치」). 여백은 `margin`·`padding`(아래 「그림 여백」)으로 정한다. 그 밖의 이미지 속성(id·다른 클래스·키)은 경고하고 버린다.
 
 ```markdown
 ![조직도](images/org.png "그림 캡션: 2026년 조직도"){width=70%}
 ```
+
+**그림 여백**: 그림 바깥 여백은 이미지 속성 `margin`, 테두리 안 여백은 `padding` 으로 정한다. 둘 다 같은 키 체계다 — `margin`(CSS 축약 1\~4값: 위·오른쪽·아래·왼쪽 차례, 빠진 변은 CSS 처럼 채운다)·`margin-x`(왼쪽·오른쪽)·`margin-y`(위·아래)·`margin-top`·`margin-right`·`margin-bottom`·`margin-left`, `padding` 도 같다. 값은 6장 길이 꼴(숫자 + `mm cm in pt pc px em rem ch`, 단위 없으면 px)이고 `%`·음수·틀린 꼴은 `bad-attribute` 경고를 내고 그 키만 버린다(CSS 의 세로 `%` 는 너비 기준이라 뜻이 어긋난다). 한 값은 따옴표 없이, 둘 이상은 따옴표로 적는다. 아래는 차례로 네 변·세로와 가로·한 변(`top`·`right`·`bottom`·`left`)·CSS 축약(공백이 있어 따옴표)·padding 이다.
+
+```markdown
+![](a.png){margin=12pt}
+
+![](a.png){margin-y=12pt margin-x=24pt}
+
+![](a.png){margin-top=8pt margin-bottom=16pt}
+
+![](a.png){margin="8pt 24pt"}
+
+![](a.png){padding=8pt}
+```
+
+- **우선순위**: 적은 차례와 상관없이 한 변 > `-x`·`-y` > 축약이다. 같은 키를 둘 적으면 앞의 것을 쓴다(`mdoc/imagebox.go` `imageBoxAttrs`).
+- **적는 꼴**: 여러 값을 따옴표 없이 적으면(`{margin=8pt 24pt}`) 둘째 값이 속성 꼴이 아니라 `{…}` 전체를 읽지 못한다 — 그 키만 버리는 값 오류와 달리 속성 전체가 글자로 남고 「이미지 속성을 읽지 못해 글자로 둠」 `bad-attribute` 경고가 난다(`mdoc/attrs.go` `parseAttrs`, 4장 속성과 같은 규칙). 키는 대소문자를 가리지 않는다(`MARGIN-X=4pt` 도 받는다 — `parseAttrs` 가 소문자로 바꾼다). 단위는 소문자만 받는다 — `4PT` 는 틀린 꼴로 그 키만 버린다. frontmatter 값도 같고, frontmatter 키는 대소문자를 가린다(`Image-Margin` 은 모르는 키로 `frontmatter-typo` 경고 — 2장). 단위 없는 숫자와 `0` 은 px 로 고쳐 낸다(`0` → `0px`). 시험은 `mdoc/imagebox_test.go` `TestImageBoxSpelling`.
+- **문서 단위**: frontmatter 최상위 `image-margin`·`image-padding`(2장 — YAML 이라 `image-margin: 12pt 24pt` 처럼 따옴표 없이 축약 1\~4값)이 문서의 모든 대상 그림에 닿는다. 폴더 기본값(`_metadata.yml`)은 다른 최상위 키처럼 문서 값이 통째로 이긴다. 그림 속성이 변 단위로 앞선다 — `image-margin: 12pt` + `{margin-x=0}` 이면 위아래 12pt·좌우 0 이다. 틀린 값은 그 키만 버리고 `frontmatter-value` 경고(`mdoc/meta.go` `fill`). 어디에도 정하지 않은 변은 테마 여백 그대로다(문서 10pt 0, 슬라이드 6pt 0, padding 0 — `web/base.css` 의 `var()` 기본값).
+- **padding** 은 테두리(`--img-border`)와 그림 사이를 종이색(`--paper`)으로 채운다 — 테두리가 padding 바깥에 그려진다(`web/base.css` `img.img-pad`, `box-sizing: border-box`). 원격 그림을 끈 문서에서 poster 가 없는 YouTube 그림 블록은 대표 그림이 숨고 링크가 자리표시 상자를 그리므로, padding 을 그 링크에 건다(`<a class="yt yt-ph yt-pad">` — `mdoc/render.go` `ytOpen`, `web/base.css` `a.yt.yt-ph.yt-pad`: 바깥 띠는 종이색, 안쪽은 자리표시의 어두운 바탕, 16:9 는 padding 을 포함한 바깥 상자 비율). 대표 그림을 그리는 경로(poster·원격 그림 켬)는 다른 그림처럼 `img` 에 `img-pad` 다 — 둘에 겹쳐 달지 않는다.
+- **너비**: 단독 그림·링크 단 그림 줄의 `width=N%` 는 여백을 뺀 너비 기준이다 — 여백은 `figure`(또는 그 문단)의 margin 이라 그림 칸이 그만큼 좁고, padding 은 border-box 라 `width` 안에 든다. `![](a.png){width=100% margin-x=24pt}` 는 칸을 넘치지 않는다. 가로 배치 그림은 여백이 `img` 자신의 margin 이라 `width=N%` 는 문단 폭 기준이다 — 문서 보기에서는 최대 너비를 문단 폭 − 좌우 margin 으로 둬(`web/base.css` `p.fit-row img` 의 `max-width`) margin 을 포함한 바깥 상자가 문단을 넘지 않는다(그래서 `width=100%` 는 그만큼 줄어든다). 슬라이드에서는 `width` 를 쓰지 않고 `sizeRow` 가 margin 을 뺀 크기를 건다(아래·[슬라이드 안내서](slides.md) 6장). 실제 화면 레이아웃은 미검증이다(CSS 글자 시험 `web/pager_test.go` `TestImageBoxCSS`).
+- **적용 범위**: 그림 하나뿐인 줄의 그림(`figure` — `.fit`·YouTube 그림 블록 포함), 그림 하나만 감싼 링크 한 줄(`[![](a.png){margin=4pt}](주소)` — 막은 주소여도 같다), `.fit` 그림 2장 이상만 든 가로 배치 문단(그림마다 — 문서 보기에서도 건다)에 닿는다. 분할·배경 그림(`.left`·`.right`·`.full`)도 문서 보기(A4·이어보기)에서는 보통 그림이라 여백을 받는다 — 슬라이드에서 패널·배경 자리를 가진 그림은 그 블록이 본문(`.page-body`) 밖의 `.slide-panel`·`.slide-bg` 로 옮겨져 여백 규칙이 닿지 않고, 슬라이드 문서(`slides:`)에서 그런 그림에 그림 속성으로 여백을 적으면 `bad-attribute` 경고로 알린다(문서 보기 출력은 그대로). 자리를 못 가져 제자리 `.fit` 이 된 그림은 보통 그림처럼 받는다. 글과 섞인 그림(링크 안에 글이 섞인 것 포함)은 대상이 아니라 그림 속성을 `bad-attribute` 경고하고 버린다(문서 단위 값은 경고 없이 닿지 않는다, `mdoc/imagebox.go` `imageBoxes`). 보드 타일 안 그림은 타일 규칙(`margin: 0`)이 이겨 바깥 여백이 보이지 않는다(미검증).
+- **출력**: 정한 변만 CSS 변수로 단다 — 단독 그림은 `<figure style="--fig-mt:12pt;…">`, 링크 단 그림 한 줄은 그 문단 `<p class="img-link img-box" style="--fig-mt:…">`(정하지 않은 변은 보통 문단 여백 — `web/base.css` `p.img-link.img-box`), 가로 배치 그림은 `<img style="--fig-mt:…">`(`--fig-mt`·`--fig-mr`·`--fig-mb`·`--fig-ml` 바깥, `--fig-pt`·`--fig-pr`·`--fig-pb`·`--fig-pl` 안). padding 을 정하면 대상 그림의 `img` 에 class `img-pad` 가 붙는다 — 다만 YouTube 자리표시(원격 그림을 끄고 poster 가 없음)는 `img` 가 숨으므로 `img-pad` 를 달지 않고 링크에 `yt-pad` 를 단다(`<a class="yt yt-ph yt-pad">`, `mdoc/render.go` `image`·`ytOpen`). style 속성을 막는(CSP) 화면은 쪽 나눔기가 변수를 CSSOM 으로 다시 건다(`web/pager.js` `adoptWidths` — `width` 와 같은 길). 키가 없으면 HTML 출력은 지금과 같다.
+- Word·한글 저장은 그림 여백을 옮기지 않는다(미구현). 이 어휘를 모르는 옛 판은 모르는 이미지 속성으로 경고하고 버린다.
 
 **그림 캡션 문단**: 그림 **바로 다음** 문단을 `Figure:` 로 시작하면 그림 캡션이 된다(표 `Table:` 와 같은 꼴). 굵게·링크 같은 인라인 서식이 살고, title 캡션보다 우선한다. 문장 아래 줄에 붙인 이미지도 캡션이 있으면 그림으로 뗀다 — 마지막 줄이 이미지 하나뿐일 때만 떼고, 글과 섞인 줄은 그대로다. 그림 앞의 `Figure:` 문단은 글자고, `:` 짧은 접두는 정의 목록이 먼저 가져간다.
 

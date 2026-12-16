@@ -294,6 +294,50 @@ func TestImageBorders(t *testing.T) {
 	}
 }
 
+// 그림 여백(itda-doc#180): mdoc 이 figure·가로 배치 img 에 거는 --fig-m*·--fig-p* 를 base.css 가 테마 여백을 기본값으로 읽고, 슬라이드
+// 그림 높이 상한이 16px 상수 대신 실제 위아래 margin 을 빼는지 글자로 묶는다(padding 은 img-pad 의 border-box 로 상한 안). placeFit·sizeRow 의
+// 계산은 testdata/pager_fitimages.cjs, adoptWidths 의 변수 옮기기는 testdata/pager_diagrams.cjs 가 돌려 본다. 실제 레이아웃은 화면 판정이 본다.
+func TestImageBoxCSS(t *testing.T) {
+	css, err := os.ReadFile("base.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(css)
+	const my = "var(--fig-mt, 6pt) - var(--fig-mb, 6pt)"
+	for _, want := range []string{
+		".page-body figure { margin: var(--fig-mt, 10pt) var(--fig-mr, 0) var(--fig-mb, 10pt) var(--fig-ml, 0); text-align: center; }",
+		".page.slide .page-body figure { margin: var(--fig-mt, 6pt) var(--fig-mr, 0) var(--fig-mb, 6pt) var(--fig-ml, 0); }",
+		".page-body img.img-pad { box-sizing: border-box; padding: var(--fig-pt, 0) var(--fig-pr, 0) var(--fig-pb, 0) var(--fig-pl, 0); background-color: var(--paper); }",
+		".page-body p.img-link.img-box { margin: var(--fig-mt, 0) var(--fig-mr, 0) var(--fig-mb, var(--paragraph-gap)) var(--fig-ml, 0); }",
+		// 문서 보기 가로 배치(1회차 리뷰 [1]): sizeRow 가 돌지 않으므로 최대 너비에서 좌우 margin 을 뺀다(변수 없으면 100%)
+		".page-body p.fit-row img { margin: var(--fig-mt, 0) var(--fig-mr, 0) var(--fig-mb, 0) var(--fig-ml, 0); max-width: calc(100% - var(--fig-ml, 0px) - var(--fig-mr, 0px)); }",
+		// 슬라이드 가로 배치는 sizeRow 가 크기를 건다 — 특이도가 더 높은 이 규칙의 max-width: none 이 위 상한을 이긴다
+		".page.slide .page-body > p.fit-row img.img-fit { display: block; width: auto; height: calc(var(--body-h, 200mm) * 0.3); max-width: none;",
+		// YouTube 자리표시의 padding(1회차 리뷰 [2]): 보이는 상자(링크)에 건다
+		".page-body a.yt.yt-ph.yt-pad { box-sizing: border-box; padding: var(--fig-pt, 0) var(--fig-pr, 0) var(--fig-pb, 0) var(--fig-pl, 0);",
+		"background: linear-gradient(#1d1d1f, #1d1d1f) content-box, var(--paper); }",
+		".page-body a.yt.yt-ph.yt-pad::before { left: calc(8px + var(--fig-pl, 0px)); right: calc(8px + var(--fig-pr, 0px)); bottom: calc(8px + var(--fig-pb, 0px)); }",
+		".page.slide .page-body figure.no-cap > img { max-height: calc(var(--body-h, 200mm) - " + my + "); }",
+		"max-height: calc(var(--body-h, 200mm) - " + my + "); object-fit: contain; }",
+		".page.slide .page-body figure:not(.no-cap) > img.img-fit { max-height: calc(var(--body-h, 200mm) - 44px - " + my + "); }",
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("base.css 에 그림 여백 규칙이 없음: %s", want)
+		}
+	}
+	if strings.Contains(s, "200mm) - 16px)") {
+		t.Errorf("base.css 에 그림 위아래 여백 16px 상수가 남음 — 실제 margin(--fig-mt·--fig-mb)을 빼야 한다")
+	}
+	sl, err := os.ReadFile("slides.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// markFigures 는 .fit 그림의 width 만 버린다 — style 을 통째로 지우면 가로 배치 그림의 여백 변수가 사라진다
+	if strings.Contains(string(sl), `querySelectorAll("img.img-fit")) im.removeAttribute("style")`) {
+		t.Errorf("slides.js markFigures 가 .fit 그림의 style 을 통째로 지움 — width 만 지워야 한다")
+	}
+}
+
 // 그림 자리 ratio(itda-hyve#475·#1074): sizeDiagrams 가 mdoc 이 낸 data-diagram-ratio(정수·소수 W:H)를 mdoc 과 같은 규칙으로 다시 검사해
 // svg 의 aspect-ratio·width 계산식에 비율을 그대로 거는지, 규칙 밖 값(수 하나 꼴·0·비율 밖·셋째 자리 소수)은 상자를 걸지 않는지
 // testdata/pager_diagrams.cjs 가 pager.js 를 그대로 돌려 본다(adoptWidths 로 부른다). 값 규칙의 정본 검사는 mdoc TestDiagramSizeParse.

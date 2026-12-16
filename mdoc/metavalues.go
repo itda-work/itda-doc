@@ -51,6 +51,8 @@ func MetaValues(m Meta) map[string]string {
 	put("classification", m.Classification)
 	put("organization", m.Organization)
 	put("list-style", m.ListStyle)
+	put("image-margin", m.ImageMargin)
+	put("image-padding", m.ImagePadding)
 	if s := m.Slides; s != nil {
 		put("slides.ratio", s.Ratio)
 		if s.Level > 0 {

@@ -288,9 +288,16 @@
   // markFigures 는 쪽을 나누기 전 슬라이드 본문의 그림에 슬라이드 전용 class 를 단다(itda-hyve#550 — base.css 가 .page.slide 안에서만 고른다):
   //   no-cap  캡션(figcaption) 없는 사진 그림(img 하나) — 높이 상한이 본문 높이(캡션 자리 60px 를 남기지 않는다)
   //   fig-fit .fit 그림 하나뿐인 figure — 맨 위 블록이면 쪽 나눔기가 남은 높이를 채운다(pager.js placeFit), 다단 칸·목록 안이면 CSS 만
-  // .fit 그림의 width 는 쓰지 않는다(자리를 채우는 것이 뜻이다). 차트·mermaid 그림(figure.chart·diagram)은 제 규칙 그대로다.
+  // .fit 그림의 width 는 쓰지 않는다(자리를 채우는 것이 뜻이다) — style 글자에서 width 선언만 지우고 그림 여백 변수(--fig-*, itda-doc#180 —
+  // 가로 배치 그림은 img 에 단다)는 남긴다. 쪽 나눔기(pager.js adoptWidths)보다 먼저 불리므로 CSSOM 이 아니라 글자로 고친다 — CSP 가 style
+  // 속성을 막는 화면에서는 CSSOM 이 비어 있다. 차트·mermaid 그림(figure.chart·diagram)은 제 규칙 그대로다.
   function markFigures(f) {
-    for (const im of f.querySelectorAll("img.img-fit")) im.removeAttribute("style");
+    for (const im of f.querySelectorAll("img.img-fit[style]")) {
+      const decls = im.getAttribute("style").split(";").filter(d => d.trim());
+      const rest = decls.filter(d => !/^\s*width\s*:/i.test(d));
+      if (!rest.length) im.removeAttribute("style");
+      else if (rest.length !== decls.length) im.setAttribute("style", rest.join(";"));
+    }
     for (const fig of f.querySelectorAll("figure")) {
       if (fig.matches(".chart, .diagram")) continue;
       const imgs = fig.querySelectorAll("img");
