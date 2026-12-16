@@ -35,6 +35,10 @@ type Meta struct {
 	Organization   string
 	// ListStyle 은 목록 기호 사다리다(itda-hyve#141, liststyle.go). "" 이면 테마 기본.
 	ListStyle string
+	// ImageMargin·ImagePadding 은 그림 여백의 문서 값이다(itda-doc#180, imagebox.go) — CSS 축약 1~4값을 CSS 길이로 고친 글자
+	// (단위 없는 숫자는 px, 공백 하나로 이음). "" 이면 테마 여백 그대로다.
+	ImageMargin  string
+	ImagePadding string
 
 	// Slides 는 frontmatter slides: 다(1.12). 있으면 문서 창이 슬라이드 미리보기로 연다. 없으면 nil.
 	Slides *SlidesMeta
@@ -413,6 +417,21 @@ func (m *Meta) fill(n *yaml.Node, srcs metaSrc) []Warning {
 				continue
 			}
 			m.ListStyle = ls
+		case "image-margin", "image-padding":
+			if isNull(v) {
+				continue
+			}
+			s, ok := scalar(v)
+			css, ok2 := normBoxShorthand(s)
+			if !ok || !ok2 {
+				bad(k, v, imageBoxWant)
+				continue
+			}
+			if k.Value == "image-margin" {
+				m.ImageMargin = css
+			} else {
+				m.ImagePadding = css
+			}
 		case "slides":
 			sm, ws := parseSlides(v, srcs)
 			m.Slides = sm

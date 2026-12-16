@@ -418,7 +418,13 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	} else {
 		attr(w, "alt", plainText(n, src))
 	}
-	if cls := info.classes(); cls != "" {
+	cls := info.classes()
+	if info.boxAt != "" && info.padding.set() && !r.ytPlaceholder(info) {
+		// 그림 안 여백(itda-doc#180) — base.css 가 padding·종이색·border-box 를 건다. YouTube 자리표시는 img 가 숨고 링크가 상자를
+		// 그리므로 링크 쪽(yt-pad, ytOpen)에 건다
+		cls = strings.TrimSpace(cls + " img-pad")
+	}
+	if cls != "" {
 		attr(w, "class", cls)
 	}
 	if info.split != "" {
@@ -427,9 +433,18 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	if _, inFigure := n.Parent().(*Figure); n.Title != nil && !inFigure {
 		attr(w, "title", inlineValue(n.Title))
 	}
+	// cssLength·boxLength 를 통과한 숫자+단위뿐이다. 가로 배치 그림은 여백 변수를 img 에 단다(단독 그림은 figure 에 — imagebox.go)
+	style := ""
 	if info.width != "" {
-		// cssLength 를 통과한 숫자+단위뿐이다
-		attr(w, "style", "width:"+info.width)
+		style = "width:" + info.width
+	}
+	if info.boxAt == boxAtRow {
+		if bs := info.boxStyle(); bs != "" {
+			style = strings.TrimPrefix(style+";"+bs, ";")
+		}
+	}
+	if style != "" {
+		attr(w, "style", style)
 	}
 	_ = w.WriteByte('>')
 	if info.yt != nil {
@@ -438,18 +453,29 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	return ast.WalkSkipChildren, nil
 }
 
+// ytPlaceholder 는 YouTube 블록의 대표 그림을 불러오지 않아 링크가 자리표시(yt-ph)를 그리는지다 — poster 가 없고 원격 그림을 끈 문서.
+func (r *htmlRenderer) ytPlaceholder(info *imageInfo) bool {
+	return info.yt != nil && info.yt.poster == "" && !r.st.opts.AllowRemoteImages
+}
+
 // ytOpen 은 YouTube 블록(youtube.go)의 여는 링크다: <a class="yt" href="정규화한 watch 주소" data-yt-id data-yt-start>. 대표 그림이
 // 불러오지 않는 원격 그림이면 class 에 yt-ph(자리표시 — base.css 가 ▶·글자·주소를 그린다)를 더한다. 배치 class·data-split·width 는
 // 안의 img 에 보통 그림과 똑같이 단다(슬라이드 배치 itda-hyve#550 의 규칙이 그대로 고른다). 스크립트·iframe 은 내지 않는다 — 플레이어는 화면 JS 몫이다.
 //
 // 자리표시는 안의 img 를 그리지 않고 링크가 상자를 그리므로, 배치 class 가 없는 그림의 width 를 링크에도 같은 값으로 단다(style 은 여전히
 // width 에서만 — 슬라이드 배치 그림(.fit·.left·.right)은 원래 width 를 쓰지 않는다).
+//
+// 그림 안 여백(itda-doc#180)을 정한 자리표시는 class yt-pad 를 더한다 — 보이는 상자가 링크라 base.css 가 링크에 padding·종이색을 건다
+// (안의 img 에는 img-pad 를 달지 않는다 — image).
 func (r *htmlRenderer) ytOpen(w util.BufWriter, info *imageInfo) {
 	v := info.yt
-	ph := v.poster == "" && !r.st.opts.AllowRemoteImages
+	ph := r.ytPlaceholder(info)
 	cls := "yt"
 	if ph {
 		cls = "yt yt-ph"
+		if info.boxAt != "" && info.padding.set() {
+			cls += " yt-pad"
+		}
 	}
 	_, _ = w.WriteString(`<a class="` + cls + `"`)
 	attr(w, "href", v.watchURL())
@@ -602,6 +628,14 @@ func (r *htmlRenderer) figure(w util.BufWriter, src []byte, node ast.Node, enter
 	if entering {
 		_, _ = w.WriteString("<figure")
 		dataAttrs(w, n)
+		if img := figureImage(n); img != nil {
+			// 그림 여백(itda-doc#180, imagebox.go) — 정한 변만 CSS 변수로. 값은 boxLength 를 통과한 숫자+단위뿐이다
+			if info := r.st.images[img]; info != nil && info.boxAt == boxAtFigure {
+				if bs := info.boxStyle(); bs != "" {
+					attr(w, "style", bs)
+				}
+			}
+		}
 		_, _ = w.WriteString(">\n")
 		return ast.WalkContinue, nil
 	}

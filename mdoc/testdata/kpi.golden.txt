@@ -1,4 +1,4 @@
-meta: {Present:true Title:KPI 견본 — 구조 게이트 Subtitle: Author:[] Date: Lang: TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme: Cover:false DocNo: Version: Classification: Organization: ListStyle: Slides:<nil> Code:<nil> Extra:[]}
+meta: {Present:true Title:KPI 견본 — 구조 게이트 Subtitle: Author:[] Date: Lang: TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme: Cover:false DocNo: Version: Classification: Organization: ListStyle: ImageMargin: ImagePadding: Slides:<nil> Code:<nil> Extra:[]}
 dashboard: {Cols:4 Rows:3 Ratio: Level:0}
 toc-placed: false
 toc: h1 #정의-목록-꼴 [] 정의 목록 꼴

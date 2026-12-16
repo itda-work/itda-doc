@@ -44,5 +44,35 @@ for (const v of ["2", "0:1", "1:0", "0.0:1", "10.01:1", "1:10.01", "100:1", "1.2
   ok(JSON.stringify(v) + ": 상자 없음", Object.keys(f.svg.style).length === 0, f.svg.style);
 }
 
+// 그림 여백 변수(itda-doc#180): mdoc 이 figure·가로 배치 img 의 style 에 단 --fig-m*·--fig-p*(정한 변만, % 없는 길이)를 adoptWidths 가 style 속성을
+// 지운 뒤(CSP) CSSOM 으로 다시 걸고 data-fig-box 에 남긴다. width 와 함께 와도 둘 다 받는다. 틀린 꼴(% ·음수·모르는 변수·다른 선언)은 버린다.
+function styled(style) {
+  const at = { style };
+  const props = {};
+  return {
+    nodeType: 1, props,
+    style: { setProperty: (k, v) => { props[k] = v; }, set width(v) { props.width = v; } },
+    getAttribute: k => (k in at ? at[k] : null), setAttribute: (k, v) => { at[k] = String(v); }, removeAttribute: k => { delete at[k]; },
+    hasAttribute: k => k in at, at,
+  };
+}
+{
+  const els = [
+    styled("--fig-mt:12pt;--fig-mb:12pt;--fig-pl:8px"),
+    styled("width:50%;--fig-mr:24pt;--fig-ml:24pt"),
+    styled("--fig-mt:10%;--fig-mb:-4pt;--fig-xx:1pt;color:red;--fig-pt:.5em"),
+    styled("width:40%"),
+  ];
+  const r = { querySelectorAll: sel => (sel === "[style]" ? els : sel === "[data-w]" ? els.filter(e => e.hasAttribute("data-w")) : []) };
+  adoptWidths(r);
+  const [a, b, c, d] = els;
+  ok("여백 변수: style 속성은 지운다", els.every(e => !e.hasAttribute("style")), els.map(e => e.at));
+  ok("여백 변수: CSSOM 으로 건다", a.props["--fig-mt"] === "12pt" && a.props["--fig-mb"] === "12pt" && a.props["--fig-pl"] === "8px", a.props);
+  ok("여백 변수: data-fig-box", a.getAttribute("data-fig-box") === "--fig-mt:12pt;--fig-mb:12pt;--fig-pl:8px", a.at);
+  ok("width + 여백 변수: 둘 다", b.getAttribute("data-w") === "50%" && b.props.width === "50%" && b.props["--fig-mr"] === "24pt" && b.props["--fig-ml"] === "24pt", [b.at, b.props]);
+  ok("틀린 꼴은 버림", JSON.stringify(c.props) === JSON.stringify({ "--fig-pt": ".5em" }) && c.getAttribute("data-fig-box") === "--fig-pt:.5em", [c.at, c.props]);
+  ok("width 만: 지금과 같음", d.getAttribute("data-w") === "40%" && !d.hasAttribute("data-fig-box"), d.at);
+}
+
 console.log("PAGER DONE cases=" + cases + " failed=" + failed);
 if (failed) process.exit(1);

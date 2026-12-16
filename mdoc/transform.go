@@ -126,6 +126,7 @@ func (st *state) transform(doc *ast.Document) {
 	st.collectTodos(doc, todoIDs) // 알림 판정 뒤, 제목 id 앞 — 할 일 id 를 먼저 정해 제목 id 가 비킨다(todos.go)
 	st.processHeadings(headings, doc)
 	st.slideSplits(doc) // 제목·그림 판정 뒤 — 슬라이드 경계와 분할 그림이 정해졌다(itda-hyve#550)
+	st.imageBoxes(doc)  // 그림·가로 배치·분할 판정 뒤 — 그림 여백이 놓일 자리가 정해졌다(itda-doc#180, imagebox.go)
 	st.boardPlace(doc)  // 제목 속성을 뗀 뒤 — 보드 타일의 at·span 을 검사한다(itda-work/itda-hyve#1038)
 	for _, l := range links {
 		st.link(l)
@@ -572,6 +573,12 @@ type imageInfo struct {
 	noAlt bool
 	// yt 는 목적지가 YouTube 동영상 주소인 그림이다(youtube.go) — 대표 그림 + 링크 블록으로 낸다. 링크 안의 그림은 아니다(사용자 링크가 이긴다).
 	yt *ytVideo
+	// 그림 여백(itda-doc#180, imagebox.go): 처음엔 이미지 속성의 변, imageBoxes 뒤에는 문서 값과 합친 변이다. boxAt 은 변수를 다는
+	// 자리(boxAtFigure·boxAtRow) — "" 이면 여백을 내지 않는다.
+	margin, padding boxSides
+	boxAt           string
+	// slot 은 슬라이드의 분할 패널·배경 자리를 가진 그림이다(slideSplits 가 맨 위 블록에 data-slide-panel·data-slide-bg 를 단 것).
+	slot bool
 }
 
 // imagePlaceClasses 는 이미지 속성으로 받는 배치 클래스다(itda-hyve#550, .full 은 itda-hyve#569). 그 밖의 클래스·id 는 경고하고 버린다.
@@ -701,6 +708,8 @@ func (st *state) image(img *ast.Image) {
 		}
 	}
 	st.imagePlace(line, info, a)
+	info.margin = st.imageBoxAttrs(line, a, "margin")
+	info.padding = st.imageBoxAttrs(line, a, "padding")
 	if p, ok := a.get("poster"); ok && info.yt != nil {
 		if classifyImage(p) == urlOK {
 			info.yt.poster = p
@@ -715,12 +724,12 @@ func (st *state) image(img *ast.Image) {
 		}
 	}
 	for _, kv := range a.Data {
-		if kv[0] != "width" && kv[0] != "split" && (kv[0] != "poster" || info.yt == nil) {
+		if kv[0] != "width" && kv[0] != "split" && !isBoxKey(kv[0]) && (kv[0] != "poster" || info.yt == nil) {
 			unknown = true
 		}
 	}
 	if unknown {
-		st.warn(line, WarnBadAttribute, "이미지 속성은 width·split(YouTube 그림은 poster 도)과 클래스 .fit·.fill·.left·.right·.full 만 받아 나머지는 버림")
+		st.warn(line, WarnBadAttribute, "이미지 속성은 width·split·margin·padding(-x·-y·-top·-right·-bottom·-left 포함, YouTube 그림은 poster 도)과 클래스 .fit·.fill·.left·.right·.full 만 받아 나머지는 버림")
 	}
 	cutFront(img.Parent(), t, start+end+1)
 }
@@ -860,6 +869,7 @@ func (st *state) slideSplits(doc ast.Node) {
 				toFit(img, "분할 그림과 배경 그림은 합쳐 슬라이드당 하나 — 먼저 적은 쪽을 쓰고 이 그림은 .fit 으로 둠")
 			default:
 				c.SetAttributeString(attr, []byte("1"))
+				st.images[img].slot = true
 				seen = kind
 			}
 		}
