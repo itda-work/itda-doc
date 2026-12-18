@@ -2963,4 +2963,509 @@ async function clearAllCases() {
   pw.H.stop();
 }
 
-mirrorCases().then(clearAllCases).then(() => console.log("PRESENT INK DONE cases=" + cases + " failed=" + failed), e => { console.log("실패 거울 시험 예외 — " + (e && e.stack)); process.exit(1); });
+// ---- 19. 호스트 입력(itda-doc#182 — ink.js 머리 주석 「호스트 입력」 feed): 호스트가 다른 입력 장치의 획을 시작·점 추가·끝·지우기로 넣는다.
+// 모델만(붙기 전·뗀 뒤) · 틀린 값 · 상한 · 되돌리기·다시 실행과 erase 의 범위 · watch · dump·load·drop · 붙은 발표의 따로 그리는 canvas(포인터 획과 동시 진행) ·
+// 지우개 중 · 쉬는 화면·보이지 않는 장 · relay 연산 차례와 view 가 같은 그림을 만드는가.
+async function feedCases() {
+  const tick = () => new Promise(r => setImmediate(r));
+  const pump = async () => { for (let k = 0; k < 8; k++) { runTimers(); await tick(); } };
+  const feedOf = pg => pg.kids.find(k => k.classList.contains("ink-feed"));
+  const ptrLive = pg => pg.kids.find(k => k.classList.contains("ink-live") && !k.classList.contains("ink-feed"));
+  const ids = (I, b, i) => I.pageOf(b, i).list.map(s => s.id).join();
+  const json = v => JSON.stringify(v);
+  // A. 모델만(발표가 붙지 않았다)
+  {
+    const w = world(), { I } = w, book = I.bookFor("fd-a"), f = I.feed("fd-a");
+    ok("feed: 키가 없으면 닫힌 입력이다(다 0·거짓)", I.feed("").begin(0, "pen", 0, 1) === 0 && I.feed(undefined).add(1, [1, 1], [1]) === false && I.feed("").end(1) === false && I.feed("").erase(0, [1]) === 0);
+    const bad = [[-1, "pen", 0, 1], [1.5, "pen", 0, 1], [65537, "pen", 0, 1], ["0", "pen", 0, 1], [0, "laser", 0, 1], [0, "pen", 8, 1], [0, "pen", -1, 1],
+      [0, "pen", 0.5, 1], [0, "pen", 0, 3], [0, "hl", 0, 3], [0, "hl", 6, 1], [0, "hl", 7, 1], [0, "pen", "0", 1]];
+    ok("feed: 틀린 장·도구·색·굵기, 형광펜의 빠진 색(HL_SKIP)이면 begin 은 0 이고 아무것도 바꾸지 않는다", bad.every(a => f.begin(...a) === 0) && !book.feedLive && book.nextId === 1, bad.map(a => f.begin(...a)));
+    const id = f.begin(1, "pen", 4, 2);
+    ok("feed: begin 은 획 번호(>0)를 준다 — 진행 중인 획은 목록·합계에 없다", id > 0 && book.feedLive.id === id && I.pageOf(book, 1).list.length === 0 && book.strokes === 0);
+    const badAdds = [[id + 1, [1, 1], [0.5]], [id, [1, 1, 2], [0.5, 0.5]], [id, [], []], [id, [1, NaN], [0.5]], [id, [1, Infinity], [0.5]], [id, ["1", 1], [0.5]],
+      [id, [1, 1], []], [id, [1, 1], [0.5, 0.5]], [id, [1, 1], [1.1]], [id, [1, 1], [-0.1]], [id, [1, 1], [NaN]], [id, null, [0.5]], [id, [1, 1], null], [id, [1, 2, 3, 4], [0.5, "x"]], [String(id), [1, 1], [0.5]],
+      // 구멍 난 배열(every 는 구멍을 건너뛴다 — 리뷰 1회차 P1-1)
+      [id, new Array(2), [0.5]], [id, [1, , 2, 3], [0.5, 0.5]], [id, [1, 1], new Array(1)], [id, [1, 2, 3, 4], [0.5, , ]]];
+    ok("feed: 틀린 add 는 거짓이고 그 add 의 점을 하나도 받지 않는다", badAdds.every(a => f.add(...a) === false) && book.feedLive.pts.length === 0 && book.feedLive.press.length === 0, badAdds.map(a => f.add(...a)));
+    ok("feed: 붙지 않았으면 점을 0~V_COORD(16384)로만 자르고 r1·필압 0.01 단위로 받는다", f.add(id, [-5, 20000, 10.04, 20.06], [0.123, 1]) === true && json(book.feedLive.pts) === "[0,16384,10,20.1]" && json(book.feedLive.press) === "[0.12,1]", book.feedLive);
+    ok("feed: 흔들림 보정·최소 간격은 걸지 않는다(같은 점도 받는다)", f.add(id, [10, 20.1], [1]) === true && book.feedLive.pts.length === 6);
+    ok("feed: end 는 참이고 그 장 목록·되돌리기 한 칸이 된다", f.end(id) === true && ids(I, book, 1) === String(id) && I.pageOf(book, 1).undo.length === 1 && book.strokes === 1 && book.points === 3 && !book.feedLive);
+    const s = I.pageOf(book, 1).list[0];
+    ok("feed: 끝난 획은 포인터 획과 같은 꼴(box·필압, 장 번호 칸 없음)", s.tool === "pen" && s.color === 4 && s.width === 2 && json(s.box) === "[0,20.1,10,16384]" && !("at" in s) && s.press.length === 3, s);
+    ok("feed: 끝난 획에는 add·end 가 거짓", f.add(id, [1, 1], [1]) === false && f.end(id) === false);
+    const e = f.begin(1, "hl", 2, 0);
+    ok("feed: 점 없는 획은 end 에서 버린다(목록·되돌리기에 넣지 않는다)", e > id && f.end(e) === true && ids(I, book, 1) === String(id) && I.pageOf(book, 1).undo.length === 1);
+    const a1 = f.begin(0, "pen", 0, 1);
+    f.add(a1, [10, 10, 20, 20], [0.5, 0.5]);
+    const a2 = f.begin(0, "hl", 1, 1);
+    ok("feed: 끝나지 않았는데 begin 이 오면 앞 획을 먼저 끝낸다", a2 > a1 && ids(I, book, 0) === String(a1) && book.feedLive.id === a2);
+    ok("feed: 틀린 begin 은 앞 획을 끝내지 않는다", f.begin(0, "hl", 6, 1) === 0 && book.feedLive.id === a2);
+    f.add(a2, [30, 30], [1]);
+    f.end(a2);
+    // erase 의 범위: 다른 입력(포인터 꼴로 commit 한 획)·없는 번호·다른 장의 번호는 세지 않는다
+    const other = { id: book.nextId++, tool: "pen", color: 0, width: 1, pts: [5, 5], press: null, box: [5, 5, 5, 5] };
+    I.commit(book, 0, I.pageOf(book, 0).list.concat([other]));
+    const u0 = I.pageOf(book, 0).undo.length;
+    ok("feed: erase 는 이 입력이 넣은 획만 — 다른 획·없는 번호·다른 장 번호는 0 이고 칸을 쌓지 않는다", f.erase(0, [other.id, 9999, id]) === 0 && I.pageOf(book, 0).list.length === 3 && I.pageOf(book, 0).undo.length === u0);
+    ok("feed: erase 는 지운 수를 주고 한 번이 되돌리기 한 칸이다", f.erase(0, [a1, a2, other.id]) === 2 && ids(I, book, 0) === String(other.id) && I.pageOf(book, 0).undo.length === u0 + 1);
+    ok("feed: erase 를 되돌리면 한 번에 둘 다 돌아온다", I.undo(book, 0) === "ok" && ids(I, book, 0) === [a1, a2, other.id].join());
+    I.undo(book, 0); // other
+    I.undo(book, 0); // a2
+    ok("feed: 발표자가 되돌리기로 뺀 획은 erase 가 세지 않는다(다시 실행 칸도 그대로)", f.erase(0, [a2]) === 0 && I.pageOf(book, 0).redo.length === 3);
+    ok("feed: 다시 실행으로 돌아온 획은 다시 센다", I.redo(book, 0) === "ok" && f.erase(0, [a2]) === 1 && ids(I, book, 0) === String(a1));
+    const c = f.begin(2, "pen", 0, 0);
+    f.add(c, [1, 1], [1]);
+    ok("feed: 다른 장 번호로는 진행 중인 획을 취소하지 않는다", f.erase(0, [c]) === 0 && book.feedLive.id === c);
+    ok("feed: 진행 중인 획의 번호면 취소한다 — 지운 수 1, 목록·되돌리기 그대로, 그 뒤 add 거짓", f.erase(2, [c]) === 1 && !book.feedLive && I.pageOf(book, 2).list.length === 0 && I.pageOf(book, 2).undo.length === 0 && f.add(c, [1, 1], [1]) === false);
+    ok("feed: 틀린 erase 는 0", f.erase(-1, [a1]) === 0 && f.erase(0, null) === 0 && f.erase(0, a1) === 0 && f.erase("0", [a1]) === 0 && ids(I, book, 0) === String(a1));
+    // watch
+    let told = 0;
+    I.watch("fd-a", () => told++);
+    const wv = f.begin(3, "pen", 0, 0);
+    f.add(wv, [1, 1], [1]);
+    await tick();
+    ok("feed: begin·add 는 watch 를 부르지 않는다(보이는 목록이 그대로다)", told === 0, told);
+    f.end(wv);
+    await tick();
+    ok("feed: 끝난 획은 watch 를 부른다", told === 1, told);
+    f.erase(3, [wv]);
+    await tick();
+    ok("feed: erase 도 watch 를 부른다", told === 2, told);
+    // 같은 key 로 다시 부르기·close
+    const g = f.begin(3, "pen", 0, 0);
+    f.add(g, [2, 2], [1]);
+    const f2 = I.feed("fd-a");
+    ok("feed: 같은 key 로 다시 부르면 앞 입력은 닫힌다 — 진행 중인 획은 끝내고 그 뒤 0·거짓", ids(I, book, 3) === String(g) && f.begin(3, "pen", 0, 0) === 0 && f.erase(3, [g]) === 0 && f.end(g) === false);
+    ok("feed: 새 입력은 앞 입력의 획을 지우지 않는다", f2.erase(3, [g]) === 0);
+    const h2 = f2.begin(3, "pen", 0, 0);
+    f2.add(h2, [3, 3], [1]);
+    f2.close();
+    ok("feed: close 는 진행 중인 획을 끝내고 더 받지 않는다", ids(I, book, 3) === [g, h2].join() && f2.begin(3, "pen", 0, 0) === 0 && f2.end(h2) === false && book.feed === null);
+    // dump·load
+    const f3 = I.feed("fd-a"), d1 = f3.begin(4, "pen", 1, 1);
+    f3.add(d1, [7, 7, 8, 8], [0.5, 0.25]);
+    ok("feed: dump 는 진행 중인 획을 담지 않는다", !JSON.parse(I.dump("fd-a")).pages.some(p => p.at === 4));
+    ok("feed: load 는 진행 중인 획을 거기까지 확정한 뒤 갈아 끼운다 — 그 번호의 add·end 는 거짓", I.load("fd-a", json({ v: 1, pages: [] })) === true && !book.feedLive && f3.add(d1, [1, 1], [1]) === false && f3.end(d1) === false && book.strokes === 0);
+    const d2 = f3.begin(4, "pen", 1, 1);
+    f3.add(d2, [7, 7], [1]);
+    f3.end(d2);
+    ok("feed: load 뒤에도 입력은 이어지고 dump 가 끝난 획을 담는다", json(JSON.parse(I.dump("fd-a")).pages) === json([{ at: 4, strokes: [{ tool: "pen", color: 1, width: 1, pts: [7, 7], press: [1] }] }]), I.dump("fd-a"));
+    ok("feed: 꺼낸 판서는 다시 load 된다(범위 안의 값)", I.load("fd-a2", I.dump("fd-a")) === true);
+    // drop
+    const dr = f3.begin(5, "pen", 0, 0);
+    f3.add(dr, [1, 1], [1]);
+    I.drop("fd-a");
+    ok("feed: drop 뒤 그 입력은 닫힌다", f3.begin(0, "pen", 0, 0) === 0 && f3.add(dr, [1, 1], [1]) === false && f3.erase(4, [d2]) === 0 && I.bookFor("fd-a") !== book && I.bookFor("fd-a").strokes === 0);
+  }
+  // A-1b. 구멍·getter(리뷰 1회차 P1-1): add 는 한 번 복사한 사본만 검사하고 읽는다 — 구멍 난 배열은 거짓이고, 읽을 때마다 다른 값을 주는 배열도
+  // 검사한 값으로 받아 모델·dump 가 깨끗하다(그 판서가 다시 load 된다). erase 의 구멍 난 ids 는 0 이다.
+  {
+    const w = world(), { I } = w, book = I.bookFor("fd-hole"), f = I.feed("fd-hole");
+    const id = f.begin(0, "pen", 0, 1);
+    ok("feed 구멍: 구멍 난 pts·press 의 add 는 거짓이고 점을 받지 않는다", f.add(id, new Array(2), [0.5]) === false && f.add(id, [1, 1], new Array(1)) === false && f.add(id, [1, , 2, 3], [0.5, 0.5]) === false && book.feedLive.pts.length === 0);
+    let reads = 0;
+    const flaky = new Proxy([5, 5], { get(t, k, r) { if (k === "0" || k === "1") return reads++ < 2 ? 5 : NaN; return Reflect.get(t, k, r); } });
+    ok("feed 구멍: 읽을 때마다 값이 바뀌는 배열은 한 번 읽은 값으로 받는다", f.add(id, flaky, [0.5]) === true && json(book.feedLive.pts) === "[5,5]" && reads === 2, { pts: book.feedLive.pts, reads });
+    f.end(id);
+    ok("feed 구멍: 그 판서의 dump 가 다시 load 된다", I.load("fd-hole2", I.dump("fd-hole")) === true);
+    ok("feed 구멍: 구멍 난 ids 의 erase 는 0", f.erase(0, new Array(3)) === 0 && I.pageOf(book, 0).list.length === 1);
+  }
+  // A-2. 상한 — 포인터와 같은 LIMIT 를 함께 쓴다
+  {
+    const w = world(), { I } = w, book = I.bookFor("fd-lim"), f = I.feed("fd-lim");
+    const big = (n, x) => ({ id: book.nextId++, tool: "pen", color: 0, width: 1, pts: new Array(n * 2).fill(x || 1), press: null, box: [1, 1, 1, 1] });
+    I.commit(book, 0, [big(I.LIMIT.points - 2)]);
+    const id = f.begin(1, "pen", 0, 0);
+    ok("상한: 자리가 있으면 begin 은 번호를 준다", id > 0);
+    ok("상한: 자리 안의 add 는 참", f.add(id, [1, 1, 2, 2], [1, 1]) === true);
+    ok("상한: 진행 중인 feed 획도 포인터의 자리(room)에서 센다", I.room(book, 0, 0) && !I.room(book, 0, 1));
+    ok("상한: 넘는 add 는 거짓 — 그 점은 받지 않고 그 획을 거기서 끝낸다", f.add(id, [3, 3], [1]) === false && !book.feedLive && I.pageOf(book, 1).list[0].pts.length === 4 && book.points === I.LIMIT.points && f.add(id, [3, 3], [1]) === false);
+    ok("상한: 닿으면 begin 은 0", f.begin(1, "pen", 0, 0) === 0 && !book.feedLive);
+    const w2 = world(), b2 = w2.I.bookFor("fd-lim2"), f2 = w2.I.feed("fd-lim2");
+    w2.I.commit(b2, 0, Array.from({ length: w2.I.LIMIT.strokes - 1 }, (_, k) => ({ id: b2.nextId++, tool: "pen", color: 0, width: 1, pts: [k % 1000, 1], press: null, box: [0, 0, 0, 0] })));
+    const s2 = f2.begin(0, "pen", 0, 0);
+    ok("상한(획 수): 마지막 한 획 자리에서 begin·add 는 받는다 — 그동안 포인터의 새 획 자리는 없다", s2 > 0 && f2.add(s2, [1, 1], [1]) === true && !w2.I.room(b2, 1, 1));
+    ok("상한(획 수): 진행 중인 획을 취소하면 자리가 돌아온다", f2.erase(0, [s2]) === 1 && w2.I.room(b2, 1, 1));
+    const s3 = f2.begin(0, "pen", 0, 0);
+    f2.add(s3, [1, 1], [1]);
+    f2.end(s3);
+    ok("상한(획 수): 닿으면 begin 은 0", b2.strokes === w2.I.LIMIT.strokes && f2.begin(0, "pen", 0, 0) === 0);
+    // 포인터로 긋는 중인 획의 점도 feed 의 자리에서 센다
+    const w3 = world(), b3 = w3.I.bookFor("fd-lim3"), f3 = w3.I.feed("fd-lim3");
+    w3.I.commit(b3, 1, [{ id: b3.nextId++, tool: "pen", color: 0, width: 1, pts: new Array((w3.I.LIMIT.points - 2) * 2).fill(1), press: null, box: [1, 1, 1, 1] }]);
+    open(w3, { inkKey: "fd-lim3" });
+    key(w3, "p", "KeyP");
+    fire(w3.P.slides[0], "pointerdown", { clientX: 400, clientY: 500, buttons: 1 });
+    fire(w3.P.slides[0], "pointermove", { clientX: 450, clientY: 500, buttons: 1 });
+    ok("상한: 포인터로 긋는 중인 획의 점도 센다 — 자리가 없으면 begin 은 0", b3.live && b3.live.pts.length === 4 && f3.begin(0, "pen", 0, 0) === 0, b3.live && b3.live.pts);
+    fire(w3.P.slides[0], "pointerup", { clientX: 450, clientY: 500 });
+    w3.H.stop();
+    // 포인터로 긋는 중인 획은 feed 의 자리에서 한 획으로도 센다(리뷰 1회차 P2-2) — 마지막 한 획 자리를 포인터가 쓰고 있으면 begin 은 0
+    const w4 = world(), b4 = w4.I.bookFor("fd-lim4"), f4 = w4.I.feed("fd-lim4");
+    w4.I.commit(b4, 1, Array.from({ length: w4.I.LIMIT.strokes - 1 }, (_, k) => ({ id: b4.nextId++, tool: "pen", color: 0, width: 1, pts: [k % 1000, 1], press: null, box: [0, 0, 0, 0] })));
+    open(w4, { inkKey: "fd-lim4" });
+    key(w4, "p", "KeyP");
+    fire(w4.P.slides[0], "pointerdown", { clientX: 400, clientY: 500, buttons: 1 });
+    ok("상한(획 수): 포인터가 마지막 한 획 자리로 긋는 중이면 begin 은 0", !!b4.live && f4.begin(0, "pen", 0, 0) === 0 && !b4.feedLive);
+    fire(w4.P.slides[0], "pointerup", { clientX: 400, clientY: 500 });
+    ok("상한(획 수): 포인터 획이 끝나면 합계가 상한 그대로다", b4.strokes === w4.I.LIMIT.strokes);
+    w4.H.stop();
+  }
+  // B. 붙은 발표 — 따로 그리는 canvas·포인터 획과 동시 진행·되돌리기·지우개 중·쉬는 화면·떼기
+  {
+    const w = world(), { I, P } = w, book = I.bookFor("fd-p"), f = I.feed("fd-p");
+    const pre = f.begin(0, "pen", 0, 1);
+    f.add(pre, [100, 100, 200, 100], [0.5, 0.5]);
+    f.end(pre);
+    const pre2 = f.begin(0, "hl", 2, 1);
+    f.add(pre2, [100, 300, 300, 300], [1, 1]);
+    open(w, { inkKey: "fd-p" });
+    ok("붙기: 붙기 전에 끝난 feed 획은 SVG 로 보인다", inkOf(P.slides[0]).length === 1 && inkOf(P.slides[0])[0].includes(I.pathOf(I.pageOf(book, 0).list[0])));
+    runRaf(w);
+    const fe = feedOf(P.slides[0]);
+    ok("붙기: 진행 중인 feed 획은 지금까지의 점 전체를 .ink-live.ink-feed 에 그린다(형광펜 층 표지)", !!fe && fe.classList.contains("ink-live") && fe.classList.contains("ink-live-hl") && fe.ctx.paints.length === 1 && fe.ctx.paints[0].d === I.pathOf(book.feedLive), fe && fe.ctx.paints);
+    ok("붙기: 붙은 동안은 점을 슬라이드(1280×720) 안으로 자른다", f.add(pre2, [2000, -3], [1]) === true && json(book.feedLive.pts.slice(-2)) === "[1280,0]");
+    ok("붙기: 점 추가는 다음 프레임에 다시 그린다", w.raf.length >= 1 && (runRaf(w), fe.ctx.paints.length === 1 && fe.ctx.paints[0].d === I.pathOf(book.feedLive)));
+    // 맞춤(배율·dpr)이 바뀌면 진행 중인 feed 획을 곧바로 새 뒷버퍼로 다시 그린다(리뷰 1회차 P3-4)
+    const bw0 = fe.width;
+    w.win.devicePixelRatio = 3;
+    w.H.ink().resize();
+    ok("resize: 진행 중인 feed 획을 곧바로 새 뒷버퍼 크기로 다시 그린다", bw0 === 2560 && fe.width === 3840 && fe.ctx.paints.length === 1, [bw0, fe.width]);
+    w.win.devicePixelRatio = 2;
+    w.H.ink().resize();
+    f.add(pre2, [300, 400], [1]); // 마지막 점을 슬라이드 안으로
+    // 발표자가 포인터로 긋는 중에 feed 획이 함께 진행된다
+    key(w, "p", "KeyP");
+    fire(P.slides[0], "pointerdown", { clientX: 400, clientY: 500, buttons: 1 });
+    fire(P.slides[0], "pointermove", { clientX: 450, clientY: 500, buttons: 1 });
+    runRaf(w);
+    const pl = ptrLive(P.slides[0]);
+    ok("동시: 포인터 획과 feed 획이 따로인 canvas 에 함께 보인다", !!pl && pl !== fe && fe.parentNode === P.slides[0] && pl.ctx.paints.length === 1 && fe.ctx.paints.length === 1 && book.live && book.feedLive);
+    f.add(pre2, [310, 410], [1]);
+    const ptrPts = json(book.live.pts);
+    ok("동시: feed 획이 끝나면 같은 태스크에서 SVG 로 옮기고 feed canvas 만 지운다", f.end(pre2) && inkOf(P.slides[0]).length === 2 && fe.ctx.paints.length === 0 && pl.ctx.paints.length === 1 && json(book.live.pts) === ptrPts);
+    const id3 = f.begin(0, "pen", 3, 0);
+    f.add(id3, [600, 600], [1]);
+    runRaf(w);
+    fire(P.slides[0], "pointermove", { clientX: 500, clientY: 500, buttons: 1 });
+    fire(P.slides[0], "pointerup", { clientX: 500, clientY: 500 });
+    ok("동시: 포인터 획이 끝나도 feed 획은 지워지지 않는다", fe.ctx.paints.length === 1 && book.feedLive.id === id3 && inkOf(P.slides[0]).length === 3 && pl.ctx.paints.length === 0);
+    const ptr = I.pageOf(book, 0).list.find(s => s.id !== pre && s.id !== pre2);
+    ok("동시: 두 획의 점이 섞이지 않는다", json(ptr.pts) === "[400,500,425,500,462.5,500]" && json(I.pageOf(book, 0).list.find(s => s.id === pre2).pts) === "[100,300,300,300,1280,0,300,400,310,410]", ptr.pts);
+    f.end(id3);
+    ok("되돌리기: feed 획도 발표자 ⌘Z 의 한 칸이다", (key(w, "z", "KeyZ", { metaKey: true }), !I.pageOf(book, 0).list.some(s => s.id === id3)) && inkOf(P.slides[0]).length === 3);
+    ok("되돌리기: 발표자가 뺀 feed 획은 erase 가 세지 않는다", f.erase(0, [id3]) === 0);
+    key(w, "z", "KeyZ", { metaKey: true, shiftKey: true });
+    ok("다시 실행: 돌아온 feed 획을 erase 가 지우고 SVG 에서 뗀다", inkOf(P.slides[0]).length === 4 && f.erase(0, [id3]) === 1 && inkOf(P.slides[0]).length === 3);
+    ok("erase: 발표자 획은 지우지 않는다", f.erase(0, [ptr.id]) === 0 && inkOf(P.slides[0]).length === 3);
+    ok("erase: 되돌리기 단추가 그 칸을 본다", (key(w, "z", "KeyZ", { metaKey: true }), I.pageOf(book, 0).list.some(s => s.id === id3)) && inkOf(P.slides[0]).length === 4);
+    // 발표자가 지우개를 누른 채(빈 자리)일 때 feed 획이 끝나거나 지워진다 — 지우개를 뗄 때의 확정이 그것을 덮지 않는다
+    key(w, "e", "KeyE");
+    fire(P.slides[0], "pointerdown", { clientX: 1000, clientY: 650, buttons: 1 });
+    const id4 = f.begin(0, "pen", 1, 0);
+    f.add(id4, [900, 50], [1]);
+    f.end(id4);
+    fire(P.slides[0], "pointerup", { clientX: 1000, clientY: 650 });
+    ok("지우개 중: feed 획이 끝나면 지우개를 뗀 뒤에도 남는다", I.pageOf(book, 0).list.some(s => s.id === id4) && inkOf(P.slides[0]).length === 5);
+    fire(P.slides[0], "pointerdown", { clientX: 900, clientY: 50, buttons: 1 });
+    ok("지우개 중: 지우개는 그 동안 끝난 feed 획도 지운다", inkOf(P.slides[0]).length === 4);
+    fire(P.slides[0], "pointerup", { clientX: 900, clientY: 50 });
+    ok("지우개 중: 뗀 뒤 확정", !I.pageOf(book, 0).list.some(s => s.id === id4));
+    key(w, "z", "KeyZ", { metaKey: true });
+    fire(P.slides[0], "pointerdown", { clientX: 1000, clientY: 650, buttons: 1 });
+    ok("지우개 중: feed 의 erase 는 지운 것으로 확정되고 SVG 에서 뗀다", f.erase(0, [id4]) === 1 && inkOf(P.slides[0]).length === 4);
+    fire(P.slides[0], "pointerup", { clientX: 1000, clientY: 650 });
+    ok("지우개 중: 지우개를 뗀 뒤에도 지운 feed 획은 돌아오지 않는다", !I.pageOf(book, 0).list.some(s => s.id === id4) && inkOf(P.slides[0]).length === 4);
+    // 보이지 않는 장·쉬는 화면
+    key(w, "b", "KeyB");
+    ok("쉬는 화면: 검은 화면이다", P.black === true);
+    const id5 = f.begin(2, "pen", 5, 2);
+    f.add(id5, [50, 60, 70, 80], [0.5, 0.5]);
+    runRaf(w);
+    ok("쉬는 화면·보이지 않는 장: 받고 그 장 .page 에 진행 중인 획을 그린다", P.idx === 0 && fe.parentNode === P.slides[2] && fe.ctx.paints.length === 1);
+    f.end(id5);
+    key(w, "b", "KeyB");
+    ok("보이지 않는 장: 끝난 획은 그 장 SVG 에 있다(넘기기 전에)", !P.black && P.idx === 0 && inkOf(P.slides[2]).length === 1);
+    // 상한 알림은 도구 막대에
+    const room = I.LIMIT.points - book.points - 1;
+    I.commit(book, 1, [{ id: book.nextId++, tool: "pen", color: 0, width: 1, pts: new Array(room * 2).fill(1), press: null, box: [1, 1, 1, 1] }]);
+    const id6 = f.begin(0, "pen", 0, 0);
+    const note = () => rootOf(w).querySelector(".pr-ink-note").textContent;
+    ok("상한: add 가 거짓이면 도구 막대에 상한 알림을 남긴다", id6 > 0 && f.add(id6, [1, 1, 2, 2], [1, 1]) === false && /상한/.test(note()) && !book.feedLive, note());
+    const id6b = f.begin(0, "pen", 0, 0); // 마지막 점 하나로 상한을 채운다
+    f.add(id6b, [1, 1], [1]);
+    f.end(id6b);
+    key(w, "p", "KeyP"); // 도구를 바꾸면 알림이 지워진다
+    key(w, "p", "KeyP");
+    ok("상한: begin 이 0 이어도 알림을 남긴다", note() === "" && book.points === I.LIMIT.points && f.begin(0, "pen", 0, 0) === 0 && /상한/.test(note()), note());
+    I.undo(book, 0); // 자리를 돌린다
+    I.undo(book, 1);
+    // 떼기: 진행 중인 feed 획은 거기까지 확정하고 canvas 를 뗀다
+    const id7 = f.begin(1, "pen", 0, 0);
+    f.add(id7, [10, 10], [1]);
+    w.H.stop();
+    ok("떼기: 진행 중인 feed 획은 거기까지 확정한다 — 그 번호의 add 는 거짓", !book.feedLive && I.pageOf(book, 1).list.some(s => s.id === id7) && f.add(id7, [1, 1], [1]) === false && !fe.parentNode);
+    const id8 = f.begin(1, "pen", 0, 0);
+    ok("뗀 뒤: 모델만 바꾼다(점은 0~V_COORD 로만 자른다)", id8 > 0 && f.add(id8, [5000, 9], [1]) === true && json(book.feedLive.pts) === "[5000,9]");
+    f.end(id8);
+    open(w, { inkKey: "fd-p", index: 1 });
+    ok("다시 붙기: 뗀 뒤 끝난 feed 획도 보인다", inkOf(w.P.slides[1]).filter(x => x.includes(I.pathOf(I.pageOf(book, 1).list.find(s => s.id === id8)))).length === 1);
+    w.H.stop();
+  }
+  // B-2. 리뷰 1회차 P3-4: 끝난 feed 획이 되돌리기 단추를 켠다 · 새 발표가 먼저 붙은 뒤 옛 발표를 떼어도 진행 중인 feed 획은 새 발표 몫으로 남는다
+  {
+    const w = world(), { I, P } = w, book = I.bookFor("fd-bar"), f = I.feed("fd-bar");
+    open(w, { inkKey: "fd-bar" });
+    key(w, "p", "KeyP");
+    const undoBtn = rootOf(w).querySelectorAll(".pr-ink-act").find(b => b.textContent === "되돌리기");
+    ok("단추: 판서가 없으면 되돌리기는 꺼져 있다", undoBtn.disabled === true);
+    const id = f.begin(P.idx, "pen", 0, 0);
+    f.add(id, [10, 10], [1]);
+    f.end(id);
+    ok("단추: 지금 장에 feed 획이 끝나면 되돌리기가 켜진다", undoBtn.disabled === false);
+    w.H.stop();
+    // 발표 표면 둘을 직접 붙인다(present.js 는 한 번에 하나지만, 붙이는 차례가 바뀌는 호스트를 대비한다)
+    const mk = () => {
+      const root = new El("div"), deck = root.appendChild(new El("div")), pages = [slide([]), slide([])];
+      for (const pg of pages) deck.appendChild(pg);
+      return { pages, ink: I.attach({ root, deck, size: [1280, 720], book, slides: () => pages, idx: () => 0, scale: () => 1, paused: () => false, click() {}, eatClick() {}, wake() {} }) };
+    };
+    const a = mk(), b = mk();
+    const live = f.begin(1, "pen", 1, 1);
+    f.add(live, [20, 20], [1]);
+    a.ink.detach();
+    runRaf(w);
+    ok("떼기 차례: 새 발표가 붙은 뒤 옛 발표를 떼면 진행 중인 feed 획을 확정하지 않는다", book.feedLive && book.feedLive.id === live && f.add(live, [30, 30], [1]) === true);
+    runRaf(w);
+    ok("떼기 차례: 새 발표가 그 획을 그린다", !!feedOf(b.pages[1]) && feedOf(b.pages[1]).ctx.paints.length === 1);
+    f.end(live);
+    ok("떼기 차례: 끝나면 새 발표의 SVG 로 간다", inkOf(b.pages[1]).length === 1);
+    b.ink.detach();
+  }
+  // C. 중계 — 포인터와 같은 연산을 같은 차례로 내고, view 가 같은 그림을 만든다
+  {
+    const pw = world(), aw = world(), sent = [], book = pw.I.bookFor("fd-r");
+    open(pw, { inkKey: "fd-r" });
+    aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+    const f = pw.I.feed("fd-r"), v = aw.H.inkView();
+    const r0 = f.begin(1, "hl", 1, 2);
+    f.add(r0, [50, 50, 60, 60], [0.3, 0.4]);
+    pw.I.relay("fd-r", { ink: j => { sent.push(j); v.apply(j); return ""; }, laser() {} });
+    await pump();
+    const first = JSON.parse(sent[0]);
+    ok("중계: 잇기 전에 시작한 feed 획은 reset 에 진행 중(끝남 0)으로 실린다", first.k === "reset" && first.ops.some(op => json(op) === json(["s", 1, r0, "hl", 1, 2, [50, 50, 60, 60], [0.3, 0.4], 0])), first);
+    sent.length = 0;
+    f.add(r0, [70, 70], [0.5]);
+    f.end(r0);
+    key(pw, "p", "KeyP");
+    fire(pw.P.slides[0], "pointerdown", { clientX: 400, clientY: 500, buttons: 1 });
+    const r1 = f.begin(0, "pen", 4, 1);
+    f.add(r1, [10, 10], [0.5]);
+    fire(pw.P.slides[0], "pointermove", { clientX: 450, clientY: 500, buttons: 1 });
+    f.add(r1, [20, 20, 30, 30], [0.6, 0.7]);
+    await pump();
+    ok("중계: 포인터 획과 feed 획이 받는 쪽에서도 함께 진행 중이다", v.held().live === 2, v.held());
+    fire(pw.P.slides[0], "pointerup", { clientX: 450, clientY: 500 });
+    f.end(r1);
+    ok("중계: feed erase", f.erase(0, [r1]) === 1);
+    const r2 = f.begin(0, "pen", 0, 0);
+    f.add(r2, [5, 5], [1]);
+    ok("중계: 진행 중인 획 취소", f.erase(0, [r2]) === 1);
+    await pump();
+    const ops = sent.flatMap(j => JSON.parse(j).ops), mineIds = new Set([r0, r1, r2]);
+    const of = op => op[0] === "b" ? [op[2]] : op[0] === "d" ? op[2] : [op[1]];
+    const feedOps = ops.filter(op => of(op).some(x => mineIds.has(x)));
+    ok("중계: feed 연산은 포인터와 같은 꼴·차례다(b 의 필압 칸 1, a, e, 지우기 d, 취소 d)", json(feedOps) === json([["a", r0, [70, 70], [0.5]], ["e", r0], ["b", 0, r1, "pen", 4, 1, 1], ["a", r1, [10, 10], [0.5]], ["a", r1, [20, 20, 30, 30], [0.6, 0.7]],
+      ["e", r1], ["d", 0, [r1]], ["b", 0, r2, "pen", 0, 0, 1], ["a", r2, [5, 5], [1]], ["d", 0, [r2]]]), feedOps);
+    const pid = ops.find(op => op[0] === "b" && !mineIds.has(op[2]))[2];
+    ok("중계: 포인터 획의 연산은 그 획의 점만 싣는다", json(ops.filter(op => of(op).includes(pid))) === json([["b", 0, pid, "pen", 0, 1, 0], ["a", pid, [400, 500]], ["a", pid, [425, 500]], ["e", pid]]), ops.filter(op => of(op).includes(pid)));
+    runRaf(aw);
+    const same = name => ok("중계: " + name + " — view 가 같은 그림을 만든다", json(pw.P.slides.map(inkOf)) === json(aw.P.slides.map(inkOf)) && [0, 1, 2].every(i => v.ids(i).join() === ids(pw.I, book, i)) && v.held().live === 0,
+      { p: pw.P.slides.map(inkOf), a: aw.P.slides.map(inkOf), ids: [0, 1, 2].map(i => [v.ids(i), ids(pw.I, book, i)]) });
+    same("끝난 뒤");
+    ok("중계: 그림에 feed 획과 포인터 획이 다 있다", inkOf(aw.P.slides[0]).length === 1 && inkOf(aw.P.slides[1]).length === 1);
+    key(pw, "z", "KeyZ", { metaKey: true }); // feed erase 되돌리기(장 0 의 맨 위 칸)
+    await pump();
+    runRaf(aw);
+    same("발표자 되돌리기 뒤");
+    ok("중계: 되돌리기가 지운 feed 획을 되살린다", ids(pw.I, book, 0) === [pid, r1].join());
+    // 리뷰 1회차 P2-1: feed 획이 진행 중일 때 발표자가 그 장 목록 전체를 바꿔도(c·r) 받는 쪽에 그 획이 남아 끝난 뒤 같은 그림이 된다.
+    // pre 는 진행 중인 획을 시작하기 전, act 는 진행 중에 하는 발표자 동작이다.
+    const during = async (name, pre, act) => {
+      pre();
+      const id = f.begin(0, "pen", 2, 1);
+      f.add(id, [600, 100], [0.5]);
+      await pump();
+      act();
+      f.add(id, [620, 120], [0.5]);
+      f.end(id);
+      await pump();
+      runRaf(aw);
+      same(name + "(진행 중인 feed 획)");
+      ok("중계: " + name + " — 끝난 feed 획이 두 쪽 목록에 다 있다", ids(pw.I, book, 0).split(",").includes(String(id)) && v.ids(0).includes(id), { p: ids(pw.I, book, 0), a: v.ids(0) });
+    };
+    await during("장 지우기 X", () => {}, () => key(pw, "x", "KeyX"));
+    await during("목록이 늘어나는 되돌리기", () => {}, () => { key(pw, "z", "KeyZ", { metaKey: true }); key(pw, "z", "KeyZ", { metaKey: true }); });
+    await during("다시 실행", () => key(pw, "z", "KeyZ", { metaKey: true }), () => key(pw, "z", "KeyZ", { metaKey: true, shiftKey: true }));
+    await during("지우개 취소 Esc", () => key(pw, "e", "KeyE"), () => {
+      fire(pw.P.slides[0], "pointerdown", { clientX: 610, clientY: 110, buttons: 1 });
+      key(pw, "Escape", "Escape");
+      fire(pw.P.slides[0], "pointerup", { clientX: 610, clientY: 110 });
+    });
+    ok("중계: 지우개 취소 뒤 발표가 그대로다", pw.P.on && pw.H.ink().tool() === "erase");
+    await during("모든 장 지우기", () => {}, () => {
+      key(pw, "X", "KeyX", { shiftKey: true });
+      fire(rootOf(pw).querySelector(".pr-ink-ask-yes"), "click", {});
+    });
+    ok("중계: 모든 장 지우기 뒤 장 0 에는 진행 중이던 feed 획만 남는다", ids(pw.I, book, 0).split(",").length === 1 && ids(pw.I, book, 1) === "");
+    pw.H.stop();
+    aw.H.stop();
+  }
+}
+
+// ---- 19-2. 두 출처가 겹칠 때의 목록 차례(리뷰 2회차 P2-3 — ink.js emitOrder): 받는 쪽은 시작한 차례, 발표자는 끝난 차례로 목록에 넣는다.
+// 리뷰어 재현 다섯 갈래를 고정 사례로 둔다 — 끝난 뒤 두 쪽의 id 목록(차례까지)·SVG 가 같고, feed 를 쓰지 않으면 연산이 기준과 같다.
+async function feedOrderCases() {
+  const tick = () => new Promise(r => setImmediate(r));
+  const pump = async () => { for (let k = 0; k < 8; k++) { runTimers(); await tick(); } };
+  const ids = (I, b, i) => I.pageOf(b, i).list.map(s => s.id).join();
+  for (const kind of ["clearThenPointer", "plainPointer", "redoThenCancel", "clearThenErase", "nofeedOps", "pointerFirst"]) {
+    const pw = world(), aw = world(), book = pw.I.bookFor("q-" + kind), sent = [], rets = [];
+    open(pw, { inkKey: "q-" + kind });
+    aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+    const v = aw.H.inkView();
+    pw.I.relay("q-" + kind, { ink: j => { sent.push(j); rets.push(v.apply(j)); return ""; }, laser() {} });
+    await pump();
+    key(pw, "p", "KeyP");
+    const f = pw.I.feed("q-" + kind);
+    if (kind === "nofeedOps") {
+      drag(pw, pw.P.slides[0], line(100, 300, 4));
+      await pump();
+      key(pw, "z", "KeyZ", { metaKey: true });
+      key(pw, "z", "KeyZ", { metaKey: true, shiftKey: true });
+      key(pw, "x", "KeyX");
+      await pump();
+      const ops = sent.slice(1).flatMap(j => JSON.parse(j).ops).filter(o => o[0] === "r" || o[0] === "c" || o[0] === "d");
+      ok("차례: feed 를 쓰지 않으면 되돌리기·다시 실행·장 지우기의 연산이 기준과 같다", JSON.stringify(ops) === JSON.stringify([["d", 0, [1]], ["r", 0, [1]], ["c", 0]]), ops);
+      pw.H.stop();
+      aw.H.stop();
+      continue;
+    }
+    if (kind === "pointerFirst") {
+      // 포인터가 먼저 시작하고 feed 가 뒤에 시작해 먼저 끝난다(반대 방향의 겹침)
+      fire(pw.P.slides[0], "pointerdown", { clientX: 90, clientY: 350, buttons: 1 });
+      const c = f.begin(0, "pen", 1, 1);
+      f.add(c, [100, 100, 600, 600], [1, 1]);
+      fire(pw.P.slides[0], "pointermove", { clientX: 300, clientY: 350, buttons: 1 });
+      await pump();
+      f.end(c);
+      fire(pw.P.slides[0], "pointermove", { clientX: 500, clientY: 350, buttons: 1 });
+      fire(pw.P.slides[0], "pointerup", { clientX: 500, clientY: 350 });
+    } else {
+      const a = f.begin(0, "pen", 0, 1);
+      f.add(a, [10, 10, 20, 20], [1, 1]);
+      f.end(a);
+      if (kind === "redoThenCancel") { key(pw, "z", "KeyZ", { metaKey: true }); await pump(); }
+      const b = f.begin(0, "pen", 1, 1);
+      f.add(b, [100, 100, 600, 600], [1, 1]);
+      await pump();
+      if (kind === "clearThenPointer" || kind === "clearThenErase") key(pw, "x", "KeyX");
+      if (kind === "redoThenCancel") key(pw, "z", "KeyZ", { metaKey: true, shiftKey: true });
+      await pump();
+      if (kind === "clearThenPointer" || kind === "plainPointer") { drag(pw, pw.P.slides[0], line(90, 350, 60)); await pump(); }
+      if (kind === "redoThenCancel" || kind === "clearThenErase") f.erase(0, [b]);
+      else { f.add(b, [130, 130], [1]); f.end(b); }
+    }
+    await pump();
+    runRaf(aw);
+    const pS = JSON.stringify(pw.P.slides.map(inkOf)), aS = JSON.stringify(aw.P.slides.map(inkOf));
+    ok("차례(" + kind + "): 끝난 뒤 두 쪽의 id 목록이 차례까지 같고 SVG 가 같다", ids(pw.I, book, 0) === v.ids(0).join() && pS === aS && v.held().live === 0 && rets.every(r => r === true),
+      { presenter: ids(pw.I, book, 0), audience: v.ids(0).join(), sameSVG: pS === aS, live: v.held().live, rets });
+    pw.H.stop();
+    aw.H.stop();
+  }
+}
+
+// ---- 19-3. 무작위 엇갈림(리뷰 2회차 — 두 출처가 겹쳐 진행될 때 받는 쪽 목록이 발표자와 갈리는 종류를 묶는다). 씨앗 고정 PRNG 라 같은 입력에 같은 결과다.
+// 한 판: 발표자(attach) + relay → view(청중). 포인터 획 시작·점·끝, 지우개 누름·움직임·뗌·Esc, 되돌리기·다시 실행, 장 지우기·모든 장 지우기, 장 넘김,
+// feed begin·add·end·erase(끝난 것·진행 중인 것)·close 뒤 다시 feed, 도구 바꾸기(펜·형광펜·지우개), 중계 비우기를 무작위 차례로 섞는다.
+// 판이 끝나면 진행 중인 것을 모두 끝내고 중계를 비운 뒤 본다: 모든 장의 발표자 id 목록 = 받는 쪽 id 목록(차례까지), SVG 가 같다, 받는 쪽이 다시 맞춤을
+// 요구하지 않았다(apply 가 늘 true), dump 가 load 된다, 상한을 넘지 않았다. 실패하면 씨앗과 걸음 목록을 찍는다.
+// 판 수: 200판은 포인터가 먼저 시작하고 feed 가 뒤에 시작해 먼저 끝나는 갈래(emitOrder 의 포인터 쪽)를 한 번도 갈라 놓지 못했다 — 1000판(1초 안)에서 잡는다
+const FUZZ_ROUNDS = 1000, FUZZ_SEED = 0x1d0c182;
+function prng(seed) { // mulberry32
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+async function feedFuzzCases() {
+  const tick = () => new Promise(r => setImmediate(r));
+  const pump = async () => { for (let k = 0; k < 4; k++) { runTimers(); await tick(); } };
+  const t0 = Date.now();
+  let bad = 0, steps = 0;
+  const pw = world(), aw = world();
+  for (let round = 0; round < FUZZ_ROUNDS; round++) {
+    const seed = (FUZZ_SEED + round * 7919) >>> 0, rnd = prng(seed), pick = a => a[Math.floor(rnd() * a.length)], n = 30 + Math.floor(rnd() * 31);
+    const keyName = "fz-" + round, rets = [], log = [];
+    open(pw, { inkKey: keyName });
+    aw.H.start({ pages: [slide([]), slide([]), slide([])], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
+    const v = aw.H.inkView(), book = pw.I.bookFor(keyName);
+    v.reset();
+    pw.I.relay(keyName, { ink: j => { rets.push(v.apply(j)); return ""; }, laser() {} });
+    let f = pw.I.feed(keyName), done = [];
+    // 누름 상태는 발표의 판단(held — 쥔 포인터)을 그대로 본다: 되돌리기·장 넘김 등이 settle 로 놓으면 그 뒤 움직임·떼기는 아무것도 하지 않는다
+    const P = pw.P, at = () => P.slides[P.idx], xy = () => ({ clientX: 100 + Math.floor(rnd() * 400), clientY: 100 + Math.floor(rnd() * 300) });
+    const held = () => pw.H.ink().held();
+    const ensure = t => { if (pw.H.ink().tool() !== t) key(pw, t[0], { pen: "KeyP", hl: "KeyH", erase: "KeyE" }[t]); };
+    const ensureOn = () => { if (!pw.H.ink().tool()) ensure(pick(["pen", "hl", "erase"])); };
+    const live = () => book.feedLive;
+    const acts = {
+      tool: () => ensure(pick(["pen", "hl", "erase"])),
+      down: () => { if (held()) return; ensureOn(); fire(at(), "pointerdown", { ...xy(), buttons: 1 }); },
+      move: () => { if (held()) fire(at(), "pointermove", { ...xy(), buttons: 1 }); },
+      up: () => { if (held()) fire(at(), "pointerup", xy()); },
+      esc: () => { if (held() && pw.H.ink().drawing()) key(pw, "Escape", "Escape"); },
+      undo: () => { ensureOn(); key(pw, "z", "KeyZ", { metaKey: true }); },
+      redo: () => { ensureOn(); key(pw, "z", "KeyZ", { metaKey: true, shiftKey: true }); },
+      clear: () => { ensureOn(); key(pw, "x", "KeyX"); },
+      clearAll: () => { ensureOn(); key(pw, "X", "KeyX", { shiftKey: true }); const y = rootOf(pw).querySelector(".pr-ink-ask-yes"); if (pw.H.ink().asking()) fire(y, "click", {}); },
+      next: () => pw.H.next(),
+      prev: () => pw.H.prev(),
+      // feed 획은 열에 일곱은 지금 장에서 시작한다 — 포인터 획과 같은 장에서 겹치는 차례를 자주 만든다
+      begin: () => { f.begin(rnd() < 0.7 ? P.idx : Math.floor(rnd() * 3), pick(["pen", "hl"]), Math.floor(rnd() * 6), Math.floor(rnd() * 3)); },
+      add: () => { const s = live(); if (s) { const k = 1 + Math.floor(rnd() * 3), pts = [], pr = []; for (let j = 0; j < k; j++) { const p = xy(); pts.push(p.clientX, p.clientY); pr.push(Math.round(rnd() * 100) / 100); } f.add(s.id, pts, pr); } },
+      end: () => { const s = live(); if (s) { const id = s.id, at = s.at; if (f.end(id) && pw.I.pageOf(book, at).list.some(x => x.id === id)) done.push([at, id]); } },
+      erase: () => { if (done.length) { const [i] = pick(done); f.erase(i, done.filter(d => d[0] === i && rnd() < 0.6).map(d => d[1])); } },
+      eraseLive: () => { const s = live(); if (s) f.erase(s.at, [s.id]); },
+      refeed: () => { f.close(); f = pw.I.feed(keyName); done = []; },
+      flush: async () => { await pump(); runRaf(aw); },
+    };
+    // 비중 — 획을 만드는 동작이 자주, 목록 전체를 바꾸는 동작은 가끔
+    const bag = ["tool", "down", "down", "move", "move", "move", "up", "up", "esc", "undo", "undo", "redo", "clear", "clearAll", "next", "prev",
+      "begin", "begin", "add", "add", "add", "end", "end", "erase", "eraseLive", "refeed", "flush", "flush"];
+    for (let k = 0; k < n; k++) {
+      const a = pick(bag);
+      log.push(a);
+      await acts[a]();
+      steps++;
+    }
+    // 진행 중인 것을 모두 끝내고 중계를 비운다
+    if (held()) fire(at(), "pointerup", xy());
+    f.close();
+    await pump();
+    runRaf(aw);
+    const pages = [0, 1, 2], pIds = pages.map(i => pw.I.pageOf(book, i).list.map(s => s.id).join()), aIds = pages.map(i => v.ids(i).join());
+    const pS = JSON.stringify(P.slides.map(inkOf)), aS = JSON.stringify(aw.P.slides.map(inkOf));
+    const loads = pw.I.load(keyName + "-copy", pw.I.dump(keyName));
+    const within = book.strokes <= pw.I.LIMIT.strokes && book.points <= pw.I.LIMIT.points;
+    const good = JSON.stringify(pIds) === JSON.stringify(aIds) && pS === aS && rets.every(r => r === true) && v.held().live === 0 && loads && within && !book.live && !book.feedLive;
+    if (!good) { bad++; console.log("무작위 실패 씨앗=" + seed + " 걸음=" + JSON.stringify(log) + " 발표자=" + JSON.stringify(pIds) + " 청중=" + JSON.stringify(aIds) + " svg같음=" + (pS === aS) + " apply=" + JSON.stringify(rets.filter(r => r !== true)) + " load=" + loads + " 상한안=" + within); }
+    pw.H.stop();
+    aw.H.stop();
+    pw.I.drop(keyName);
+    pw.I.drop(keyName + "-copy");
+  }
+  ok("무작위 엇갈림: " + FUZZ_ROUNDS + "판(" + steps + "걸음) 모두 발표자와 받는 쪽의 id 목록·SVG 가 같고 dump 가 load 되며 상한 안이다", bad === 0, { bad, ms: Date.now() - t0 });
+  console.log("무작위 엇갈림 걸린 시간 " + (Date.now() - t0) + "ms, 걸음 " + steps);
+}
+
+mirrorCases().then(clearAllCases).then(feedCases).then(feedOrderCases).then(feedFuzzCases).then(() => console.log("PRESENT INK DONE cases=" + cases + " failed=" + failed), e => { console.log("실패 거울 시험 예외 — " + (e && e.stack)); process.exit(1); });
