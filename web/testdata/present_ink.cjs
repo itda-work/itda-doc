@@ -2320,7 +2320,7 @@ async function repeatCases(pump) {
   aw.H.stop();
 }
 
-// ---- 15. 누르기 규칙(present.js 머리 주석 「조작」 누르기·edgeAt·zoomTarget): 무대 가장자리 = 이전·다음(링크·크게 보기보다 먼저), 가운데는 링크·크게 보기
+// ---- 15. 누르기 규칙(present.js 머리 주석 「조작」 누르기·edgeAt·sideAt·zoomTarget): 무대 가장자리 = 이전·다음(크게 보기보다 먼저 — 열 링크 위만 빼고, 15b), 가운데는 링크·크게 보기
 // (본문 그림·분할 그림·배경 그림)·빈 곳 = 아무것도 아님, 오른쪽 단추 = 이전, 검은 화면 = 어디든 다음, 레이저 클릭도 같은 규칙, 보드 발표는 그대로
 {
   const w = world(), { P, H } = w, hits = [], opened = [];
@@ -2395,8 +2395,8 @@ async function repeatCases(pump) {
   ok("배경 그림 장의 로고: 가운데 누르기는 아무것도 하지 않는다(배경을 열지 않는다)", hits.length === n2 && !P.lightbox && P.idx === 2, { n: hits.length, idx: P.idx });
   tap(w, cur().querySelector('.page-body a[href="notes.pdf"]'), C);
   ok("배경 그림 장의 파일 링크: 가운데 누르기는 아무것도 하지 않는다(링크도 배경도 아니다)", hits.length === n2 && !P.lightbox && P.idx === 2 && opened.length === 1, { n: hits.length, idx: P.idx, opened });
-  tap(w, cur().querySelector(".page-body a"), { clientX: 40 });
-  ok("가장자리가 먼저: 가장자리 안 링크 누르기는 이전(링크를 열지 않는다)", P.idx === 1 && opened.length === 1, { idx: P.idx, opened });
+  const eatenEdge = tap(w, cur().querySelector(".page-body a"), { clientX: 40 });
+  ok("열 링크가 먼저(itda-hyve#877): 가장자리 안 링크 누르기는 링크를 열고 넘기지 않는다", P.idx === 2 && opened.length === 2 && opened[1] === "https://example.com/bg" && eatenEdge, { idx: P.idx, opened });
   H.jump(3);
   // 3 링크로 감싼 배경 그림 — 그 밖의 곳은 크게 보지 않는다
   const n3 = hits.length;
@@ -2427,7 +2427,7 @@ async function repeatCases(pump) {
   ok("레이저: 가장자리 안 분할 그림 클릭은 다음", P.idx === 2 && hits.length === n4 + 1, { idx: P.idx, n: hits.length });
   H.jump(2);
   tap(w, cur().querySelector(".page-body a"), C);
-  ok("레이저: 가운데 링크 클릭은 링크", opened.length === 2 && P.idx === 2, opened);
+  ok("레이저: 가운데 링크 클릭은 링크", opened.length === 3 && P.idx === 2, opened);
   // 리뷰 1회차 P2(itda-doc#157): 클릭 억제(lbEat)는 그 누르기에서 파생된 click 에만 든다.
   // 마우스 레이저 끌기 뒤 따르는 click 은 먹는다 — 취소한 터치(펜) 레이저 누르기 뒤 별개 단추의 mousedown 없는 click 은 첫 번부터 간다
   const barBtn = root.querySelector(".pr-ink-bar").querySelector("button");
@@ -2449,7 +2449,7 @@ async function repeatCases(pump) {
   }
   penLaser(cur().querySelector(".page-body a"), [[640, 300]], "touch");
   const c3 = clickEaten(w, barBtn);
-  ok("레이저 링크 누르기(취소한 펜): 링크를 열고, 막대 단추의 mousedown 없는 click 은 간다", opened.length === 3 && !c3 && P.idx === 2, { opened, c3 });
+  ok("레이저 링크 누르기(취소한 펜): 링크를 열고, 막대 단추의 mousedown 없는 click 은 간다", opened.length === 4 && !c3 && P.idx === 2, { opened, c3 });
   H.jump(1);
   const nPen = hits.length;
   penLaser(cur().querySelector(".slide-panel img"), [[640, 300]], "pointer");
@@ -2493,6 +2493,143 @@ async function repeatCases(pump) {
   ok("보드 발표: 오른쪽 끝 누르기도 아무것도 하지 않는다", P.on && P.board && !P.lightbox && hits.length === n5);
   tap(w, bpg.querySelector("img"), { clientX: 1200 });
   ok("보드 발표: 그림 누르기는 자리와 상관없이 크게 보기(그대로)", P.lightbox === "img" && hits.length === n5 + 1);
+  H.stop();
+}
+
+// ---- 15b. 띠 위 링크(itda-hyve#877 — present.js 머리 주석 「조작」 누르기·sideAt): 누른 자리가 가장자리 띠 안이어도 열 링크(linkAt) 위면
+// 넘기지 않고 링크를 연다 — 왼쪽 단추 누르기(onMouse)·레이저 클릭(inkClick)·표시(edgeHover)가 같은 판정이다. 그림(링크 아님)·상대 파일 링크·
+// 숨은 단계 링크는 띠에서 넘김, 검은 화면은 어디든 다음, 오른쪽 단추는 어디서나 이전, 펜은 링크 위에서도 그리기다
+{
+  const w = world(), { P, H } = w, hits = [], opened = [];
+  w.win.ItdaLightbox = { SEL: "img, table", create(root, o) {
+    const el = root.appendChild(new El("div")); el.className = "pr-lightbox";
+    let on = false;
+    return { el, open(h) { on = true; hits.push(h); o.onOpen("img", 1); }, close() { if (on) { on = false; o.onClose(); } }, onScrollbar: () => false, relayout() {} };
+  } };
+  const mk = (tag, cls, kids) => { const e = new El(tag); if (cls) e.className = cls; for (const k of kids || []) e.appendChild(k); return e; };
+  const a = (href, kids) => { const x = mk("a", "", kids); x.setAttribute("href", href); return x; };
+  const hid = stepped(1); hid.appendChild(a("https://example.com/later"));
+  const pages = [
+    slide([mk("p")]),
+    slide([
+      mk("table", "", [mk("tr", "", [mk("td", "", [a("https://example.com/cell")])])]), // 표 안 링크(본문 왼쪽 끝 — 띠에 걸친다)
+      mk("p", "", [a("https://example.com/fig", [img()])]),                                  // 그림 링크
+      mk("figure", "", [img()]),                                                             // 그림(링크 아님)
+      mk("p", "", [a("notes.pdf")]),                                                         // 상대 파일 링크(열지 않는 링크)
+      hid,                                                                                   // 숨은 단계 안 링크
+    ], 1),
+    slide([mk("p")]),
+  ];
+  H.start({ pages, notes: [], index: 1, ratio: "16:9", onExit() {}, onLink: h => opened.push(h) });
+  const root = rootOf(w), cur = () => P.slides[P.idx];
+  const byHref = h => cur().querySelectorAll("a").find(x => x.getAttribute("href") === h); // 가짜 DOM 선택자는 [attr] 만 — href 값은 여기서 가른다
+  const cell = () => byHref("https://example.com/cell");
+  const figLink = () => cur().querySelector(".page-body p").querySelector("img");
+  const plainImg = () => cur().querySelector("figure").querySelector("img");
+  const fileLink = () => byHref("notes.pdf");
+  const laterLink = () => byHref("https://example.com/later");
+  const back = () => { H.jump(0); H.jump(1); }; // 링크 장 단계 0 으로(같은 장 jump 는 단계를 되돌리지 않는다)
+  const L = { clientX: 40 }, R = { clientX: 1200 };
+  ok("띠 위 링크: 시작 상태 — 숨은 단계 링크는 .pr-pending 안이다", P.idx === 1 && P.step === 0 && !!laterLink().closest(".pr-pending") && cell().getAttribute("href") === "https://example.com/cell");
+  // 표시(edgeHover)
+  const edgeCls = () => [root.classList.contains("pr-edge-at-prev"), root.classList.contains("pr-edge-at-next")];
+  fire(cell(), "mousemove", { clientX: 40, clientY: 100 });
+  ok("띠 위 링크 표시: 왼쪽 띠의 표 안 링크 위면 가장자리를 진하게 하지 않는다(링크 제 커서)", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  fire(figLink(), "mousemove", { clientX: 1200, clientY: 100 });
+  ok("띠 위 링크 표시: 오른쪽 띠의 그림 링크 위도 없다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  fire(plainImg(), "mousemove", { clientX: 40, clientY: 100 });
+  ok("띠 위 링크 표시: 띠 위 그림(링크 아님)은 진하게 한다", JSON.stringify(edgeCls()) === "[true,false]", edgeCls());
+  fire(fileLink(), "mousemove", { clientX: 40, clientY: 100 });
+  ok("띠 위 링크 표시: 띠 위 상대 파일 링크는 진하게 한다(열지 않는 링크)", JSON.stringify(edgeCls()) === "[true,false]", edgeCls());
+  fire(laterLink(), "mousemove", { clientX: 1200, clientY: 100 });
+  ok("띠 위 링크 표시: 띠 위 숨은 단계 링크는 진하게 한다", JSON.stringify(edgeCls()) === "[false,true]", edgeCls());
+  fire(cell(), "mousemove", { clientX: 40, clientY: 100 });
+  ok("띠 위 링크 표시: 띠 안에서 링크로 옮기면 내린다", JSON.stringify(edgeCls()) === "[false,false]", edgeCls());
+  // 누르기마다 링크 장 단계 0 에서 시작하고, 그 누르기가 연 링크(got)만 본다 — 한 누르기의 실패가 다음 누르기로 번지지 않게
+  const press = (target, ev) => { back(); const n0 = opened.length, eaten = tap(w, target(), ev); return { eaten, got: opened.slice(n0).join() }; };
+  // 왼쪽 단추 누르기(onMouse → 뒤따르는 click 이 연다)
+  let r = press(cell, L);
+  ok("띠 위 링크 누르기: 왼쪽 띠의 표 안 링크는 연다(넘기지 않는다)", r.got === "https://example.com/cell" && r.eaten && P.idx === 1 && P.step === 0, { r, idx: P.idx, step: P.step });
+  r = press(figLink, R);
+  ok("띠 위 그림 링크 누르기: 오른쪽 띠의 그림 링크는 연다(넘기지도 크게 보지도 않는다)", r.got === "https://example.com/fig" && r.eaten && P.idx === 1 && P.step === 0 && !P.lightbox && hits.length === 0, { r, idx: P.idx, n: hits.length });
+  r = press(plainImg, L);
+  ok("띠 위 그림(링크 아님) 누르기: 이전(크게 보지 않는다 — 가장자리가 먼저)", P.idx === 0 && !P.lightbox && hits.length === 0 && r.got === "", { r, idx: P.idx, n: hits.length });
+  r = press(fileLink, L);
+  ok("띠 위 상대 파일 링크 누르기: 이전(열지 않는 링크는 넘김)", P.idx === 0 && r.got === "", { r, idx: P.idx });
+  r = press(laterLink, R);
+  ok("띠 위 숨은 단계 링크 누르기: 다음 단계(넘김) — 나타난 링크는 뒤따르는 click 으로 열리지 않는다(linkDown)", P.idx === 1 && P.step === 1 && r.got === "" && r.eaten && !laterLink().closest(".pr-pending"), { r, idx: P.idx, step: P.step });
+  back();
+  H.setBlack(true);
+  r = press(cell, L);
+  ok("검은 화면: 띠 위 링크 누르기도 다음(열지 않는다)", P.idx === 1 && P.step === 1 && r.got === "", { r, idx: P.idx, step: P.step });
+  H.setBlack(false);
+  r = press(cell, { clientX: 40, button: 2 });
+  ok("오른쪽 단추: 띠 위 링크에서도 이전(열지 않는다)", P.idx === 0 && r.got === "", { r, idx: P.idx });
+  // 레이저 클릭(ink.js onUp → inkClick)도 같은 판정
+  key(w, "l", "KeyL");
+  r = press(cell, L);
+  ok("레이저: 왼쪽 띠의 표 안 링크 클릭은 연다(넘기지 않는다)", toolOf(w) === "laser" && r.got === "https://example.com/cell" && P.idx === 1 && P.step === 0, { r, idx: P.idx });
+  r = press(figLink, R);
+  ok("레이저: 오른쪽 띠의 그림 링크 클릭은 연다(크게 보지 않는다)", r.got === "https://example.com/fig" && P.idx === 1 && P.step === 0 && !P.lightbox && hits.length === 0, { r, idx: P.idx });
+  r = press(plainImg, L);
+  ok("레이저: 띠 위 그림(링크 아님) 클릭은 이전", P.idx === 0 && hits.length === 0 && r.got === "", { r, idx: P.idx, n: hits.length });
+  r = press(fileLink, L);
+  ok("레이저: 띠 위 상대 파일 링크 클릭은 이전", P.idx === 0 && r.got === "", { r, idx: P.idx });
+  r = press(laterLink, R);
+  ok("레이저: 띠 위 숨은 단계 링크 클릭은 다음 단계(열지 않는다)", P.idx === 1 && P.step === 1 && r.got === "", { r, idx: P.idx, step: P.step });
+  r = press(cell, { clientX: 40, button: 2 });
+  ok("레이저: 오른쪽 단추는 띠 위 링크에서도 이전", P.idx === 0 && r.got === "", { r, idx: P.idx });
+  key(w, "l", "KeyL");
+  // 펜은 링크 위에서도 그리기다(띠 안이어도 넘기지도 열지도 않는다)
+  key(w, "p", "KeyP");
+  back();
+  const before = page(w, 1).length;
+  r = press(cell, L);
+  ok("펜: 띠 위 링크 누르기는 그리기 — 열지도 넘기지도 않고 뒤따르는 click 은 먹는다", toolOf(w) === "pen" && P.idx === 1 && r.got === "" && r.eaten && page(w, 1).length === before + 1, { r, idx: P.idx, n: page(w, 1).length });
+  key(w, "p", "KeyP");
+  H.stop();
+}
+
+// ---- 15c. 넘긴 뒤 표시를 다시 잰다(itda-hyve#877 1회차 리뷰 — present.js rehover): 판정(sideAt)이 자리 아래 대상을 따르므로, 마우스를 그대로 둔 채
+// 장·단계가 바뀌면 마지막 마우스 자리 아래 대상(document.elementFromPoint)으로 표시를 다시 잰다 — 띠 위에 열 링크가 나타나면 내리고, 사라지면 건다.
+// 창 밖(mouseleave)이면 다시 재지 않고, elementFromPoint 가 없는 곳에서는 그대로 둔다(오류 없이)
+{
+  const w = world(), { P, H } = w, opened = [], calls = [];
+  const mk = (tag, cls, kids) => { const e = new El(tag); if (cls) e.className = cls; for (const k of kids || []) e.appendChild(k); return e; };
+  const a = (href, kids) => { const x = mk("a", "", kids); x.setAttribute("href", href); return x; };
+  const hid = stepped(1); hid.appendChild(a("https://example.com/later"));
+  const pages = [slide([mk("p")]), slide([mk("p"), hid], 1), slide([mk("p")])];
+  H.start({ pages, notes: [], index: 1, ratio: "16:9", onExit() {}, onLink: h => opened.push(h) });
+  const root = rootOf(w), cur = () => P.slides[P.idx];
+  const later = () => P.slides[1].querySelectorAll("a").find(x => x.getAttribute("href") === "https://example.com/later");
+  // 오른쪽 띠의 한 자리(x 1200, y 100) 아래 대상 — 링크 장이면 그 링크(숨은 단계여도 그 자리에 있다), 다른 장이면 그 장의 문단
+  w.doc.elementFromPoint = (x, y) => { calls.push([x, y]); return P.idx === 1 ? later() : cur().querySelector("p"); };
+  const next = () => root.classList.contains("pr-edge-at-next");
+  fire(later(), "mousemove", { clientX: 1200, clientY: 100 });
+  ok("넘긴 뒤 표시: 숨은 단계 링크 위 띠는 진하다(시작)", P.step === 0 && next(), { step: P.step, next: next() });
+  let e = tap(w, later(), { clientX: 1200, clientY: 100 });
+  const at = calls[calls.length - 1];
+  ok("넘긴 뒤 표시: 단계가 나타나 커서 아래 열 링크가 오면 내린다(마지막 마우스 자리로 다시 잰다)", P.step === 1 && e && !next() && at && at[0] === 1200 && at[1] === 100 && opened.length === 0, { step: P.step, next: next(), at, opened });
+  e = tap(w, later(), { clientX: 1200, clientY: 100 });
+  ok("넘긴 뒤 표시: 그 자리 누르기는 표시대로 링크를 연다(넘기지 않는다)", P.idx === 1 && P.step === 1 && opened.join() === "https://example.com/later", { idx: P.idx, step: P.step, opened });
+  key(w, "ArrowLeft", "ArrowLeft");
+  ok("넘긴 뒤 표시: 거꾸로 단계로 링크가 다시 숨으면 건다", P.idx === 1 && P.step === 0 && next(), { idx: P.idx, step: P.step, next: next() });
+  key(w, "ArrowRight", "ArrowRight");
+  ok("넘긴 뒤 표시: 키로 단계가 나타나도 내린다", P.step === 1 && !next(), { step: P.step, next: next() });
+  key(w, "ArrowRight", "ArrowRight");
+  ok("넘긴 뒤 표시: 장이 바뀌어 링크가 사라지면 건다", P.idx === 2 && next(), { idx: P.idx, next: next() });
+  key(w, "ArrowLeft", "ArrowLeft"); // 링크 장 마지막 단계로 — 링크가 나타나 있어 내린다
+  ok("넘긴 뒤 표시: 링크 장으로 돌아오면 내린다", P.idx === 1 && P.step === 1 && !next(), { idx: P.idx, step: P.step, next: next() });
+  runTimers(); // 나가는 장 정리(OUT_MS)에서 한 번 더 잰다 — 같은 값
+  ok("넘긴 뒤 표시: 나가는 장 정리 뒤에도 판정과 같다", !next(), next());
+  fire(root, "mouseleave", {});
+  const n0 = calls.length;
+  key(w, "ArrowLeft", "ArrowLeft");
+  ok("넘긴 뒤 표시: 창 밖(mouseleave)이면 다시 재지 않는다", P.step === 0 && !next() && calls.length === n0, { step: P.step, next: next(), calls: calls.length - n0 });
+  fire(later(), "mousemove", { clientX: 1200, clientY: 100 });
+  delete w.doc.elementFromPoint;
+  key(w, "ArrowRight", "ArrowRight");
+  ok("넘긴 뒤 표시: elementFromPoint 가 없으면 그대로 둔다(오류 없이)", P.step === 1 && next(), { step: P.step, next: next() });
   H.stop();
 }
 
