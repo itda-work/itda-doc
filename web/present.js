@@ -6,7 +6,7 @@
 //   ItdaPresentHost.fullscreen(on)  발표를 열 때 true, 끝낼 때 false 로 부른다 — 창 자체를 전체 화면으로 바꾸는 일(웹뷰 안 JS 전체 화면 API 는
 //                                   믿을 수 없는 웹뷰가 있다). state.fsCalls 는 발표를 열 때(start·startBoard)의 전체 화면 진입
 //                                   요청 횟수다 — 훅이 없어도 오르고, 끝낼 때의 false 요청은 세지 않는다.
-//   ItdaPresentHost.ownLink(href)   참이면 그 href 는 호스트 전용 앵커라 발표가 링크로 다루지 않는다(누르기는 가장자리 넘김·크게 보기 그대로).
+//   ItdaPresentHost.ownLink(href)   참이면 그 href 는 호스트 전용 앵커라 발표가 링크로 다루지 않는다(누르기는 가장자리 넘김·크게 보기 그대로 — 띠 안이면 넘김).
 //   ItdaPresentHost.ownsKey(e)      발표의 keydown(capture — onKey) 맨 앞에서 부른다. 참이면 발표는 그 키에 아무것도 하지 않는다(넘김·판서 키·
 //                                   preventDefault·stopPropagation 모두 — 키는 호스트 몫이다). 겹침 층을 가린 동안(아래)에도 늘 먼저 부른다.
 //                                   가려진 층의 키를 양보할지는 호스트 몫이다 — 호스트는 훅 안에서 body 의 pr-overlay-hidden 을 읽어 정할 수 있다.
@@ -138,7 +138,9 @@
 //       확대 중 0·Esc = 원래 크기(위 「집어 확대·돋보기」), M = 돋보기 도구,
 //       누르기(슬라이드 발표. 보드 발표는 아래 「보드 발표」):
 //         왼쪽 단추 누르기·탭이 무대(.pr-stage — 붙인 노트·목차 칸을 뺀 슬라이드 자리) 왼쪽 가장자리면 이전, 오른쪽 가장자리면 다음이다(edgeAt —
-//         폭은 무대 너비의 EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다). 가장자리 판정이 링크·크게 보기보다 먼저다(어디가 넘김인지 늘 같게).
+//         폭은 무대 너비의 EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다). 가장자리 판정이 크게 보기보다 먼저다(띠 안 그림·표는 넘김) — 다만 누른
+//         자리가 열 링크(linkAt) 위면 띠 안이어도 넘기지 않고 링크 동작이다(sideAt — 본문 왼쪽 끝에서 시작하는 표·본문 링크가 띠에 걸쳐도 열리게).
+//         열지 않는 링크(상대 파일 링크·ownLink)·숨은 단계(.pr-pending)·지난 슬라이드의 링크는 linkAt 이 null 이라 띠에서는 넘김이다.
 //         가운데 왼쪽 누르기: 지금 슬라이드의 외부 링크·# 링크 = 링크 동작(동작은 부른 쪽 onLink), 이미지·표·그림(차트·다이어그램 SVG)·분할 그림 =
 //         크게 보기(라이트박스 — 열린 동안 클릭·Esc·Space·Enter 는 닫기만, 다른 키는 삼킨다), 배경 그림 슬라이드면 그 밖의 곳 = 배경 그림 크게 보기
 //         (zoomTarget), 나머지 빈 곳 = 아무것도 하지 않는다(넘기지 않는다). 오른쪽 단추 = 어디서나 이전. 검은 화면에서는 왼쪽 누르기가 어디든 다음이다.
@@ -146,7 +148,9 @@
 //         판서는 ink.js BLOCKED. 검은 화면은 단추가 숨어 그대로 다음). 단추 밖은 띠 안이면 넘김이다(단추를 살짝 빗나간 누르기도 — 1회차 리뷰 수정).
 //         단추에서 시작한 터치·펜 누르기의 호환 mousedown·click 이 단추 밖으로 가면 codecopy.js 가 창 붙잡기 단계에서 먹는다(그 누르기는 복사 몫).
 //         가장자리 표시(.pr-edge)는 누르기를 받지 않는다(present.css pointer-events: none) — 띠 안의 단추·링크 대상이 그대로 누르기를 받고,
-//         넘김은 대상이 아니라 누른 자리(edgeAt)로 정한다. 표시의 진해짐·화살표 커서는 mousemove 의 edgeAt 으로 건 클래스(edgeHover)가 한다.
+//         넘김은 대상이 아니라 누른 자리(edgeAt)로 정한다 — 열 링크 위만 빼고(sideAt). 표시의 진해짐·화살표 커서는 mousemove 의 sideAt 으로 건
+//         클래스(edgeHover)가 한다 — 띠 위 열 링크에서는 걸지 않아 링크 제 커서가 보인다. 마우스를 그대로 둔 채 장·단계가 바뀌면(goNow) 마지막
+//         마우스 자리 아래 대상을 document.elementFromPoint 로 다시 얻어 표시를 다시 잰다(rehover — 띠 위에 링크가 나타나거나 사라져도 표시가 판정과 같게).
 // 노트는 기본으로 슬라이드 위에 떠 있는 카드다(청중과 함께 보므로 슬라이드는 제자리·제 크기, fit 결과가 노트 켜기 전과 같다).
 // 카드 머리(단추 밖)를 끌면 카드가 옮겨진다(화면 안, 아래 줄 위까지 가둔다 — 위치는 이 발표 동안만). 머리의 「붙이기」 단추나 D 키(노트를 편
 // 동안)로 오른쪽에 붙인 칸(도킹 — 슬라이드가 남은 자리로 줄어든다)으로, 「띄우기」·D 로 다시 카드로 바꾼다.
@@ -170,7 +174,7 @@
 // 도구가 켜진 동안(쉬는 화면 밖) 덱 위·판서 제외 자리(ink.js BLOCKED) 밖에서 시작한 터치 접촉 — 펜은 늘, 손가락은 펜만 판서가 아닐 때 — 은 touchstart·touchmove 의
 // 기본 동작을 취소한다(ink.js onTouchStart — itda-doc#157). 시작 때 기억한 번호가 든 touchmove 이벤트를 취소한다(한 이벤트에 펜과 손가락이 함께 들면
 // 손가락의 기본 동작도 함께 취소된다). 그 접촉에는 호환 mousedown·click 이 오지 않는다고 본다(미검증) — onMouse 가 보지 못한다: 펜·형광펜·지우개는
-// 원래 그 누르기를 먹었고, 레이저 클릭은 ink.js onUp 이 inkClick 을 직접 부른다(가장자리 넘김·링크·크게 보기 그대로). 그 레이저 누르기는 뒤따르는 click 을
+// 원래 그 누르기를 먹었고, 레이저 클릭은 ink.js onUp 이 inkClick 을 직접 부른다(링크·가장자리 넘김·크게 보기 그대로). 그 레이저 누르기는 뒤따르는 click 을
 // 먹을 깃발(eats)을 세우지 않는다(inkClick own null·ink.js press.state "quiet") — 그 누르기 자신의 접촉을 취소했을 때만이다(ink.js pairTouch): 다른 접촉의 취소는
 // 진행 중인 레이저 누르기의 판정을 바꾸지 않고(판정은 한 번 정하면 그대로다), 마우스 레이저 끌기 뒤 click 은 지금처럼 먹는다. 클릭 억제 깃발은 세운 누르기(주인)의
 // 것이다 — 다른 누르기가 세우거나 내리지 못한다(eatClick 위 주석). 펜만 판서의 손가락(호스트 밀기)·
@@ -185,6 +189,7 @@
   let shareEl = null, shareSummary = ""; // 공유 미션 숫자 요약(setShareSummary)
   let root, deck, gridEl, notesBody, numEl, timeEl, barEl, gotoEl, fsVal, timer = 0, idleT = 0, digits = "", onExit = null, onSlide = null, sentIdx = -1;
   let opts = {}, notesEl = null, dockBtn = null, cardRO = null, barRO = null, dragEnd = null, lb = null, lbEl = null, eats = [], linkDown = null;
+  let hoverAt = null; // 마지막 mousemove 의 창 좌표 {x, y}(edgeHover) — 창 밖이면 null. 장·단계가 바뀐 뒤 표시를 다시 잴 자리(rehover)
   let tocEl = null, tocBody = null, tocDockBtn = null, tocItems = [];
   // 발표자 보조(머리 주석) — 다음 장 미리보기 칸·축소 상자·지금 담은 장 번호(-1 끝, -2 비었음)·현재 시각 칸
   let nextEl = null, nextBox = null, nextAt = -2, clockEl = null;
@@ -581,6 +586,7 @@
     window.removeEventListener("blur", dropTouches);
     clearZoom(); // 확대·돋보기는 발표와 함께 끝난다(리스너는 root 와 함께 사라진다)
     linkDown = null;
+    hoverAt = null;
     endDrag(); // 끄는 중에 끝내도 document 리스너가 남아 다음 발표를 건드리지 않게
     if (cardRO) { cardRO.disconnect(); cardRO = null; }
     if (barRO) { barRO.disconnect(); barRO = null; }
@@ -1195,7 +1201,7 @@
         prev.classList.add("pr-out");
         prev.classList.toggle("pr-back", dir < 0);
         dropOut(prev);
-        outTimer.set(prev, setTimeout(() => { outTimer.delete(prev); if (P.slides[P.idx] !== prev) prev.classList.remove("pr-out", "pr-back"); }, OUT_MS));
+        outTimer.set(prev, setTimeout(() => { outTimer.delete(prev); if (P.slides[P.idx] !== prev) prev.classList.remove("pr-out", "pr-back"); rehover(); }, OUT_MS));
       }
       dropOut(next);
       next.classList.remove("pr-out", "pr-in", "pr-back");
@@ -1231,6 +1237,8 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { P.latency.push(Math.round(performance.now() - t0)); if (P.latency.length > 50) P.latency.shift(); }));
     if (P.grid) markGrid();
     markToc();
+    // 마우스를 그대로 둔 채 바뀐 장·단계의 표시를 다시 잰다 — 들어오는 장이 움직이는 전환은 그 움직임이 거의 끝난 때(나가는 장 정리 — 위 OUT_MS 타이머)에 한 번 더 잰다
+    rehover();
     if (onSlide && i !== sentIdx) { sentIdx = i; onSlide(i, P.slides.length); }
   }
 
@@ -1664,7 +1672,7 @@
     return im;
   }
   // linkAt 은 누른 자리 t 에서 열 링크를 찾는다: 덱의 지금 슬라이드 안 a[href] 로, 아직 숨은 단계(.pr-pending) 안이 아니고 href 가
-  // #·http·https·mailto·tel 일 때만(호스트의 링크 처리와 같은 판정 — 호스트 전용 앵커 ItdaPresentHost.ownLink 는 아니다). 없으면 null(파일 링크도 — 크게 보기·빈 곳 규칙).
+  // #·http·https·mailto·tel 일 때만(호스트의 링크 처리와 같은 판정 — 호스트 전용 앵커 ItdaPresentHost.ownLink 는 아니다). 없으면 null(파일 링크도 — 가장자리 넘김·크게 보기·빈 곳 규칙). 띠 안이어도 이것이 열 링크면 넘기지 않는다(sideAt).
   function linkAt(t) {
     if (!t || !t.closest || !deck || !deck.contains(t)) return null;
     const a = t.closest("a[href]"), cur = P.slides[P.idx];
@@ -1754,24 +1762,39 @@
     if (inking) { if (inking === "draw") eat(MOUSE); return; }
     // 확대 중 슬라이드 위 누르기는 옮기기다(onZDown) — 넘김·링크·크게 보기가 아니고 뒤따르는 click 도 먹는다. 검은 화면은 지금처럼 어디든 다음이다(넘어가면 원래 크기)
     if (zoomed() && !P.black) { eat(MOUSE); return; }
-    // 가장자리 왼쪽 누르기는 넘김이다 — 링크·크게 보기보다 먼저(머리 주석 「조작」 누르기). 보드 발표·검은 화면에는 가장자리가 없다
-    const side = e.button === 0 && !P.black && !P.board ? edgeAt(e.clientX) : 0;
+    // 가장자리 왼쪽 누르기는 넘김이다 — 크게 보기보다 먼저, 열 링크 위는 빼고(sideAt — 머리 주석 「조작」 누르기). 보드 발표·검은 화면에는 가장자리가 없다
+    const side = e.button === 0 && !P.black && !P.board ? sideAt(e.target, e.clientX) : 0;
     // 링크 위 왼쪽 클릭은 크게 보기가 아니라 링크 동작이다 — 여는 것은 뒤따르는 click(eatClick). 검은 화면에서는 아니다(어디든 다음)
     if (!side && e.button === 0 && !P.black) { const a = linkAt(e.target); if (a) { linkDown = a; return; } }
     // 보드 발표: 그림·표는 라이트박스, 그 밖의 누르기는 아무것도 하지 않는다(다음 장이 없다)
     if (P.board) { if (e.button === 0 && !P.black) { const hit = zoomTarget(e.target); if (hit) { eat(MOUSE); openLightbox(hit); } } return; }
     pressAt(e.target, e.button, side, MOUSE);
   }
-  // edgeHover 는 마우스 자리 e 의 가장자리를 root 클래스(pr-edge-at-prev·pr-edge-at-next)로 건다 — present.css 가 그 표시를 진하게 하고
-  // 화살표 커서를 쓴다(.pr-edge 는 누르기를 받지 않아 :hover 가 없다). 부품 위·검은 화면·보드 발표·창 밖(e 없음)이면 내린다.
+  // edgeHover 는 마우스 자리 e 의 가장자리(sideAt — 누르기와 같은 판정)를 root 클래스(pr-edge-at-prev·pr-edge-at-next)로 건다 — present.css 가
+  // 그 표시를 진하게 하고 화살표 커서를 쓴다(.pr-edge 는 누르기를 받지 않아 :hover 가 없다). 부품 위·검은 화면·보드 발표·창 밖(e 없음)·
+  // 띠 위 열 링크(누르면 링크를 연다 — 링크 제 커서)면 내린다.
   // 숨김 규칙(쉬는 화면·판서·확대·크게 보기·한눈에 보기)은 present.css 가 그대로 한다
   function edgeHover(e) {
+    hoverAt = e ? { x: e.clientX, y: e.clientY } : null;
+    markEdge(e && e.target, e ? e.clientX : 0);
+  }
+  // markEdge 는 대상 t·창 x 좌표의 표시를 건다(edgeHover·rehover 가 함께 쓴다)
+  function markEdge(t, x) {
     if (!root) return;
-    const t = e && e.target;
-    const side = t && t.closest && !t.closest(NOT_STAGE) && !P.black && !P.board ? edgeAt(e.clientX) : 0;
+    const side = t && t.closest && !t.closest(NOT_STAGE) && !P.black && !P.board ? sideAt(t, x) : 0;
     root.classList.toggle("pr-edge-at-prev", side < 0);
     root.classList.toggle("pr-edge-at-next", side > 0);
   }
+  // rehover 는 마우스를 움직이지 않은 채 장·단계가 바뀐 뒤(goNow·나가는 장 정리) 마지막 마우스 자리의 표시를 다시 잰다 — 판정(sideAt)이 자리 아래
+  // 대상(열 링크)을 따르므로, 띠 위에 링크가 새로 나타나거나 사라지면 표시도 따라 바뀌게(띠 위 링크 리뷰 1회차). 자리 아래 대상은
+  // document.elementFromPoint 로 다시 얻는다(.pr-edge 는 누르기를 받지 않아 잡히지 않는다). 그 함수가 없는 곳·창 밖이면 그대로 둔다
+  function rehover() {
+    if (!hoverAt || typeof document.elementFromPoint !== "function") return;
+    markEdge(document.elementFromPoint(hoverAt.x, hoverAt.y), hoverAt.x);
+  }
+  // sideAt 은 누른 자리(대상 t·창 x 좌표)의 넘김 방향이다 — 열 링크(linkAt) 위면 0(링크 동작), 아니면 edgeAt.
+  // 왼쪽 단추 누르기(onMouse)·레이저 클릭(inkClick)·가장자리 표시(edgeHover)가 함께 쓴다(머리 주석 「조작」 누르기)
+  function sideAt(t, x) { return linkAt(t) ? 0 : edgeAt(x); }
   // edgeAt 은 창 x 좌표가 무대(.pr-stage) 왼쪽 가장자리면 -1, 오른쪽 가장자리면 1, 아니면 0 이다(폭 EDGE_FRAC·EDGE_MIN·EDGE_MAX).
   // 무대는 붙인 노트·목차 칸을 뺀 슬라이드 자리다 — 칸을 붙이면 가장자리도 칸 안쪽으로 온다(칸 위 누르기는 onMouse 가 먼저 뺀다)
   function edgeAt(x) {
@@ -1783,7 +1806,7 @@
     if (dx < 0 || dx > w) return 0;
     return dx < ew ? -1 : dx > w - ew ? 1 : 0;
   }
-  // pressAt 은 슬라이드 위 누르기 하나다(링크는 부른 쪽이 먼저 갈랐다). side 는 edgeAt 의 값이다(왼쪽 단추일 때만 잰다).
+  // pressAt 은 슬라이드 위 누르기 하나다(링크는 부른 쪽이 먼저 갈랐다). side 는 sideAt 의 값이다(왼쪽 단추일 때만 잰다).
   // 오른쪽 단추 = 이전. 왼쪽 단추: 검은 화면이면 어디든 다음(화면이 가려져 있다), 가장자리면 이전·다음, 그 밖은 크게 볼 대상(zoomTarget)이면
   // 크게 보기, 아니면 아무것도 하지 않는다(가운데 빈 곳은 넘기지 않는다). own 은 크게 보기를 연 누르기의 뒤따르는 click 을 먹을 깃발의 주인이다(null 이면 세우지 않는다)
   function pressAt(target, button, side, own) {
@@ -1811,14 +1834,14 @@
     const bar = root.querySelector(".pr-ink-bar");
     if (bar && window.ResizeObserver) { barRO = new ResizeObserver(() => { layoutCard(); layoutToc(); }); barRO.observe(bar); }
   }
-  // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 가장자리 넘김이 먼저, 그다음 링크가 크게 보기보다 먼저다(x 는 누른 자리의 창 x 좌표).
+  // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 열 링크가 먼저(띠 안이어도), 그다음 가장자리 넘김, 그다음 크게 보기다(sideAt — x 는 누른 자리의 창 x 좌표).
   // 복사 단추 위 누르기는 판서가 시작하지 않아(ink.js BLOCKED) 여기 오지 않는다.
   // 다만 링크를 여는 것은 뒤따르는 click(eatClick)이 아니라 여기다: 레이저는 포인터를 잡고 있어 click 이 링크가 아니라 root 로 올 수 있다. 그 click 은 깃발로 먹는다.
   // own 은 그 깃발의 주인이다(ink.js onUp — 뗀 누르기). null 이면(그 누르기 자신의 터치 접촉을 취소했다, ink.js press.state "quiet") 뒤따르는 click 이
   // 없으므로 깃발을 세우지 않는다 — 남은 깃발이 별개 단추의 mousedown 없는 click 을 먹지 않게(itda-doc#157). 다른 누르기가 세운 깃발은 건드리지 않는다(리뷰 3회차)
   function inkClick(target, button, x, own) {
     if (zoomed()) return; // 확대 중 누르기는 넘김·링크·크게 보기가 아니다(onMouse 와 같다 — 머리 주석 「집어 확대·돋보기」)
-    const side = button === 0 ? edgeAt(x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
+    const side = button === 0 ? sideAt(target, x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
     const a = button === 0 && !side ? linkAt(target) : null;
     if (!a) { pressAt(target, button, side, own); return; }
     eat(own);

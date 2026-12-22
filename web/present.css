@@ -121,11 +121,12 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 5; }
 #present.pr-black-on .pr-black { opacity: 1; }
 /* 가장자리 넘김(present.js edgeAt·머리 주석 「조작」 누르기): 무대 왼쪽·오른쪽 가장자리의 흐린 ‹ ›·화살표 커서. 폭은 present.js
-   EDGE_FRAC·EDGE_MIN·EDGE_MAX 와 같다(무대 너비의 7%, 48~96px). 넘김 판정은 누른 자리(edgeAt)로 하고 이 상자는 모양뿐이다. 덱 위·검은 화면(5) 아래다.
+   EDGE_FRAC·EDGE_MIN·EDGE_MAX 와 같다(무대 너비의 7%, 48~96px). 넘김 판정은 누른 자리(edgeAt — 열 링크 위는 빼고)로 하고 이 상자는 모양뿐이다. 덱 위·검은 화면(5) 아래다.
    마우스가 그 가장자리에 있을 때만 보이고, 커서를 숨긴 동안(pr-idle)·판서 도구가 켜진 동안·검은 화면·크게 보기·한눈에 보기에서는 없다.
    상자는 누르기를 받지 않는다(pointer-events: none) — 덱 위 층이라 받으면 띠 안의 코드 복사 단추·링크를 덮는다(실기 2026-12-02: 탭의 대상이 모두
    .pr-edge 였다). 그래서 :hover 가 없고, 마우스가 띠에 있는 동안 present.js edgeHover 가 root 에 거는 pr-edge-at-prev·pr-edge-at-next 로
-   표시를 진하게 하고 화살표 커서를 쓴다(단추·파일명 띠는 제 커서) */
+   표시를 진하게 하고 화살표 커서를 쓴다(단추·파일명 띠는 제 커서). 띠 위 열 링크(present.js linkAt — 누르면 넘기지 않고 연다)에서는 edgeHover 가
+   클래스를 걸지 않아 표시가 진해지지 않고 링크 제 커서가 보인다(sideAt — 누르기와 같은 판정) */
 .pr-edge { position: absolute; top: 0; bottom: 0; width: clamp(48px, 7%, 96px); z-index: 3; display: flex; align-items: center; justify-content: center;
   pointer-events: none; font: 200 64px/1 var(--ui-font); color: #fff; text-shadow: 0 0 6px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.2s; }
 .pr-edge-prev { left: 0; }

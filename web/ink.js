@@ -941,7 +941,7 @@
   }
 
   // ---- 발표에 붙이기. o = { root, deck, size: [w, h](설계 px), book, slides()(복제된 .page 들), idx(), scale(), paused()(라이트박스·한눈에 보기·검은 화면),
-  //   click(target, button, x, own, y)(레이저의 클릭 — 가장자리 넘김·링크·크게 보기, x·y 는 누른 자리의 창 좌표, own 은 아래 onUp), eatClick()(뒤따르는 click 을 먹는다), wake()(도구가 바뀌면 커서 숨김을 다시 판단),
+  //   click(target, button, x, own, y)(레이저의 클릭 — 링크·가장자리 넘김·크게 보기, x·y 는 누른 자리의 창 좌표, own 은 아래 onUp), eatClick()(뒤따르는 click 을 먹는다), wake()(도구가 바뀌면 커서 숨김을 다시 판단),
   //   penOnly(참이면 pointerType "pen" 만 판서 — itda-doc#100. 시작 값이고 발표 중에는 돌려준 setPenOnly(b) 로 바꾼다), settleTransition()(진행 중인 장 넘김 전환을 곧바로 끝낸다 — itda-doc#105, 없어도 된다),
   //   집어 확대·돋보기(itda-doc#161 — 모두 없어도 된다): scale() 은 확대를 곱한 보이는 배율이고 res() 는 canvas 뒷버퍼 배율(확대를 뺀 값 — 없으면 scale),
   //   busy()(참이면 발표가 그 포인터를 쓴다 — 집기·확대 중 이동. 새 판서 입력을 시작하지 않는다), loupe(p)(돋보기 도구의 누른 자리 p(설계 px) — 뗐으면 null),
@@ -1314,7 +1314,7 @@
       tipFrom = performance.now();
       tipUp = true;
       wakeLaser();
-      // x 는 누른 자리의 창 x 좌표 — 발표의 가장자리 넘김(present.js edgeAt). 넷째 값은 뒤따르는 click 을 먹을 깃발의 주인이다(owner — 이미 뗐다).
+      // x 는 누른 자리의 창 x 좌표 — 발표의 가장자리 넘김(present.js sideAt — 열 링크 위가 아니면 edgeAt). 넷째 값은 뒤따르는 click 을 먹을 깃발의 주인이다(owner — 이미 뗐다).
       // quiet 면 null 이다 — 이 누르기의 click 은 오지 않으므로 깃발을 세우지 않는다(남이 세운 깃발은 건드리지 않는다 — present.js inkClick)
       const own = p.state === "quiet" ? null : { up: true };
       if (p.line) { if (own) o.eatClick(own); } else o.click(p.target, p.button, p.x, own);
