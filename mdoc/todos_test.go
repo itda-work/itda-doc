@@ -162,9 +162,9 @@ func TestTodosNotesClass(t *testing.T) {
 	contains(t, r.HTML, `<div class="notes"`)
 }
 
-// 발표·보드 문서에는 모음을 넣지 않는다(리뷰 1회차 P2) — 맨 위가 아닌 자리(상자·인용·목록·컨테이너 안)도 빼고, 빼서 빈 상자만 남으면
-// 그것도 빼서 빈 장·타일이 생기지 않는다. 가로줄 앞뒤도 같다. 노트 자리는 남는다.
-func TestTodosSlidesBoard(t *testing.T) {
+// 발표 문서에는 모음을 넣지 않는다(리뷰 1회차 P2) — 맨 위가 아닌 자리(상자·인용·목록·컨테이너 안)도 빼고, 빼서 빈 상자만 남으면
+// 그것도 빼서 빈 장이 생기지 않는다. 가로줄 앞뒤도 같다. 노트 자리는 남는다.
+func TestTodosSlides(t *testing.T) {
 	body := ":::todos\n:::\n\n" + // 맨 위
 		"---\n\n:::box\n:::todos\n:::\n:::\n\n---\n\n" + // 가로줄 사이 상자 안 — 상자째 빠진다
 		"> :::todos\n> :::\n\n" + // 인용 안
@@ -173,7 +173,7 @@ func TestTodosSlidesBoard(t *testing.T) {
 		":::box\n남는 글\n\n:::todos\n:::\n:::\n\n" + // 다른 글이 있는 상자는 남는다
 		":::notes\n:::todos\n:::\n:::\n\n" + // 노트 자리는 남는다
 		"> [!TODO]\n> 할 일\n"
-	for _, fm := range []string{"slides: true", "dashboard: true"} {
+	for _, fm := range []string{"slides: true"} {
 		for _, drop := range []bool{false, true} {
 			r := render(t, "---\n"+fm+"\n---\n\n"+body, Options{DropNotes: drop})
 			notContains(t, r.HTML, `class="todos"`, "<blockquote", `class="columns"`, `class="column"`, ` id="todo-`, "<div class=\"box\" data-line=\"10\"")

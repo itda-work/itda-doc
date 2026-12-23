@@ -1,6 +1,6 @@
 // 화이트보드(wbcore.js·whiteboard.js)와 발표의 W 키(present.js) 시험 — whiteboard_test.go 가 web/ 폴더를 넘긴다. 가짜 DOM 위에서 돈다.
 // 순수 함수(좌표·외곽선·curve·색인·타일)·파일 형식(왕복·검증·모르는 키·큰 v), 좌표 지킴이, 입력 규칙, 자동 저장, 판 목록의 store 호출 차례,
-// 열린 동안 아래 화면이 키·포인터를 받지 않음, Esc 한 겹씩, 발표의 W(계약 있음·없음·청중·보드 발표)를 본다.
+// 열린 동안 아래 화면이 키·포인터를 받지 않음, Esc 한 겹씩, 발표의 W(계약 있음·없음·청중)를 본다.
 // 실제 그리기(canvas 픽셀)·CSS·실기 입력은 보지 않는다 — 가짜 canvas 는 명령을 버린다.
 "use strict";
 const fs = require("fs");
@@ -884,17 +884,6 @@ function boardText(C, n, o) {
       start(w, { audience: true });
       key(w, null, "w", "KeyW");
       ok("발표 W: 청중 화면에서는 열지 않는다", !w.W.isOpen() && H.whiteboard() === false);
-      H.stop();
-    }
-    {
-      const w = world(files), H = w.win.ItdaPresent;
-      w.win.ItdaWhiteboardHost = { store: w.W.memoryStore() };
-      const pg = new El("div"); pg.className = "page board"; pg.appendChild(new El("div")).className = "page-body";
-      H.startBoard({ page: pg, ratio: "16:9", onExit() {} });
-      key(w, null, "w", "KeyW");
-      await settle();
-      ok("발표 W: 보드 발표에서도 연다", w.W.isOpen() && H.state.board);
-      await w.W.close();
       H.stop();
     }
     {

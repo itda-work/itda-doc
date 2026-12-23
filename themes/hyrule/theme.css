@@ -33,14 +33,6 @@
 .cover { background: #f1e6c8; }
 .cover-title { color: #1f6f78; }
 
-/* ---- 보드(itda-work/itda-hyve#362): 양피지 위 청록 띠와 금빛 막대, 타일은 위에 청록 선, 구역 제목은 금빛 괘선 */
-.board-deco::before { left: 0; right: 0; width: auto; height: 5pt; background: #1f6f78; }
-.board-deco::after { content: ""; position: absolute; left: var(--board-pad); top: 5pt; width: 56pt; height: 2.5pt; background: #b8892e; }
-.bh-title { color: #1f6f78; font-family: var(--font-heading); }
-.page-body.board-grid .tile { border-top: 2.5pt solid #1f6f78; }
-.page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6) { color: #1f6f78; }
-.page-body.board-grid .board-section { color: #6b4f1d; border-bottom: 1pt solid #b8892e; }
-
 /* ==== 슬라이드 ==== */
 /* 슬라이드 안 요소에서 색 토큰을 밤 화면 값으로 다시 정한다(문서 토큰은 쪽 상자에서 이미 계산돼 내려오므로 파생 토큰도 직접 준다) */
 .slide-head, .slide-foot, .page-body:is(.k-title, .k-section, .k-content, .k-single) {

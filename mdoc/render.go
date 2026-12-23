@@ -65,7 +65,7 @@ func dataAttrs(w util.BufWriter, n ast.Node) {
 }
 
 // userData 는 사용자가 적은 key=value 를 data-key 로 쓴다. line 은 쓰지 않는다 — data-line 은 렌더러가 계산한
-// 원문 줄(dataAttrs)만이다. 사용자 {line=…} 이 그 자리를 가로채면 목차 이동·편집기에서 이 줄로·보드 끌기가 다른 줄을
+// 원문 줄(dataAttrs)만이다. 사용자 {line=…} 이 그 자리를 가로채면 목차 이동·편집기에서 이 줄로 같은 기능이 다른 줄을
 // 가리킨다(itda-work/itda-hyve#1038). 원문 줄이 없는 요소(중첩 제목 등)에도 내지 않는다. 키는 parseAttrs 가 소문자로
 // 바꿔 두므로 LINE·Line 도 여기서 걸린다. 파싱한 line 값(차트의 line="계열")은 그대로 남는다.
 func userData(w util.BufWriter, data [][2]string) {

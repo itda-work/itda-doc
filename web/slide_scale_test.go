@@ -25,7 +25,7 @@ func TestSlideBodyScale(t *testing.T) {
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
 	runner, _ := filepath.Abs(filepath.Join("testdata", "slide_scale.cjs"))
-	out, err := exec.Command(node, runner, askSource(t, "slides.js"), askSource(t, "dashboard.js"), askSource(t, "incr.js")).CombinedOutput()
+	out, err := exec.Command(node, runner, askSource(t, "slides.js"), askSource(t, "incr.js")).CombinedOutput()
 	if err != nil {
 		t.Fatalf("실행 검사 실패: %v\n%s", err, out)
 	}

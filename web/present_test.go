@@ -21,15 +21,15 @@ import (
 // 등록 옵션과 해제·취소한 레이저 누르기 뒤 별개 click 전달·클릭 억제를 그 누르기 자신의 접촉에 묶기 — 혼합 접촉과 대조군·
 // 누르기 판정의 확정·클릭 억제 깃발의 주인·유한 좌표만 짝짓기)를,
 // 판서 받아 그리기(itda-doc#108 — ink.js view 연산·멱등·reset·레이저, 청중 열기의 붙이기, 발표자·청중의 같은 경로)를
-// 노트 표지 점(itda-doc#126 — 보이는 조건·장 넘김 따라가기·누르기·키보드·판서 펜과의 관계·청중·보드·stop)을,
-// 노트·목차 닫기 단추(itda-doc#159 — 닫기·넘김/판서/머리 끌기로 새지 않음·포커스·다시 열기·청중·보드)를,
+// 노트 표지 점(itda-doc#126 — 보이는 조건·장 넘김 따라가기·누르기·키보드·판서 펜과의 관계·청중·stop)을,
+// 노트·목차 닫기 단추(itda-doc#159 — 닫기·넘김/판서/머리 끌기로 새지 않음·포커스·다시 열기·청중)를,
 // 판서 꺼내기·되살리기(ink.js dump·load — 왕복·깨진 입력·판 불일치·상한·발표 중 되살리기·미리보기·중계 reset)를
 // 호스트 입력(ink.js feed — itda-doc#182: 틀린 값·자르기·끝·버림·되돌리기와 erase 범위·취소·watch·close·dump/load/drop·상한·따로 그리는 canvas 와 포인터 동시 진행·
 // 지우개 중·쉬는 화면·떼기와 다시 붙기·relay 연산 차례와 view 의 같은 그림, 리뷰 1회차 — 구멍 난 배열·getter, 진행 중 feed 획과 발표자의 c·r(장 지우기·
 // 늘어나는 되돌리기·다시 실행·지우개 취소·모든 장 지우기), 포인터 획의 획 수 상한, resize·떼는 차례·되돌리기 단추, 리뷰 2회차 — 두 출처가 겹칠 때의 목록 차례
 // 고정 6·씨앗 고정 무작위 엇갈림 1000판 1)를
 // 가짜 DOM 위에서 node 로 돌린다(testdata/present_ink.cjs). 겹침 층의 CSS 는 TestPresentOverlayCSS 가, 실제 창 안 동작은 호스트 앱의 시험이 본다.
-const presentInkCases = 1062 // itda-hyve#877 띠 위 링크(열 링크는 띠에서도 연다 — 누르기·레이저·표시, 그림·파일 링크·숨은 단계는 넘김) 21·넘긴 뒤 표시 다시 재기(rehover) 10, itda-doc#182 호스트 입력 107(리뷰 1회차 24·2회차 7 포함), itda-doc#162 모든 장 지우기 26(판서 없음·짧은 탭·취소 넷·지우기·중계 한 묶음·청중·되돌리기/다시 실행 한 번·묶음 뒤 따로 고친 장·길게 누르기와 click 먹기·움직임·마우스·둘째 손가락·도구), 가장자리 진해짐(edgeHover — 표시는 누르기를 받지 않는다) 6, itda-doc#159 노트·목차 닫기 단추 29, itda-doc#157 판서 입력의 터치 기본 동작 취소 88(등록 옵션·같은 번호 재사용·레이저 클릭 억제 범위·혼합 접촉과 접촉 짝짓기 16·판정 확정과 깃발 주인·유한 좌표 30 포함), 판서 꺼내기·되살리기 37(중계 5 포함)·바뀜 알림(watch) 9,itda-hyve#1084 용어사전 밑줄의 단추 의미가 일반·청중 덱 사본·미리보기·썸네일·보드 사본에 남지 않음 9, itda-doc#126 노트 표지 점 50(포커스 받지 않기·숨을 때 포커스 풀기·레이저 커서 포함), 누르기 규칙(가장자리 넘김·분할·배경 그림 크게 보기) 32, itda-hyve#979 표지 id 가 덱 사본·미리보기·썸네일·보드 사본에 남지 않음 5, itda-hyve-ios#24 발표자 보조(다음 장 미리보기·현재 시각·onState next) 26·미리보기 그림·표 번호 6·배치된 캡션만·장별 캐시 4, itda-doc#95 두 화면 발표 32·끝 콜백 재진입 8·청중 덱 입력 7, itda-doc#100 펜만 판서 28·발표 중 바꾸기(setPenOnly) 26(떼기 놓친 같은 id 의 새 누르기 회수 포함), itda-doc#99 장 넘김 전환 101, itda-doc#105 전환 중 판서 입력 173, itda-doc#108 판서 받아 그리기 97(받는 경계·입력 예산·되풀이 입력·레이저 넘김 포함), itda-doc#158 레이저 빛줄기 43(paintLaser·laserKeep 11·발표자와 청중 같은 모양 1·합쳐진 이벤트 2·받는 쪽 laserKeep·선 거짓 4·발표자 호버·끌기·클릭 4·안 쓸 때 끝 빛 숨김 21 — 누름·뗌·호버 가만·떠남·취소·blur·청중 레이저 없음 옅어짐)
+const presentInkCases = 1042 // itda-hyve#877 띠 위 링크(열 링크는 띠에서도 연다 — 누르기·레이저·표시, 그림·파일 링크·숨은 단계는 넘김) 21·넘긴 뒤 표시 다시 재기(rehover) 10, itda-doc#182 호스트 입력 107(리뷰 1회차 24·2회차 7 포함), itda-doc#162 모든 장 지우기 26(판서 없음·짧은 탭·취소 넷·지우기·중계 한 묶음·청중·되돌리기/다시 실행 한 번·묶음 뒤 따로 고친 장·길게 누르기와 click 먹기·움직임·마우스·둘째 손가락·도구), 가장자리 진해짐(edgeHover — 표시는 누르기를 받지 않는다) 6, itda-doc#159 노트·목차 닫기 단추 28, itda-doc#157 판서 입력의 터치 기본 동작 취소 88(등록 옵션·같은 번호 재사용·레이저 클릭 억제 범위·혼합 접촉과 접촉 짝짓기 16·판정 확정과 깃발 주인·유한 좌표 30 포함), 판서 꺼내기·되살리기 37(중계 5 포함)·바뀜 알림(watch) 9,itda-hyve#1084 용어사전 밑줄의 단추 의미가 일반·청중 덱 사본·미리보기·썸네일에 남지 않음 8, itda-doc#126 노트 표지 점 48(포커스 받지 않기·숨을 때 포커스 풀기·레이저 커서 포함), 누르기 규칙(가장자리 넘김·분할·배경 그림 크게 보기) 29, itda-hyve#979 표지 id 가 덱 사본·미리보기·썸네일에 남지 않음 4, itda-hyve-ios#24 발표자 보조(다음 장 미리보기·현재 시각·onState next) 25·미리보기 그림·표 번호 6·배치된 캡션만·장별 캐시 4, itda-doc#95 두 화면 발표 32·끝 콜백 재진입 8·청중 덱 입력 7, itda-doc#100 펜만 판서 28·발표 중 바꾸기(setPenOnly) 25(떼기 놓친 같은 id 의 새 누르기 회수 포함), itda-doc#99 장 넘김 전환 101, itda-doc#105 전환 중 판서 입력 173, itda-doc#108 판서 받아 그리기 97(받는 경계·입력 예산·되풀이 입력·레이저 넘김 포함), itda-doc#158 레이저 빛줄기 43(paintLaser·laserKeep 11·발표자와 청중 같은 모양 1·합쳐진 이벤트 2·받는 쪽 laserKeep·선 거짓 4·발표자 호버·끌기·클릭 4·안 쓸 때 끝 빛 숨김 21 — 누름·뗌·호버 가만·떠남·취소·blur·청중 레이저 없음 옅어짐)
 
 func TestPresentInk(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -52,7 +52,7 @@ func TestPresentInk(t *testing.T) {
 
 // 집어 확대·돋보기(itda-doc#161 — present.js 머리 주석 「집어 확대·돋보기」)를 가짜 DOM 위에서 node 로 돌린다(testdata/present_zoom.cjs):
 // 두 손가락 집기의 배율·옮김·한도·놓을 때 되돌림 20, 확대 중 한 손가락·마우스는 옮기기(넘기지 않음)·터치 기본 동작 취소 14, 원래 크기로(장 넘김·단추·키) 13,
-// Ctrl+휠·gesture·받지 않는 자리와 때·setZoom·발표 끝·보드 발표 25, 판서 도구가 켜진 채 집기(획이 남지 않음·좌표·손바닥·레이저 클릭) 13, 펜만 판서 5,
+// Ctrl+휠·gesture·받지 않는 자리와 때·setZoom·발표 끝 24, 판서 도구가 켜진 채 집기(획이 남지 않음·좌표·손바닥·레이저 클릭) 13, 펜만 판서 5,
 // 돋보기(켜고 끄기·자리·사본·집기로 지름) 28·펜만 판서의 손가락 3, 청중으로 가는 보기 상태(z·m)와 청중 화면의 따라가기 22·받는 쪽(view)의 범위 10,
 // 리뷰 1회차 37: 펜 획 중 손바닥(덱 자리·좌표열 견줌) 2, 진행 중인 집기·옮기기·gesture 끝내기 10, 무대 밖 손가락 3, 휠·gesture 전파 5, 돋보기 자리 5,
 // 미디어 없는 사본 5, 청중 돋보기 사본의 판서(늦게 붙음·떠 있는 동안)와 높이가 다른 화면 7.
@@ -67,7 +67,7 @@ func TestPresentInk(t *testing.T) {
 // 단순화(2회차 리뷰 P3) +5: 입력 시각 0 을 쓰기·음수 차·한쪽만 timeStamp 는 밀기 아님과 대조.
 // 가짜 DOM 은 붙잡기 단계(위 → 대상) 뒤 거품 단계로 리스너를 부른다 — 호스트 요소가 거품을 멈추는 경우의 차례를 본다.
 // 실제 터치(touch-action·기본 동작 취소)와 그리기는 미검증이다 — 호스트 앱의 실기 확인이 본다.
-const presentZoomCases = 293
+const presentZoomCases = 292
 
 func TestPresentZoom(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -88,7 +88,7 @@ func TestPresentZoom(t *testing.T) {
 	}
 }
 
-// 집어 확대·돋보기의 CSS 글(가짜 DOM 은 CSS 를 그리지 않아 규칙 글을 본다): 무대는 보드 발표 밖에서 touch-action: none 이고,
+// 집어 확대·돋보기의 CSS 글(가짜 DOM 은 CSS 를 그리지 않아 규칙 글을 본다): 무대는 touch-action: none 이고,
 // 「원래 크기」 단추는 확대 중(pr-zoom-on)에만 보이며, 돋보기 창은 둥글게 자르고 누르기를 받지 않고, 창 안 덱도 아직 숨은 단계를 숨긴다.
 func TestPresentZoomCSS(t *testing.T) {
 	b, err := fs.ReadFile(FS, "present.css")
@@ -97,7 +97,7 @@ func TestPresentZoomCSS(t *testing.T) {
 	}
 	css := string(b)
 	for _, want := range []string{
-		"#present:not(.pr-board) .pr-stage { touch-action: none; }",
+		"#present .pr-stage { touch-action: none; }",
 		"#present.pr-zoom-on:not(.pr-grid-on, .lb-on, .pr-black-on) .pr-zoom-reset { display: block; }",
 		"#present.pr-zoom-on .pr-edge { display: none; }",
 		".pr-loupe-deck [data-step].pr-pending { visibility: hidden; opacity: 0; }",

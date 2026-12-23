@@ -393,13 +393,6 @@ const near = (a, b) => Math.abs(a - b) < 1e-6;
   const r2 = open(w);
   ok("다음 발표는 원래 크기로 연다", w.P.zoom.k === 1 && r2.deck.style.transform === "translate(0px,0px) scale(1)" && !r2.root.classList.contains("pr-zoom-on"));
   H.stop();
-  // 보드 발표에는 없다
-  const b = world();
-  b.H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
-  const br = rootOf(b), bp = b.P.slides[0];
-  spread(bp, 200, 400);
-  ok("보드 발표: 집기는 확대가 아니고 단추도 없다", b.P.zoom.k === 1 && !br.querySelector(".pr-zoom-reset") && b.H.setZoom(2, 0, 0) === false && b.H.inkHeld() === false);
-  b.H.stop();
 }
 
 // ---- 5. 판서와 함께: 도구가 켜진 채 두 손가락 집기는 확대고 획이 남지 않는다

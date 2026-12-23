@@ -46,11 +46,6 @@ type Meta struct {
 	// Code 는 frontmatter code: 다(itda-hyve#435 — 코드 블록 표시). 없으면 nil.
 	Code *CodeMeta
 
-	// Dashboard 는 frontmatter dashboard: 다(itda-work/itda-hyve#362). 있으면 보기 화면이 보드로 연다(slides: 보다 앞선다). 없으면 nil.
-	// 폴더 기본값(_metadata.yml)의 dashboard 는 slides 와 같은 규칙이다 — 보드로 여는지는 문서 자신의 dashboard: 가 정하고, 문서가
-	// true(또는 빈 값)면 폴더 맵이 하위 설정을 채운다(frontmatterCore).
-	Dashboard *DashboardMeta
-
 	// Extra 는 모르는 키다. 공문의 수신·참조·시행일처럼 테마가 표지·머리글에 쓴다.
 	Extra []MetaField
 }
@@ -65,15 +60,6 @@ type SlidesMeta struct {
 	FontScale float64 `json:"font_scale"`
 	// TextSize 는 슬라이드 본문 글자 크기(pt, 10~32)다 — 테마의 --slide-text-size 를 대신하고 배율은 그 위에 곱한다. 0 이면 테마 값(itda-hyve#1140)
 	TextSize float64 `json:"text_size"`
-}
-
-// DashboardMeta 는 보드 설정이다(itda-work/itda-hyve#362). 모두 선택이고, 0 값은 "정하지 않음" 이다(화면이 기본을 쓴다 — page.BoardView).
-// 실시간 소스(sources·refresh)는 이 판이 해석하지 않는다 — 경고(WarnDashboardSources) 한 줄로만 알린다.
-type DashboardMeta struct {
-	Cols  int    `json:"cols"`  // 격자 열 수 2~24(기본 4)
-	Rows  int    `json:"rows"`  // 기준 상자(ratio)에 들어가는 타일 행 수 2~12(기본 3) — 타일 높이를 정한다
-	Ratio string `json:"ratio"` // 보드 폭·기준 상자 비율 "16:9"(기본) · "4:3" — slides.ratio 와 같은 값·별칭
-	Level int    `json:"level"` // 타일을 여는 제목 단계(1~6). 0 이면 문서에서 정한다(Result.SlideLevel — 슬라이드와 같은 규칙)
 }
 
 // CodeMeta 는 코드 블록 표시 설정이다(itda-hyve#435). 모두 선택이고, nil 은 "정하지 않음" 이다(화면이 기본을 쓴다).
@@ -174,10 +160,8 @@ func frontmatterCore(src []byte, folder []FolderMeta) (Meta, map[string]Frontmat
 	//     스칼라를 빼고 폴더 맵을 살린다 — 소스도 폴더로 남아 폴더 파일 경고가 난다). 폴더 맵이 없으면
 	//     문서 스칼라 그대로(fill 이 빈 SlidesMeta 를 만든다 — 단일 문서 동작 그대로).
 	//   틀린 스칼라(예: slides: 발표)·맵 → 문서 값 그대로(fill 이 경고를 내거나 맵을 폴더 맵 위에 얹는다).
-	// 보드로 열지(dashboard:)도 같은 규칙이다(itda-work/itda-hyve#362, 사용자 결정 2026-11-04 — slides: 와 똑같이): 폴더 파일
-	// 하나가 그 아래 문서를 보드로 바꾸지 않고, 문서가 dashboard: true 로 보드임을 정하면 폴더 맵이 cols·rows… 를 채운다.
 	for _, g := range []struct{ key, code, look string }{
-		{"slides", WarnFolderSlidesUnused, "슬라이드"}, {"dashboard", WarnFolderDashboardUnused, "보드"},
+		{"slides", WarnFolderSlidesUnused, "슬라이드"},
 	} {
 		if sl := docGroupValue(docNode, g.key); sl != nil {
 			var b bool
@@ -221,7 +205,7 @@ func frontmatterCore(src []byte, folder []FolderMeta) (Meta, map[string]Frontmat
 // 쓰이지 않는다). slides 는 위 판단에서, code 는 문서 스칼라가 폴더 맵을 통째로 이기는 ① 규칙에서 온다.
 func suppressedGroups(docNode *yaml.Node) map[string]bool {
 	out := map[string]bool{}
-	for _, g := range []string{"slides", "code", "dashboard"} {
+	for _, g := range []string{"slides", "code"} {
 		v := docGroupValue(docNode, g)
 		if v == nil || v.Kind != yaml.ScalarNode || isNull(v) {
 			continue
@@ -439,10 +423,6 @@ func (m *Meta) fill(n *yaml.Node, srcs metaSrc) []Warning {
 		case "code":
 			cm, ws := parseCode(v, srcs)
 			m.Code = cm
-			warns = append(warns, ws...)
-		case "dashboard":
-			dm, ws := parseDashboard(v, srcs)
-			m.Dashboard = dm
 			warns = append(warns, ws...)
 		default:
 			m.Extra = append(m.Extra, extraField(k.Value, v))
@@ -715,91 +695,13 @@ func yamlInt(n *yaml.Node) (int, bool) {
 	return v, true
 }
 
-// parseRatio 는 비율 글자(소문자로 다듬은 것)를 읽는다 — slides.ratio 와 dashboard.ratio 가 같이 쓴다.
+// parseRatio 는 비율 글자(소문자로 다듬은 것)를 읽는다(slides.ratio).
 func parseRatio(s string) (string, bool) {
 	switch s {
 	case "16:9", "16/9", "4:3", "4/3":
 		return strings.ReplaceAll(s, "/", ":"), true
 	}
 	return "", false
-}
-
-// parseDashboard 는 dashboard: 를 읽는다(itda-work/itda-hyve#362 — parseSlides 와 같은 받기·경고 규칙). true(또는 빈 값)·매핑을 받는다.
-// false 면 없는 것과 같다. 틀린 값은 그 키만 버리고 경고한다(나머지 설정은 쓴다). 실시간 소스 키(sources·refresh)는 이 판이
-// 해석하지 않는다 — 있으면 WarnDashboardSources 경고 한 줄(처음 나온 키의 줄)로 알리고 표는 그대로 그린다.
-// 폴더 값은 slides 와 같은 규칙으로 들어온다(frontmatterCore — 문서에 dashboard: 가 있을 때 하위 키 단위로 합침) — 폴더에서 온
-// 키의 경고는 srcs 로 폴더 출처 앞머리(folderWarnPrefix, Line 0)를 달고, 문서 키는 문서 줄이다.
-func parseDashboard(v *yaml.Node, srcs metaSrc) (*DashboardMeta, []Warning) {
-	var warns []Warning
-	// warn 은 경고 하나를 단다 — 폴더 파일에서 온 키면 slides: 와 같이 Line 0·「<rel> <n>줄: 」 앞머리(folderWarnPrefix), 문서 키면 문서 줄.
-	warn := func(path string, n *yaml.Node, code, key, msg string) {
-		if p, ok := folderWarnPrefix(srcs, path, n); ok {
-			warns = append(warns, Warning{Line: 0, Code: code, Key: key, Message: p + msg})
-			return
-		}
-		warns = append(warns, Warning{Line: n.Line + 1, Code: code, Key: key, Message: msg})
-	}
-	bad := func(n *yaml.Node, key, want string) {
-		k := "dashboard." + normalizeDashboardKey(key)
-		warn(k, n, WarnFrontmatterValue, k, fmt.Sprintf("frontmatter dashboard.%s: %s 이어야 해서 무시함", key, want))
-	}
-	whole := func() (*DashboardMeta, []Warning) {
-		warn("dashboard", v, WarnFrontmatterValue, "dashboard", "frontmatter dashboard: true 또는 설정 목록이어야 해서 무시함")
-		return nil, warns
-	}
-	dm := &DashboardMeta{}
-	switch {
-	case isNull(v):
-		return dm, nil
-	case v.Kind == yaml.ScalarNode:
-		var b bool
-		if v.Decode(&b) != nil {
-			return whole()
-		}
-		if !b {
-			return nil, nil
-		}
-		return dm, nil
-	case v.Kind != yaml.MappingNode:
-		return whole()
-	}
-	intIn := func(kk, vv *yaml.Node, lo, hi int, dst *int) {
-		n, ok := yamlInt(vv)
-		if !ok || n < lo || n > hi {
-			bad(vv, kk.Value, fmt.Sprintf("%d~%d 의 정수", lo, hi))
-			return
-		}
-		*dst = n
-	}
-	live := false
-	for i := 0; i+1 < len(v.Content); i += 2 {
-		kk, vv := v.Content[i], v.Content[i+1]
-		switch kk.Value {
-		case "cols":
-			intIn(kk, vv, 2, 24, &dm.Cols)
-		case "rows":
-			intIn(kk, vv, 2, 12, &dm.Rows)
-		case "ratio", "aspect", "aspectratio":
-			s, _ := scalar(vv)
-			if r, ok := parseRatio(strings.ToLower(strings.TrimSpace(s))); ok {
-				dm.Ratio = r
-			} else {
-				bad(vv, kk.Value, `"16:9" 또는 "4:3"`)
-			}
-		case "level":
-			intIn(kk, vv, 1, 6, &dm.Level)
-		case "sources", "refresh":
-			if !live {
-				live = true
-				warn("dashboard."+kk.Value, kk, WarnDashboardSources, "",
-					fmt.Sprintf("frontmatter dashboard.%s: 이 판은 실시간 소스를 지원하지 않음 — 표를 그대로 그린다", kk.Value))
-			}
-		default:
-			warn("dashboard."+kk.Value, kk, WarnFrontmatterValue, "dashboard."+kk.Value,
-				fmt.Sprintf("frontmatter dashboard.%s 는 모르는 키라 무시함(cols·rows·ratio·level%s)", kk.Value, dashboardTypoHint(kk.Value)))
-		}
-	}
-	return dm, warns
 }
 
 // slideTextSize 는 slides.text-size 값(숫자 또는 "18pt")을 pt 로 읽는다. 10~32 밖이거나 다른 단위·글이면 거짓이다(itda-hyve#1140).

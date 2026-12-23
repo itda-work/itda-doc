@@ -31,11 +31,6 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 #present.pr-notes-on.pr-dock .pr-stage { right: var(--pr-notes-w, 34%); }
 /* 목차를 왼쪽에 붙였을 때(.pr-toc-dock)도 같다 — 무대 왼쪽이 칸 너비만큼. 노트도 붙였으면 양쪽이 다 준다 */
 #present.pr-toc-on.pr-toc-dock .pr-stage { left: var(--pr-toc-w, 22%); }
-/* 보드 발표(present.js startBoard): 무대가 굴림 칸이고 상자(.pr-board-box)가 그린 높이를 갖는다 */
-#present.pr-board .pr-stage { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
-#present.pr-board .pr-stage::-webkit-scrollbar { display: none; }
-.pr-board-box { position: relative; width: 100%; overflow: hidden; }
-#present.pr-board .pr-deck .page { position: relative; }
 .pr-deck.pages { position: absolute; left: 0; top: 0; display: block; padding: 0; gap: 0; transform-origin: 0 0; }
 .pr-deck .page { position: absolute; left: 0; top: 0; visibility: hidden; box-shadow: none !important; }
 .pr-deck .page.pr-cur, .pr-deck .page.pr-out { visibility: visible; }
@@ -91,9 +86,9 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-deck [data-step].pr-pending { visibility: hidden; opacity: 0; }
 .pr-deck li[data-step].pr-pending { visibility: inherit; opacity: 0.3; }
 /* 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-doc#161).
-   무대(슬라이드 자리)의 터치는 웹뷰가 굴리기·집어 확대로 가져가지 않는다 — 두 손가락 집기·확대 중 끌기가 Pointer Events 로 온다. 보드 발표는 무대가 굴림 칸이라 뺀다.
+   무대(슬라이드 자리)의 터치는 웹뷰가 굴리기·집어 확대로 가져가지 않는다 — 두 손가락 집기·확대 중 끌기가 Pointer Events 로 온다.
    touch-action 은 조상과의 교집합이라 호스트가 뿌리에 pan-y 를 걸어도 무대는 none 이고, 노트·목차 칸(무대 밖)의 세로 굴리기는 그대로다 */
-#present:not(.pr-board) .pr-stage { touch-action: none; }
+#present .pr-stage { touch-action: none; }
 /* 「원래 크기」 단추 — 확대 중에만(한눈에 보기·크게 보기·검은 화면에서는 숨는다). 왼쪽 아래(아래 줄 위), 목차를 왼쪽에 붙였으면 칸 오른쪽 */
 .pr-zoom-reset { position: absolute; left: 14px; bottom: 50px; z-index: 6; display: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
   background: rgba(20, 22, 26, 0.88); color: #e9edf3; font: 600 13px/1 var(--ui-font); font-variant-numeric: tabular-nums; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }

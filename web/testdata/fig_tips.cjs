@@ -217,7 +217,7 @@ eq("자리: 아래로 넘치는 그림도 위에 자리가 있으면 위", S.fig
 }
 {
   const s = setup({ active: false });
-  ok("arm(대상 꼴 아님 — 보드): 표지를 달지 않는다", !s.imgs.desc.hasAttribute("data-fig") && !s.imgs.desc.hasAttribute("tabindex"));
+  ok("arm(대상 꼴 아님): 표지를 달지 않는다", !s.imgs.desc.hasAttribute("data-fig") && !s.imgs.desc.hasAttribute("tabindex"));
   fire(s.imgs.desc, "pointerover", { pointerType: "mouse" });
   ok("대상 꼴 아님: 올려도 툴팁 없음", !s.F.tipOn());
   const e = fire(s.imgs.desc, "click");

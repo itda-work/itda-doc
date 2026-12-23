@@ -65,7 +65,6 @@ const inPage = (n, el) => mk("div", "page", { "data-page": n }, [mk("div", "page
 inPage("3", h);
 eq("쪽: 쪽 보기 → 그 .page 의 data-page", S.tocMark(true, h, "pages"), { num: "", pno: "3" });
 eq("쪽: 이어보기는 없음", S.tocMark(true, h, "flow"), { num: "", pno: "" });
-eq("쪽: 보드는 없음", S.tocMark(true, h, "dashboard"), { num: "", pno: "" });
 const hc = mk("h1", "", { id: "c" });
 inPage("0", hc);
 eq("쪽: 0쪽(표지)은 없음", S.tocMark(true, hc, "pages"), { num: "", pno: "" });

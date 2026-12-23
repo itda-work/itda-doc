@@ -216,13 +216,6 @@ func TestPagerFitMath(t *testing.T) {
 	if wi < 0 || fi < wi || li < fi {
 		t.Errorf("paginate 의 차례가 adoptWidths → fitQueueMath → 나누기가 아님: %d %d %d", wi, fi, li)
 	}
-	dash, err := os.ReadFile("dashboard.js")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if fm, ft := strings.Index(string(dash), "ItdaPager.fitMath(pg)"), strings.Index(string(dash), "if (fitTile(t))"); fm < 0 || ft < fm {
-		t.Errorf("dashboard.js build 가 타일 넘침을 재기(fitTile) 전에 수식을 맞추지 않음: %d %d", fm, ft)
-	}
 	css, err := os.ReadFile("base.css")
 	if err != nil {
 		t.Fatal(err)

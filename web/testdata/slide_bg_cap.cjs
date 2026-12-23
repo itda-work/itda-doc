@@ -4,7 +4,7 @@
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
-const [slidesPath, boardPath] = process.argv.slice(2);
+const [slidesPath] = process.argv.slice(2);
 const seen = [];
 let cases = 0, failed = 0;
 function ok(name, cond, detail) {
@@ -136,7 +136,6 @@ const win = { document: doc };
 const ctx = { window: win, document: doc, performance, getComputedStyle: () => ({ fontSize: "16px" }) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(slidesPath, "utf8"), ctx);
-vm.runInContext(fs.readFileSync(boardPath, "utf8"), ctx);
 // 쪽 나눔 대역: 쪽 하나에 받은 흐름을 본문(.page-body)으로 넣는다
 win.ItdaPager = {
   paginate(flow, target, opts) {
