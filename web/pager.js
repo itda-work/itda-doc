@@ -852,8 +852,8 @@
     return h;
   }
 
-  // fitMath 는 rootEl 안에서 본문보다 넓은 블록 수식을 그 너비에 맞춰 줄인다(itda-hyve#752) — 굴림 상자가 쪽 전체를 흐리게 하므로 쪽·슬라이드·보드는 굴리지 않는다.
-  // 다시 부르면 전에 건 값을 지우고 다시 잰다. 넘치지 않는 수식은 style 도 달지 않는다. 확대된 조상(보드 크게 보기 — #pages 의 transform) 안에서 불러도 된다:
+  // fitMath 는 rootEl 안에서 본문보다 넓은 블록 수식을 그 너비에 맞춰 줄인다(itda-hyve#752) — 굴림 상자가 쪽 전체를 흐리게 하므로 쪽·슬라이드는 굴리지 않는다.
+  // 다시 부르면 전에 건 값을 지우고 다시 잰다. 넘치지 않는 수식은 style 도 달지 않는다. 확대된 조상(#pages 의 transform) 안에서 불러도 된다:
   // rect 는 화면 px, clientWidth·scrollWidth 는 배치 px 라 rect 를 그 배율(z)로 나눠 배치 px 로 맞춘다.
   //   CSS zoom 을 쓰지 않는다: WebKit 최소 글자 크기(이 Mac 실측 9px) 밑으로 줄지 않아 넓은 수식이 그대로 넘친다.
   //   재는 값: 범위(Range) 너비와 scrollWidth 중 큰 쪽 — WebKit 의 넓은 block math 는 상자가 내용만큼 늘고, 엔진에 따라 상자는 본문 너비이고 내용만 넘칠 수 있다.
@@ -1130,7 +1130,7 @@
     return hit;
   }
   function pageBands(pageNodes, look) {
-    if (look === "flow" || look === "dashboard") return []; // 이어보기·보드(긴 한 장, itda-work/itda-hyve#362)는 쪽 띠가 없다
+    if (look === "flow") return []; // 이어보기는 쪽 띠가 없다
     const list = [...pageNodes];
     const total = list.filter(p => p.dataset.page !== "0").length;
     let lastLine = 0;

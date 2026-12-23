@@ -167,7 +167,7 @@
 
   const kids = (el, cls) => Array.from(el && el.children || []).filter(x => classesOf(x).includes(cls));
 
-  // markPages 는 그린 본문(#pages)과 노트 칸(#notes)에 밑줄을 단다(머리 주석 「긋는 곳」). look 은 share.js 의 보기 꼴(slides·doc·flow·dashboard). 단 개수를 돌려준다.
+  // markPages 는 그린 본문(#pages)과 노트 칸(#notes)에 밑줄을 단다(머리 주석 「긋는 곳」). look 은 share.js 의 보기 꼴(slides·doc·flow). 단 개수를 돌려준다.
   function markPages(pages, notes, g, doc, look) {
     if (!pages || !g) return 0;
     let count = 0;

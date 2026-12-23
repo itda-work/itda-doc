@@ -29,8 +29,7 @@ type todoItem struct {
 // todosContainers 는 :::todos 컨테이너를 정리한다 — notes 보다 먼저 부르므로 DropNotes 와 상관없이 경고와 판정이 같다.
 // class notes 가 붙은 것(:::todos{.notes})은 건드리지 않는다 — 노트 뜻이 먼저라 transform.go notes 가 이름과 상관없이 노트로 정리하고
 // DropNotes 면 안을 뗀다(mdoc.go Options.DropNotes). 여기서 속성을 먼저 지우면 노트가 본문 모음으로 바뀌어 비공개 글이 나간다.
-// 몸통(자식 블록)이 있으면 모음으로 바꾸지 않고 보통 컨테이너(<div class="todos">)로 두고 경고한다(kpi.go kpi-empty 와 같은 꼴 —
-// 적은 글을 버리지 않는다). 속성(class·id·key=value)은 노트(transform.go notes)처럼 경고와 함께 버린다.
+// 몸통(자식 블록)이 있으면 모음으로 바꾸지 않고 보통 컨테이너(<div class="todos">)로 두고 경고한다(적은 글을 버리지 않는다). 속성(class·id·key=value)은 노트(transform.go notes)처럼 경고와 함께 버린다.
 // 모음이 될 컨테이너를 돌려준다(노트 안에 있어 DropNotes 가 뗄 것도 함께 — 그래서 할 일 id 를 다는지가 노트 공개와 상관없이 같다).
 func (st *state) todosContainers(doc ast.Node) []*Container {
 	var out []*Container
@@ -55,11 +54,11 @@ func (st *state) todosContainers(doc ast.Node) []*Container {
 }
 
 // placeTodos 는 모음이 될 컨테이너 가운데 아직 문서에 붙어 있는 것(DropNotes 가 떼지 않은 것)을 모음 자리로 바꾼다.
-// 발표(frontmatter slides)·보드(dashboard) 문서에는 모음을 넣지 않는다(spec/slides.md·dashboard.md) — 자리를 만들지 않고 컨테이너를
-// 떼며, 그래서 빈 상자·인용·목록 항목만 남으면 그것도 뗀다(dropEmptied — 맨 위가 아닌 자리에서도 빈 장·타일이 생기지 않게).
-// 할 일에 todo-N id 를 다는지를 돌려준다 — 모음이 될 컨테이너가 있으면(노트 안이라 뗀 것도 세어 DropNotes 와 상관없이 같다) 참, 발표·보드면 거짓.
+// 발표(frontmatter slides) 문서에는 모음을 넣지 않는다(spec/slides.md) — 자리를 만들지 않고 컨테이너를
+// 떼며, 그래서 빈 상자·인용·목록 항목만 남으면 그것도 뗀다(dropEmptied — 맨 위가 아닌 자리에서도 빈 장이 생기지 않게).
+// 할 일에 todo-N id 를 다는지를 돌려준다 — 모음이 될 컨테이너가 있으면(노트 안이라 뗀 것도 세어 DropNotes 와 상관없이 같다) 참, 발표면 거짓.
 func (st *state) placeTodos(cs []*Container) bool {
-	drop := st.meta.Slides != nil || st.meta.Dashboard != nil
+	drop := st.meta.Slides != nil
 	for _, c := range cs {
 		if !attached(c) {
 			continue

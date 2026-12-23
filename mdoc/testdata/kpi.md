@@ -1,6 +1,5 @@
 ---
 title: KPI 견본 — 구조 게이트
-dashboard: {cols: 4, rows: 3}
 ---
 
 # 정의 목록 꼴

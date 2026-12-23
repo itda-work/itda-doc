@@ -399,41 +399,6 @@ const hidden = w => w.body.classList.contains("pr-overlay-hidden");
   ok("가림 + ownsKey 거짓: 크게 보기를 Esc 로 닫으면 되돌린다", !P.lightbox && !hidden(w) && P.on, { lb: P.lightbox, on: P.on });
   H.stop();
 }
-{
-  // 보드 발표: 넘김·판서·한눈에 보기가 없다 — 키 양보·검은 화면·크게 보기 가림·끝 뒤 층 유지를 본다
-  const w = world(), { P, H } = w;
-  fakeLightbox(w);
-  let owns = true;
-  w.win.ItdaPresentHost = { ownsKey: () => owns };
-  const ov = overlayOf(w);
-  const board = new El("div"); board.className = "page"; const bb = board.appendChild(new El("div")); bb.className = "page-body"; bb.appendChild(img());
-  H.startBoard({ page: board, ratio: "16:9", onExit() {} });
-  let e = key(w, "Escape", "Escape");
-  ok("보드 ownsKey 참: Esc 로 끝나지 않고 키를 삼키지 않는다", P.on && P.board && !e.dp && !e.sp, { on: P.on, dp: e.dp });
-  key(w, "b", "KeyB");
-  ok("보드 ownsKey 참: B 도 발표가 받지 않는다", !P.black && !hidden(w));
-  owns = false;
-  key(w, "b", "KeyB");
-  ok("보드 가림: 검은 화면 동안 가린다", P.black && hidden(w));
-  owns = true;
-  e = key(w, "b", "KeyB");
-  ok("보드 가림 + ownsKey 참: 검은 화면 그대로, dp·sp 없음", P.black && hidden(w) && !e.dp && !e.sp);
-  owns = false;
-  key(w, "b", "KeyB");
-  ok("보드 가림 + ownsKey 거짓: B 로 되돌린다", !P.black && !hidden(w));
-  tap(w, P.slides[0].querySelector("img"));
-  ok("보드 가림: 크게 보기 동안 가린다", P.lightbox === "img" && hidden(w), P.lightbox);
-  ok("보드 겹침 층: 그 안의 click 은 먹지 않는다(크게 보기를 연 누르기의 깃발이 서 있어도)", !clickEaten(w, ov));
-  owns = true;
-  e = key(w, "Escape", "Escape");
-  ok("보드 가림 + ownsKey 참: 크게 보기도 Esc 를 받지 않는다", P.lightbox === "img" && hidden(w) && !e.dp);
-  owns = false;
-  key(w, "Escape", "Escape");
-  ok("보드 가림: 크게 보기를 닫으면 되돌린다", !P.lightbox && !hidden(w) && P.on);
-  H.setBlack(true);
-  H.stop();
-  ok("보드 끝: 검은 화면에서 끝내도 겹침 층 요소는 남고 가림 클래스는 떨어진다", !P.on && w.body.kids.includes(ov) && !hidden(w));
-}
 
 // ---- 7. 두 화면 발표(itda-doc#95 — present.js 머리 주석 「두 화면 발표」): onState·audience 열기·show 덮어쓰기
 const chartFig = n => { const f = new El("figure"); f.className = "chart"; if (n) f.dataset.step = String(n); return f; };
@@ -822,10 +787,6 @@ function swipeBy(target, x0, x1, ev) {
   H.stop();
   open(w, { penOnly: true, inkKey: "live-pen" });
   ok("다음 발표가 penOnly 로 열면 펜만이다", P.penOnly && w.H.ink().penOnly() === true);
-  H.stop();
-  // 보드 발표에는 판서가 없다
-  H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
-  ok("setPenOnly: 보드 발표에는 듣지 않는다(false)", H.setPenOnly(true) === false && !P.penOnly);
   H.stop();
 }
 
@@ -1729,7 +1690,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   }
 }
 // ---- 13. 발표자 보조(itda-hyve-ios#24 — present.js 머리 주석 「발표자 보조」): 다음 장 미리보기(nextPreview·setNextPreview)·현재 시각(clock·setClock)·
-// onState 의 next. 기본 꺼짐, 다음 장이 바뀔 때만 사본을 바꾸고(연달아 넘김에도 곧바로), 사본은 판서 층·입력 부품·id·움직임을 떼며, 청중·보드에는 없다.
+// onState 의 next. 기본 꺼짐, 다음 장이 바뀔 때만 사본을 바꾸고(연달아 넘김에도 곧바로), 사본은 판서 층·입력 부품·id·움직임을 떼며, 청중에는 없다.
 const marked = (n, kids, steps) => { const p = slide(kids || [], steps); p.dataset.n = String(n); return p; };
 const nextBoxOf = w => rootOf(w).querySelector(".pr-next-box");
 const nextShown = w => { const b = nextBoxOf(w), c = b && b.firstElementChild; return !c ? "비었음" : c.classList.contains("page") ? "장" + c.dataset.n : c.textContent; };
@@ -1851,7 +1812,7 @@ const nextShown = w => { const b = nextBoxOf(w), c = b && b.firstElementChild; r
   H.stop();
 }
 {
-  // 청중 열기·보드 발표에는 없다
+  // 청중 열기에는 없다
   const w = world(), { P, H } = w;
   H.start({ pages: [marked(0), marked(1)], notes: [], index: 0, ratio: "16:9", onExit() {}, audience: true, nextPreview: true, clock: true });
   const root = rootOf(w);
@@ -1860,13 +1821,9 @@ const nextShown = w => { const b = nextBoxOf(w), c = b && b.firstElementChild; r
   H.show({ i: 1 });
   ok("보조: 청중 넘김에도 미리보기가 생기지 않는다", !root.querySelector(".pr-next-box"));
   H.stop();
-  const pg = new El("div"); pg.className = "page";
-  w.H.startBoard({ page: pg, ratio: "16:9", onExit() {} });
-  ok("보조: 보드 발표에는 없고 set* 은 false", !rootOf(w).querySelector(".pr-next") && !rootOf(w).querySelector(".pr-clock") && H.setNextPreview(true) === false && H.setClock(true) === false && !P.nextPreview);
-  H.stop();
 }
-// ---- 14. 표지 id(itda-hyve#979): slides.js titleSlide 는 원본 표지 id 를 쪽의 자손 div.slide-cover 에, dashboard.js 는 header.board-head 에 단다
-// (cover_id.cjs 가 실제 build 로 본다). 그 꼴의 장을 실제 발표에 넘겨 덱 사본·다음 장 미리보기·한눈에 보기 썸네일·보드 사본에 그 id 가 남지 않고
+// ---- 14. 표지 id(itda-hyve#979): slides.js titleSlide 는 원본 표지 id 를 쪽의 자손 div.slide-cover 에 단다
+// (cover_id.cjs 가 실제 build 로 본다). 그 꼴의 장을 실제 발표에 넘겨 덱 사본·다음 장 미리보기·한눈에 보기 썸네일에 그 id 가 남지 않고
 // 원본 장에는 남는지 본다. 장은 그 꼴을 손으로 만든다 — 이 가짜 DOM 은 cover_id.cjs 의 것과 달라 slides.js 출력을 그대로 넘기지 않는다.
 {
   const hasCoverID = n => [n, ...n.querySelectorAll("[id]")].some(e => e.attrs.id === "hyve-cover");
@@ -1886,14 +1843,8 @@ const nextShown = w => { const b = nextBoxOf(w), c = b && b.firstElementChild; r
   H.toggleGrid(false);
   ok("표지 id: 원본 장(보기 화면)에는 그대로", hasCoverID(pages[1]));
   H.stop();
-  const board = new El("div"); board.className = "page board";
-  const bh = board.appendChild(new El("header")); bh.className = "board-head"; bh.setAttribute("id", "hyve-cover");
-  board.appendChild(new El("div")).className = "page-body board-grid";
-  H.startBoard({ page: board, ratio: "16:9", onExit() {} });
-  ok("표지 id: 보드 발표 사본에 머리 id 가 남지 않고 원본 보드에는 그대로", !!rootOf(w).querySelector(".board-head") && !hasCoverID(rootOf(w)) && hasCoverID(board));
-  H.stop();
 }
-// ---- 15. 용어사전 밑줄(itda-hyve#1084, glossary.js termSpan 꼴): 일반 발표·청중 발표의 덱 사본·미리보기·썸네일·보드 사본에서 단추 의미(role·tabindex·aria·data-term)와
+// ---- 15. 용어사전 밑줄(itda-hyve#1084, glossary.js termSpan 꼴): 일반 발표·청중 발표의 덱 사본·미리보기·썸네일에서 단추 의미(role·tabindex·aria·data-term)와
 // .itda-term 을 벗기고 글자는 그대로, 원본 장에는 그대로 남는지 본다.
 {
   const ATTRS = ["role", "tabindex", "aria-haspopup", "aria-expanded", "data-term"];
@@ -1918,13 +1869,6 @@ const nextShown = w => { const b = nextBoxOf(w), c = b && b.firstElementChild; r
     ok(name + ": 원본 장(보기 화면)의 밑줄은 그대로", pages.every(pg => leftover(pg).length === 1 && pg.querySelector(".itda-term").attrs.role === "button"));
     H.stop();
   }
-  const w = world(), { H } = w;
-  const board = new El("div"); board.className = "page board";
-  board.appendChild(new El("div")).className = "page-body board-grid";
-  board.kids[0].appendChild(term());
-  H.startBoard({ page: board, ratio: "16:9", onExit() {} });
-  ok("용어: 보드 발표 사본에도 남지 않고 원본 보드는 그대로", leftover(rootOf(w)).length === 0 && words(rootOf(w).querySelector(".pr-deck")) === "스킬" && leftover(board).length === 1);
-  H.stop();
 }
 // 발표자 화면과 청중 화면의 끝난 획 SVG 경로가 같다 — 같은 relay 연산에서 같은 path d(펜·형광펜·필압·지우개·되돌리기·다시 실행·전부 지우기).
 // relay 는 앞 묶음의 Promise 가 풀린 뒤 다음을 보내므로 마이크로태스크를 돌린다(pump).
@@ -2321,7 +2265,7 @@ async function repeatCases(pump) {
 }
 
 // ---- 15. 누르기 규칙(present.js 머리 주석 「조작」 누르기·edgeAt·sideAt·zoomTarget): 무대 가장자리 = 이전·다음(크게 보기보다 먼저 — 열 링크 위만 빼고, 15b), 가운데는 링크·크게 보기
-// (본문 그림·분할 그림·배경 그림)·빈 곳 = 아무것도 아님, 오른쪽 단추 = 이전, 검은 화면 = 어디든 다음, 레이저 클릭도 같은 규칙, 보드 발표는 그대로
+// (본문 그림·분할 그림·배경 그림)·빈 곳 = 아무것도 아님, 오른쪽 단추 = 이전, 검은 화면 = 어디든 다음, 레이저 클릭도 같은 규칙
 {
   const w = world(), { P, H } = w, hits = [], opened = [];
   w.win.ItdaLightbox = { SEL: "img, table", create(root, o) {
@@ -2480,19 +2424,9 @@ async function repeatCases(pump) {
   tap(w, p0(), { clientX: 100 });
   ok("무대 기준: 무대 밖 x 100 은 가장자리가 아니다", P.idx === 0, P.idx);
   H.stop();
-  // 청중 열기·보드 발표에는 가장자리가 없다. 보드 발표 누르기는 그대로(그림 = 크게 보기, 그 밖 = 아무것도 아님)
+  // 청중 열기에는 가장자리가 없다
   open(w, { audience: true });
   ok("청중 열기: 가장자리 표시가 없다", rootOf(w).querySelectorAll(".pr-edge").length === 0);
-  H.stop();
-  const bp = slide([mk("p"), img()]); bp.classList.add("board");
-  H.startBoard({ page: bp, ratio: "16:9", onExit() {} });
-  const broot = rootOf(w), bpg = P.slides[0];
-  ok("보드 발표: 가장자리 표시가 없다", broot.querySelectorAll(".pr-edge").length === 0);
-  const n5 = hits.length;
-  tap(w, bpg.querySelector("p"), { clientX: 1200 });
-  ok("보드 발표: 오른쪽 끝 누르기도 아무것도 하지 않는다", P.on && P.board && !P.lightbox && hits.length === n5);
-  tap(w, bpg.querySelector("img"), { clientX: 1200 });
-  ok("보드 발표: 그림 누르기는 자리와 상관없이 크게 보기(그대로)", P.lightbox === "img" && hits.length === n5 + 1);
   H.stop();
 }
 
@@ -2635,7 +2569,7 @@ async function repeatCases(pump) {
 
 // ---- 16. 노트 표지 점(itda-doc#126 — present.js 머리 주석 「노트 표지 점」·paintHint): 지금 장에 노트가 있고 노트 칸이 닫혀 있을 때만 .on 이다.
 // 노트 없는 장·노트 열림·한눈에 보기·검은 화면·크게 보기에서는 숨고, 장 넘김(next·prev·jump·show·거꾸로 단계)을 따라간다. 점 누르기·Enter·Space 는
-// 노트를 열고(P.showNotes) 장을 넘기지 않으며 판서 획이 되지 않는다. 청중 열기·보드 발표에는 점이 없고, stop 뒤 남지 않는다.
+// 노트를 열고(P.showNotes) 장을 넘기지 않으며 판서 획이 되지 않는다. 청중 열기에는 점이 없고, stop 뒤 남지 않는다.
 // 판정은 클래스(.on)·aria-hidden·tabindex·P.showNotes·P.idx 다(CSS 모양·움직임은 TestPresentNoteHintCSS 가 규칙 글로 본다).
 {
   const w = world(), { P, H } = w;
@@ -2784,22 +2718,17 @@ async function repeatCases(pump) {
   const h3 = rootOf(w).querySelector(".pr-note-hint");
   ok("표지 점: 다시 열면 시작 장(노트 있음)에서 켜진다", h3 !== hint && h3.classList.contains("on") && !P.showNotes);
   H.stop();
-  // 청중 열기·보드 발표에는 점이 없다
+  // 청중 열기에는 점이 없다
   H.start({ pages: [slide([]), slide([])], notes: ["<p>영</p>", "<p>일</p>"], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
   ok("표지 점: 청중 열기에는 없다", !rootOf(w).querySelector(".pr-note-hint"));
   H.show({ i: 1 });
   ok("표지 점: 청중 열기에서 넘겨도 생기지 않는다", !rootOf(w).querySelector(".pr-note-hint"));
   H.stop();
-  H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
-  ok("표지 점: 보드 발표에는 없다", !rootOf(w).querySelector(".pr-note-hint"));
-  H.setBlack(true); H.setBlack(false);
-  ok("표지 점: 보드 발표의 검은 화면 켜고 끄기에도 생기지 않는다", !rootOf(w).querySelector(".pr-note-hint"));
-  H.stop();
 }
 
 // ---- 16b. 노트·목차 닫기 단추(itda-doc#159 — present.js 머리 주석 「닫기 단추」·closeBtn): 머리 끝의 × 는 setNotes(false)·setToc(false) 와 같다.
 // 누르기는 넘김(오른쪽 가장자리 자리여도)·판서 획·머리 끌기가 아니고, 포커스를 받지 않고 남기지도 않는다. 닫은 뒤 N·T 로 다시 연다.
-// 청중 열기·보드 발표에는 노트·목차가 없어 단추도 없다. 판정은 P.showNotes·P.showToc·뿌리 클래스·P.idx·획 수·끌기 리스너다.
+// 청중 열기에는 노트·목차가 없어 단추도 없다. 판정은 P.showNotes·P.showToc·뿌리 클래스·P.idx·획 수·끌기 리스너다.
 {
   const w = world(), { P, H } = w;
   const pages = [slide([]), slide([]), slide([])];
@@ -2889,12 +2818,9 @@ async function repeatCases(pump) {
   ok("닫기 단추: 목차를 닫아도 노트는 그대로", P.showNotes && !P.showToc);
   H.stop();
   ok("닫기 단추: stop 뒤 떨어진 단추 click 은 던지지 않는다", (() => { try { fire(nClose, "click", {}); fire(tClose, "click", {}); return true; } catch (e) { return false; } })());
-  // 청중 열기·보드 발표에는 노트·목차가 없어 닫기 단추도 없다
+  // 청중 열기에는 노트·목차가 없어 닫기 단추도 없다
   H.start({ pages: [slide([]), slide([])], notes: ["<p>영</p>", "<p>일</p>"], index: 0, ratio: "16:9", onExit() {}, audience: true, onState() {} });
   ok("닫기 단추: 청중 열기에는 노트·목차·닫기 단추가 없다", !rootOf(w).querySelector(".pr-close") && !rootOf(w).querySelector(".pr-notes") && !rootOf(w).querySelector(".pr-toc"));
-  H.stop();
-  H.startBoard({ page: slide([]), ratio: "16:9", onExit() {} });
-  ok("닫기 단추: 보드 발표에는 노트·목차·닫기 단추가 없다", !rootOf(w).querySelector(".pr-close") && !rootOf(w).querySelector(".pr-notes") && !rootOf(w).querySelector(".pr-toc"));
   H.stop();
 }
 

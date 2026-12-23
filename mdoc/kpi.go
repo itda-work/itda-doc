@@ -15,11 +15,10 @@ import (
 //   - 정의 목록이 없으면 바로 안의 첫 3열 표: 행마다 1열 = 이름, 2열 = 값, 3열 = 보조 글(머리 행은 자유 — 쓰지 않는다).
 //   - 둘 다 있으면 정의 목록이 KPI 이고 표는 그대로 뒤에 남는다(WarnKPIAmbiguous).
 //   - 둘 다 없으면 손대지 않는다 — 종전 그대로 <div class="kpi"> 다(회사 테마가 kpi 를 자기 어휘로 쓴 문서와 호환).
-//     보드 문서(dashboard:)에서만 WarnKPIEmpty 로 알린다.
 //
 // 마크업: <div class="kpi kpi-tiles"><dl><div class="kpi-item"><dt>이름</dt><dd>값</dd><dd class="kpi-up">▲ 보조 글</dd></div>…</dl></div>.
 // 보조 글이 ▲·+ 로 시작하면 kpi-up, ▼·−·- 로 시작하면 kpi-down 이다 — 기호는 글자로 남는다(색만으로 뜻을 전하지 않게).
-// kpi-tiles 는 게이트를 지났다는 표식이다 — 화면(web 의 slides.js SINGLE·dashboard.js·base.css)은 .kpi 가 아니라 이것만 보고
+// kpi-tiles 는 게이트를 지났다는 표식이다 — 화면(web 의 slides.js SINGLE·base.css)은 .kpi 가 아니라 이것만 보고
 // KPI 로 다룬다. 구조 없는 회사 어휘 .kpi 는 표식이 없어 종전 모양·나눔 그대로다.
 // 원문은 정의 목록·표 그대로라 다른 뷰어에서도 읽힌다.
 
@@ -67,8 +66,6 @@ func (st *state) kpi(c *Container) {
 		}
 	case tbl != nil:
 		st.kpiFromTable(tbl)
-	case st.meta.Dashboard != nil:
-		st.warn(line, WarnKPIEmpty, ":::kpi 안에 정의 목록이나 3열 표(이름 | 값 | 보조 글)가 없어 KPI 로 그리지 않음")
 	}
 }
 

@@ -2,11 +2,11 @@
 // 그 장의 쪽에만 --slide-body-scale 을 걸고, .fit 이면 한 장이 되는 가장 큰 배율을 고르는지 가짜 DOM 위 실제 build 를 node 로 돌려 본다.
 // 쪽 나눔 대역: 받은 흐름의 블록마다 data-u(배율 1 에서의 높이)를 더해 본문 배율 s(나눔 상자 target 에 걸린 --slide-body-scale, 없으면 문서 배율 0.9)를
 // 곱하고 쪽 본문 높이 CAP 으로 나눠 쪽 수를 정한다(실제 줄 바꿈·여백은 흉내 내지 않는다 — 실제 배치는 hyve selftest·브라우저로 본다).
-// 인자: slides.js·dashboard.js·incr.js 경로.
+// 인자: slides.js·incr.js 경로.
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
-const [slidesPath, boardPath, incrPath] = process.argv.slice(2);
+const [slidesPath, incrPath] = process.argv.slice(2);
 let cases = 0, failed = 0;
 function ok(name, cond, detail) {
   cases++;
@@ -142,7 +142,6 @@ const win = { document: doc };
 const ctx = { window: win, document: doc, performance, getComputedStyle: () => ({ fontSize: "16px" }) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(slidesPath, "utf8"), ctx);
-vm.runInContext(fs.readFileSync(boardPath, "utf8"), ctx);
 
 // ---- 쪽 나눔 대역. CAP 은 쪽 본문 높이(배율 1 의 data-u 단위). 쪽 수 = ceil(Σ data-u × s / CAP) — 첫 쪽에 흐름을 넣고 나머지 쪽은 빈 본문이다.
 // data-atomic 블록은 나눌 수 없는 블록이다(pager.js forceFit 흉내): 높이 × s 가 CAP 을 넘으면 한 쪽만 차지한 채 잘리고(overflow +1), 넘지 않으면 보통 블록처럼 센다.
