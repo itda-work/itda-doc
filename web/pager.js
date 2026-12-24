@@ -893,6 +893,24 @@
     for (const n of hosts) body.removeChild(n);
   }
 
+  // fitQueueWords 는 짧은 낱말을 지키는 표(table[data-words] — mdoc/tablewords.go 가 너비를 어림해 단다, 규칙은 base.css)를 첫 쪽 본문에 잠깐 넣어 재고,
+  // 지켜서 더 넓어지는 표는 넘치는 것이라 표시를 뗀다(낱말이 다시 어디서나 쪼개진다). 좁아진 글 열 때문에 한 쪽보다 높은 행이 생기는 표도 뗀다 — 그런
+  // 행은 잘린다(splitTable). 큰 표 글자·칸 여백의 테마, 좁은 다단·분할 패널 장은 어림으로 알 수 없다. 나눈 조각은 행이 줄 뿐이라 전체 표보다 넓어지지
+  // 않는다. offsetWidth·offsetHeight 는 배치 px 라 확대와 무관하다.
+  function fitQueueWords(queue) {
+    const hosts = queue.filter(n => n.hasAttribute("data-words") || n.querySelector("table[data-words]"));
+    if (!hosts.length) return;
+    for (const n of hosts) body.appendChild(n);
+    const tables = [...body.querySelectorAll("table[data-words]")].map(t => {
+      const head = t.querySelector("thead"), room = bodyHeight - (head ? head.offsetHeight : 0);
+      return { t, v: t.getAttribute("data-words"), kept: t.offsetWidth, tall: [...t.querySelectorAll("tr")].some(r => r.offsetHeight > room) };
+    });
+    for (const x of tables) x.t.removeAttribute("data-words");
+    for (const x of tables) x.over = x.kept > x.t.offsetWidth + 0.5; // 모두 떼고 한 번에 잰다 — 표마다 배치를 다시 하지 않게
+    for (const x of tables) if (!x.over && !x.tall) x.t.setAttribute("data-words", x.v);
+    for (const n of hosts) body.removeChild(n);
+  }
+
   // paginate 는 flow 의 블록을 target 안의 쪽 상자로 나눠 담는다. flow 는 비워진다. o.splitTallRows 가 참이면 한 쪽보다 높은 표 행을 칸 글 단위로
   // 나눈다(splitTable·splitRow — itda-hyve#795, 공유 PDF 의 노트·메모 쪽만 켠다). 없으면 그런 행은 잘린 채 담긴다(forceFit, overflow 에 센다).
   function paginate(flow, target, o) {
@@ -905,6 +923,7 @@
     newPage(false);
     fitQueueMath(queue);
     fitQueueCode(queue);
+    fitQueueWords(queue);
     let guard = 0;
     while (queue.length && guard++ < 200000) {
       const n = queue.shift();
