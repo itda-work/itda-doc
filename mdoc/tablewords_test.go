@@ -3,7 +3,10 @@ package mdoc
 import (
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -75,10 +78,20 @@ func TestTableWords(t *testing.T) {
 			[]string{"1", "개발", "홍길동", "연구소", "3월 2일", "4월 9일", "진행중", "높음", "1,200", longCell}), "l", nil},
 		// 넘치면 글 열의 낱말부터 푼다 — 그보다 넓은 합계 금액이 쪼개지지 않는다
 		{"글 열부터 푼다", tbl([]string{"지점", "1분기", "2분기", "3분기", "4분기", "합계", "설명"},
-			[]string{"서울점", "1,234,567", "2,345,678", "3,456,789", "4,567,890", "11,604,924", "이번 분기 세금계산서를 기준으로 다시 계산해 임원 회의 전에 공유하기로 했다."}), "l",
-			[]string{"room:이번 분기 세금계산서를 기준으로 다시 계산해 임원 회의 전에 공유하기로 했다."}},
+			[]string{"서울", "1,234,567", "2,345,678", "3,456,789", "4,567,890", "11,604,924", "개인정보보호책임자에게 알리고 다시 계산해 임원 회의 전에 공유하기로 했다."}), "l",
+			[]string{"room:개인정보보호책임자에게 알리고 다시 계산해 임원 회의 전에 공유하기로 했다."}},
 		// 짧은 열뿐이어서 넘치면 가장 넓은 열부터
-		{"가장 넓은 열을 푼다", tbl([]string{"가", "나", "다", "라", "마", "바", "사"}, []string{"1,234,567", "1,234,567", "11,604,924", "1,234,567", "1,234,567", "1,234,567", "1,234,567"}), "l", []string{"room:11,604,924"}},
+		{"가장 넓은 열을 푼다", tbl([]string{"가", "나", "다", "라", "마", "바", "사"}, []string{"1", "1,234,567", "11,604,924원", "1,234,567", "1,234,567", "1,234,567", "1,234,567"}), "l", []string{"room:11,604,924원"}},
+		// 일정표: 기간(긴 낱말)은 날짜 하나씩 두 줄에 들 너비(wordBreakMin)를 셈에 넣는다
+		{"네 열 일정표의 단계", tbl([]string{"번호", "내용", "상태", "기간"}, []string{"1", longCell, "진행중", "2027.1.4.(월)~2027.3.12.(금)"}), "m", []string{"2027.1.4.(월)~2027.3.12.(금)"}},
+		{"일정표의 기간", tbl([]string{"번호", "내용", "담당 부서", "상태", "기간"}, []string{"1", longCell, "문화관광과", "진행중", "2027.1.4.(월)~2027.3.12.(금)"}), "m", []string{"2027.1.4.(월)~2027.3.12.(금)"}},
+		{"담당자·예산까지 든 일정표", tbl([]string{"번호", "내용", "담당자", "예산", "상태", "기간"}, []string{"1", longCell, "김철수(팀장)", "12,000,000원", "진행중", "2027-04-05~2027-06-30"}), "l", []string{"2027-04-05~2027-06-30"}},
+		// 예산표: 푼 열도 wordRoomMin 을 차지하므로, 합계만 잘게 부수는 대신 필요한 만큼 앞 분기까지 푼다. 그래도 안 들어가면 그대로 둔다
+		{"예산표", tbl([]string{"사업명", "1분기", "2분기", "3분기", "4분기", "합계"}, []string{"서울점", "610,697,000원", "480,594,000원", "855,923,000원", "330,655,000원", "2,277,869,000원"}), "l",
+			[]string{"room:330,655,000원", "room:2,277,869,000원"}},
+		{"설명이 붙은 예산표", tbl([]string{"사업명", "1분기", "2분기", "3분기", "4분기", "합계", "설명"}, []string{"서울점", "610,697,000원", "480,594,000원", "855,923,000원", "330,655,000원", "2,277,869,000원", longCell}), "l",
+			[]string{"room:610,697,000원", "room:480,594,000원", "room:855,923,000원", "room:330,655,000원", "room:2,277,869,000원"}},
+		{"푼 너비로도 안 들어가는 예산표", wide(8, "2,277,869,000원"), "", nil},
 		{"열이 아주 많으면 그대로 둔다", wide(14, "123,456"), "", nil},
 		{"열이 많아도 짧으면 지킨다", wide(12, "1"), "l", nil},
 		// 다단 칸 안은 제 몫으로 본다 — 두 단의 5열 표는 짧은 낱말이 남고, 네 단이면 자리가 없다
@@ -109,18 +122,18 @@ func uniq(s []string) (out []string) {
 
 // 짧은 열을 지키느라 글 열이 너무 좁아지면(가장 긴 칸이 wordTextLines 줄을 넘으면) 짧은 열을 푼다 — 칸이 한 쪽보다 길어지지 않게.
 func TestTableWordsKeepsTextRoom(t *testing.T) {
-	head := []string{"번호", "구분", "담당자", "부서명", "시작일", "종료일", "상태", "우선도", "예산", "내용"}
-	row := []string{"1", "개발", "홍길동", "연구소", "3월 2일", "4월 9일", "진행중", "높음", "1,200", ""}
+	head := []string{"번호", "구분", "담당자", "부서명", "시작일", "종료일", "상태", "예산", "내용"}
+	row := []string{"1", "개발", "김철수(팀장)", "연구소", "3월 2일", "4월 9일", "진행중", "12,000,000원", ""}
 	marks := func(n int) (string, int) {
-		row[9] = strings.Repeat(longCell+" ", n)
+		row[8] = strings.Repeat(longCell+" ", n)
 		size, broken, _ := wordMarks(t, tbl(head, row))
 		return size, len(broken)
 	}
 	if size, n := marks(1); size != "l" || n != 0 {
 		t.Errorf("한 번: data-words %q, 푼 칸 %d — 모두 지켜야 한다", size, n)
 	}
-	if size, n := marks(4); size != "l" || n < 2 {
-		t.Errorf("네 번: data-words %q, 푼 칸 %d — 글 열 자리를 내느라 짧은 칸을 풀어야 한다", size, n)
+	if size, n := marks(3); size != "l" || n != 1 {
+		t.Errorf("세 번: data-words %q, 푼 칸 %d — 글 열 자리를 내느라 가장 넓은 예산 칸을 풀어야 한다", size, n)
 	}
 	if size, _ := marks(8); size != "" {
 		t.Errorf("여덟 번: data-words %q — 글 열이 폭을 다 쓰면 표시하지 않는다", size)
@@ -178,5 +191,35 @@ func TestTableWordsCodeWidth(t *testing.T) {
 	}
 	if got, want := st("`가나`"), 2*runeEm('가')+wordCodePad; math.Abs(got-want) > 1e-9 {
 		t.Errorf("한글 코드 너비 %v, 기대 %v", got, want)
+	}
+}
+
+// 쪼개도 되는 칸의 최소 너비는 어림(wordBreakMin·wordRoomMin)과 base.css 의 min-width 가 같다 — 어긋나면 어림이 들어간다고 본 표가 이어보기에서 넘치거나,
+// 칸이 어림보다 눌려 날짜 범위·합계가 잘게 부서진다. 쪽·이어보기 두 단계(33em·50em)의 세 자리에 짝으로 있다.
+func TestTableWordsMinMatchesCSS(t *testing.T) {
+	path, err := filepath.Abs(filepath.Join("..", "web", "base.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p, ok := overlayReplace(t)[path]; ok {
+		path = p
+	}
+	css, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]float64{`[data-word-break]`: wordBreakMin, `[data-word-break="room"]`: wordRoomMin} {
+		ms := regexp.MustCompile(regexp.QuoteMeta(name)+`\) \{ min-width: ([\d.]+)em; \}`).FindAllSubmatch(css, -1)
+		if len(ms) != 3 {
+			t.Errorf("base.css 의 %s 최소 너비 규칙이 %d 곳 — 3곳이어야 한다", name, len(ms))
+		}
+		for _, m := range ms {
+			if got, _ := strconv.ParseFloat(string(m[1]), 64); got != want {
+				t.Errorf("base.css 의 %s 최소 너비 %vem ≠ 어림 %vem", name, got, want)
+			}
+		}
+	}
+	if wordRoomMin*2 < wordKeepMax {
+		t.Errorf("푼 칸의 최소 너비 %vem 의 두 줄에 지킬 낱말의 상한 %vem 이 들지 않는다", wordRoomMin, wordKeepMax)
 	}
 }

@@ -738,18 +738,23 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
    고른다 — s 는 늘, m 은 33em, l 은 50em 부터(em 은 본문 글자. 단계 상한 30·45em(표 글자) ÷ 본문 몫 0.85 ÷ 글자 비 약 1.1 에 칸 여백이 넓은 테마의
    몫을 더했다). 글자가 큰 contrast 는 가장 넓을 때도 47.2em(756px)이라 따로 받는다 — 칸 여백이 좁아 들어간다. 여러 낱말이 든 짧은 칸
    (data-word-nowrap="line")은 단계에 셈하지 않은 자리를 쓰므로 s·m 표에서도 l 과 같은 너비부터 지킨다.
+   쪼개도 되는 칸의 최소 너비는 긴 낱말 칸 8em, 자리 때문에 푼 칸(값 room) 5em — 낱말이 두 줄에 들 너비다(mdoc 의 wordBreakMin·wordRoomMin 과 같은 값.
+   더 좁으면 이웃 짧은 열에 눌려 날짜 범위·합계 금액이 표시가 없을 때보다 잘게 부서진다).
    쪽 상자 너비를 모르는 엔진의 이어보기는 s 만 지킨다. 선택자 전체가 :where 라 특이도 0 — 테마의 th·td 규칙이 이긴다 */
 :where(.page-body:not(.flow-view) table[data-words] :is(th, td):not([data-word-break]), .page-body table[data-words="s"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
-:where(.page-body:not(.flow-view) table[data-words] [data-word-break], .page-body table[data-words="s"] [data-word-break]) { min-width: 2em; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-break], .page-body table[data-words="s"] [data-word-break]) { min-width: 8em; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-break="room"], .page-body table[data-words="s"] [data-word-break="room"]) { min-width: 5em; }
 :where(.page-body:not(.flow-view) table[data-words] [data-word-nowrap]:not([data-word-break]), .page-body table[data-words="s"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
 @container (min-width: 33em) {
   :where(.page-body.flow-view table[data-words="m"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
-  :where(.page-body.flow-view table[data-words="m"] [data-word-break]) { min-width: 2em; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-break]) { min-width: 8em; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-break="room"]) { min-width: 5em; }
   :where(.page-body.flow-view table[data-words="m"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
 }
 @container (min-width: 50em) or ((min-width: 47em) and (min-width: 740px)) {
   :where(.page-body.flow-view table[data-words="l"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
-  :where(.page-body.flow-view table[data-words="l"] [data-word-break]) { min-width: 2em; }
+  :where(.page-body.flow-view table[data-words="l"] [data-word-break]) { min-width: 8em; }
+  :where(.page-body.flow-view table[data-words="l"] [data-word-break="room"]) { min-width: 5em; }
   :where(.page-body.flow-view table[data-words] [data-word-nowrap]:not([data-word-break])) { white-space: nowrap; }
 }
 .page-body :is(th, td)[data-word-break] { box-sizing: content-box; } /* 창 틀의 * { box-sizing: border-box } 아래에서는 칸 여백이 최소 너비를 다 먹는다 */

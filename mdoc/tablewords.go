@@ -32,8 +32,10 @@ const (
 	// wordKeepMax 는 지킬 낱말의 상한이다. A4 본문의 표 너비(내장 테마 44~54em)의 약 1/5 로, 한글 11자(「개인정보보호책임자」 9자)·날짜 「2026-12-24(목)」·
 	// 금액 「11,604,924원」·전화번호·영문 18자 안팎이 안에 들고 URL·전자우편·파일 경로는 밖이다.
 	wordKeepMax = 10.0
-	// wordBreakMin 은 쪼개도 되는 칸의 최소 너비다(base.css 의 min-width: 2em 과 같은 값) — 한 글자 폭까지 눌리지 않게.
-	wordBreakMin = 2.0
+	// wordBreakMin·wordRoomMin 은 쪼개도 되는 칸의 최소 너비다(긴 낱말 칸·자리 때문에 푼 칸 — base.css 의 min-width 와 같은 값). 이웃 짧은 열을 지키느라
+	// 이 칸이 표시가 없을 때보다 더 잘게 쪼개지지 않게, 낱말이 두 줄에 들 너비로 둔다: 날짜 범위 「2027.1.4.(월)~2027.3.12.(금)」 은 「~」 앞뒤가 8em 안이고,
+	// 푼 칸의 낱말은 wordKeepMax 안이라 그 절반이다. 2em 일 때는 3줄이던 날짜 범위가 9줄이 됐다(WebKit 실측).
+	wordBreakMin, wordRoomMin = 8.0, wordKeepMax / 2
 	// wordTextLong 보다 긴 글(두 줄은 될 글)이 있는 열은 글 열이다. 남는 너비가 글 길이대로 가므로 낱말을 먼저 풀되, 짧은 열을 지키느라 세로로 길어져
 	// 한 쪽을 넘지 않게 가장 긴 칸이 wordTextLines 줄(A4 한 쪽은 약 50줄)에 들 너비와 wordTextMin 을 남긴다.
 	wordTextLong, wordTextLines, wordTextMin = 20.0, 20.0, 4.0
@@ -70,7 +72,8 @@ func (c *wordCol) top() float64 {
 }
 
 // tableWords 는 표 하나에 위 표시를 단다. 상한을 넘는 낱말이 있는 칸은 쪼개도 되는 칸으로 두고, 열 최소 너비의 합이 놓인 자리를 넘으면 글 열부터, 그다음
-// 가장 넓은 열부터(같으면 뒤 열부터) 그 열에서 가장 넓은 칸을 풀어 들어갈 때까지 줄인다. 다 풀어도 안 들어가면(열이 아주 많은 표) 아무것도 달지 않는다.
+// 가장 넓은 열부터(같으면 뒤 열부터) 그 열에서 가장 넓은 칸을 풀어 들어갈 때까지 줄인다. 푼 열도 wordRoomMin 은 차지한다. 다 풀어도 안 들어가면(열이 아주 많은
+// 표, 긴 낱말 열이 여럿인 표) 아무것도 달지 않는다 — 표시가 없으면 화면이 글 길이대로 나누므로 어느 칸도 전보다 잘게 부서지지 않는다.
 // 남는 자리는 여러 낱말이 든 짧은 칸을 한 줄로 두는 데 쓴다. 단계(s·m·l)는 그 전에 정한다 — 단계가 올라가면 좁은 이어보기에서 짧은 낱말까지 잃는다.
 func (st *state) tableWords(t *extast.Table) {
 	cols := make([]wordCol, len(t.Alignments))
@@ -102,7 +105,7 @@ func (st *state) tableWords(t *extast.Table) {
 		for i := range cols {
 			c := &cols[i]
 			need += max(c.top(), c.floor) + wordCellPad
-			if c.top() > max(c.floor, wordBreakMin) && (next == nil || c.long && !next.long || c.long == next.long && c.top() >= next.top()) {
+			if c.top() > max(c.floor, wordRoomMin) && (next == nil || c.long && !next.long || c.long == next.long && c.top() >= next.top()) {
 				next = c
 			}
 		}
@@ -115,7 +118,7 @@ func (st *state) tableWords(t *extast.Table) {
 		for top := next.top(); len(next.cells) > 0 && next.top() == top; next.cells = next.cells[1:] {
 			freed = append(freed, next.cells[0])
 		}
-		next.floor = max(next.floor, wordBreakMin)
+		next.floor = max(next.floor, wordRoomMin)
 	}
 	size := "l"
 	switch full := need * wordRoom / room; { // 다단 칸 안의 표는 본문 폭으로 고쳐 단계를 정한다
