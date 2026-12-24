@@ -443,6 +443,25 @@ func TestPresentCountersCSS(t *testing.T) {
 	}
 }
 
+// 이어보기의 그림·표 번호: 쪽 상자(.page.page-flow)의 container-type 이 스타일을 가둬 .pages 의 카운터가 닿지 않으므로 본문이 같은 이름들을 다시 연다 —
+// .pages 에 카운터를 더하고 여기를 잊으면 이어보기에서만 그 번호가 캡션마다 1 이 된다.
+func TestFlowCountersCSS(t *testing.T) {
+	css, err := os.ReadFile(askSource(t, "base.css"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := func(selector string) string {
+		m := regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(selector) + ` \{(?:[^}]*;)? counter-reset: ([^;}]+);`).FindSubmatch(css)
+		if m == nil {
+			t.Fatalf("base.css 의 %s 에 counter-reset 이 없다", selector)
+		}
+		return string(m[1])
+	}
+	if pages, flow := names(".pages"), names(".page.page-flow > .page-body"); flow != pages {
+		t.Errorf("이어보기 본문의 카운터 %q ≠ .pages 의 카운터 %q", flow, pages)
+	}
+}
+
 // 겹침 층([data-pr-overlay] — present.js 머리 주석 「호스트 계약」)의 CSS: body.presenting 숨김에서 빠지고 #present(z-index 100) 위에 놓이며,
 // 가림 클래스(pr-overlay-hidden — present.js syncOverlay) 동안 층과 그 자손이 모두 가려지고(display 는 바꾸지 않는다), #present 의 커서 숨김을 물려받지 않는다. 가짜 DOM 은 CSS 를 그리지 않아 규칙 글을 본다.
 func TestPresentOverlayCSS(t *testing.T) {

@@ -144,6 +144,7 @@ func (st *state) transform(doc *ast.Document) {
 			if line := st.tableLine(t); line > 0 {
 				t.SetAttributeString("data-table-line", []byte(strconv.Itoa(line)))
 			}
+			st.tableWords(t) // 짧은 낱말을 쪼개지 않을 표·칸 표시(tablewords.go) — 칸 글이 다 정해진 뒤
 			return ast.WalkSkipChildren, nil
 		}
 		return ast.WalkContinue, nil

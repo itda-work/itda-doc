@@ -893,6 +893,39 @@
     for (const n of hosts) body.removeChild(n);
   }
 
+  // fitQueueWords 는 짧은 낱말을 지키는 표(table[data-words] — mdoc/tablewords.go 가 너비를 어림해 단다, 규칙은 base.css)를 첫 쪽 본문에 잠깐 넣어 재고,
+  // 지켜서 넘치는 표(표시가 없을 때보다 넓어지는 표)와 좁아진 글 열 때문에 한 쪽보다 높은 행이 생기는 표(그런 행은 잘린다 — splitTable)를 한 단계씩 물린다:
+  // 렌더가 자리 때문에 푼 칸(data-word-break="room")까지 지킴 → 렌더의 어림대로 → 줄바꿈 금지(data-word-nowrap)를 뗌 → 표시를 뗌(낱말이 어디서나 쪼개진다).
+  // 큰 표 글자·칸 여백의 테마, 좁은 다단·분할 패널 장은 어림으로 알 수 없다. 어림이 푼 칸은 글 열에 자리를 내주려던 것일 수도 있어, 되살릴 때는 행이 쪽의
+  // 0.4(20줄 안팎 — tablewords.go wordTextLines) 안일 때만이다. 단계마다 남은 표를 모두 바꾼 뒤 한 번에 잰다 — 표마다 배치를 다시 하지 않게. 나눈 조각은
+  // 행이 줄 뿐이라 전체 표보다 넓어지지 않는다. offsetWidth·offsetHeight 는 배치 px 라 확대와 무관하다.
+  function fitQueueWords(queue) {
+    const hosts = queue.filter(n => n.hasAttribute("data-words") || n.querySelector("table[data-words]"));
+    if (!hosts.length) return;
+    for (const n of hosts) body.appendChild(n);
+    let left = [...body.querySelectorAll("table[data-words]")].map(t => {
+      const freed = [...t.querySelectorAll('[data-word-break="room"]')], nowrap = [...t.querySelectorAll("[data-word-nowrap]")];
+      const x = { t, words: t.getAttribute("data-words"), share: freed.length ? 0.4 : 1, back: [] };
+      if (freed.length) x.back.push(() => { x.share = 1; for (const c of freed) c.setAttribute("data-word-break", "room"); });
+      if (nowrap.length) x.back.push(() => { for (const c of nowrap) c.removeAttribute("data-word-nowrap"); });
+      for (const c of freed) c.removeAttribute("data-word-break");
+      t.removeAttribute("data-words");
+      return x;
+    });
+    for (const x of left) x.width = x.t.offsetWidth;
+    while (left.length) {
+      for (const x of left) x.t.setAttribute("data-words", x.words);
+      left = left.filter(x => {
+        const head = x.t.querySelector("thead"), room = (bodyHeight - (head ? head.offsetHeight : 0)) * x.share;
+        return x.t.offsetWidth > x.width + 0.5 || [...x.t.querySelectorAll("tr")].some(r => r.offsetHeight > room);
+      });
+      for (const x of left) x.t.removeAttribute("data-words");
+      left = left.filter(x => x.back.length);
+      for (const x of left) x.back.shift()();
+    }
+    for (const n of hosts) body.removeChild(n);
+  }
+
   // paginate 는 flow 의 블록을 target 안의 쪽 상자로 나눠 담는다. flow 는 비워진다. o.splitTallRows 가 참이면 한 쪽보다 높은 표 행을 칸 글 단위로
   // 나눈다(splitTable·splitRow — itda-hyve#795, 공유 PDF 의 노트·메모 쪽만 켠다). 없으면 그런 행은 잘린 채 담긴다(forceFit, overflow 에 센다).
   function paginate(flow, target, o) {
@@ -905,6 +938,7 @@
     newPage(false);
     fitQueueMath(queue);
     fitQueueCode(queue);
+    fitQueueWords(queue);
     let guard = 0;
     while (queue.length && guard++ < 200000) {
       const n = queue.shift();
