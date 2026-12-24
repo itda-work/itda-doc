@@ -2,6 +2,7 @@ package mdoc
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"testing"
@@ -11,17 +12,24 @@ import (
 
 const longCell = "이번 분기 매출 집계 기준을 출고일에서 세금계산서 발행일로 바꾸고 다시 계산해 임원 회의 전에 공유하기로 했다."
 
-// wordMarks 는 첫 표의 data-words 값과 쪼개도 되는 칸(data-word-break)의 글이다.
-func wordMarks(t *testing.T, src string) (size string, broken []string) {
+// wordMarks 는 첫 표의 data-words 값과, 쪼개도 되는 칸(data-word-break)·줄을 바꾸지 않을 칸(data-word-nowrap)의 글이다. 표시에 값이 있으면 「값:」 을 앞에 붙인다.
+func wordMarks(t *testing.T, src string) (size string, broken, nowrap []string) {
 	t.Helper()
 	html := render(t, src).HTML
 	if m := regexp.MustCompile(`<table[^>]*? data-words="([^"]*)"`).FindStringSubmatch(html); m != nil {
 		size = m[1]
 	}
-	for _, m := range regexp.MustCompile(`(?s)<t[hd][^>]*? data-word-break=""[^>]*>(.*?)</t[hd]>`).FindAllStringSubmatch(html, -1) {
-		broken = append(broken, regexp.MustCompile(`<[^>]*>`).ReplaceAllString(m[1], ""))
+	marked := func(name string) (out []string) {
+		for _, m := range regexp.MustCompile(`(?s)<t[hd][^>]*? `+name+`="([^"]*)"[^>]*>(.*?)</t[hd]>`).FindAllStringSubmatch(html, -1) {
+			v := regexp.MustCompile(`<[^>]*>`).ReplaceAllString(m[2], "")
+			if m[1] != "" {
+				v = m[1] + ":" + v
+			}
+			out = append(out, v)
+		}
+		return out
 	}
-	return size, broken
+	return size, marked("data-word-break"), marked("data-word-nowrap")
 }
 
 // tbl 은 머리와 행들로 파이프 표를 만든다.
@@ -68,9 +76,9 @@ func TestTableWords(t *testing.T) {
 		// 넘치면 글 열의 낱말부터 푼다 — 그보다 넓은 합계 금액이 쪼개지지 않는다
 		{"글 열부터 푼다", tbl([]string{"지점", "1분기", "2분기", "3분기", "4분기", "합계", "설명"},
 			[]string{"서울점", "1,234,567", "2,345,678", "3,456,789", "4,567,890", "11,604,924", "이번 분기 세금계산서를 기준으로 다시 계산해 임원 회의 전에 공유하기로 했다."}), "l",
-			[]string{"이번 분기 세금계산서를 기준으로 다시 계산해 임원 회의 전에 공유하기로 했다."}},
+			[]string{"room:이번 분기 세금계산서를 기준으로 다시 계산해 임원 회의 전에 공유하기로 했다."}},
 		// 짧은 열뿐이어서 넘치면 가장 넓은 열부터
-		{"가장 넓은 열을 푼다", tbl([]string{"가", "나", "다", "라", "마", "바", "사"}, []string{"1,234,567", "1,234,567", "11,604,924", "1,234,567", "1,234,567", "1,234,567", "1,234,567"}), "l", []string{"11,604,924"}},
+		{"가장 넓은 열을 푼다", tbl([]string{"가", "나", "다", "라", "마", "바", "사"}, []string{"1,234,567", "1,234,567", "11,604,924", "1,234,567", "1,234,567", "1,234,567", "1,234,567"}), "l", []string{"room:11,604,924"}},
 		{"열이 아주 많으면 그대로 둔다", wide(14, "123,456"), "", nil},
 		{"열이 많아도 짧으면 지킨다", wide(12, "1"), "l", nil},
 		// 다단 칸 안은 제 몫으로 본다 — 두 단의 5열 표는 짧은 낱말이 남고, 네 단이면 자리가 없다
@@ -81,7 +89,7 @@ func TestTableWords(t *testing.T) {
 		{"단 너비 80%", "::::columns\n:::column{width=80%}\n" + five + ":::\n:::column\n가\n:::\n::::\n", "m", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			size, broken := wordMarks(t, c.src)
+			size, broken, _ := wordMarks(t, c.src)
 			if size != c.size || strings.Join(uniq(broken), "|") != strings.Join(c.broken, "|") {
 				t.Errorf("data-words %q(기대 %q), 쪼개는 칸 %q(기대 %q)", size, c.size, broken, c.broken)
 			}
@@ -105,7 +113,7 @@ func TestTableWordsKeepsTextRoom(t *testing.T) {
 	row := []string{"1", "개발", "홍길동", "연구소", "3월 2일", "4월 9일", "진행중", "높음", "1,200", ""}
 	marks := func(n int) (string, int) {
 		row[9] = strings.Repeat(longCell+" ", n)
-		size, broken := wordMarks(t, tbl(head, row))
+		size, broken, _ := wordMarks(t, tbl(head, row))
 		return size, len(broken)
 	}
 	if size, n := marks(1); size != "l" || n != 0 {
@@ -116,5 +124,59 @@ func TestTableWordsKeepsTextRoom(t *testing.T) {
 	}
 	if size, _ := marks(8); size != "" {
 		t.Errorf("여덟 번: data-words %q — 글 열이 폭을 다 쓰면 표시하지 않는다", size)
+	}
+}
+
+// 줄을 바꾸지 않을 칸: 지키는 칸 가운데 낱말 안에 WebKit 이 줄을 바꾸는 자리(쉼표·괄호·가운뎃점·빗금)가 있는 칸만, 줄마다 한 낱말이면 늘, 여러 낱말이 든
+// 짧은 칸은 자리가 남을 때(값 line) 단다. 안쪽 링크·강조·코드는 글만 본다.
+func TestTableWordsNowrap(t *testing.T) {
+	money := []string{"1,234,567원", "2,345,678원", "3,456,789원"}
+	for _, c := range []struct {
+		name, src, size string
+		nowrap          []string
+	}{
+		{"금액·날짜·이름", tbl([]string{"구분", "예산", "기한", "책임자", "내용"}, []string{"개발", "12,000,000원", "2026-12-24(목)", "김철수(팀장)", longCell}), "l",
+			[]string{"12,000,000원", "2026-12-24(목)", "김철수(팀장)"}},
+		{"빗금·가운뎃점", tbl([]string{"지점", "조직", "주기"}, []string{"서울/부산", "연구·개발", "1/4분기"}), "s", []string{"서울/부산", "연구·개발", "1/4분기"}},
+		// 낱말 안에 문장부호가 없으면(끝에만 있어도) 달지 않는다 — 공백에서만 줄이 바뀐다
+		{"막을 까닭이 없는 칸", tbl([]string{"구분", "이름", "상태"}, []string{"3월 2일", "홍길동, 김영희", "완료."}), "s", nil},
+		{"긴 글 칸", tbl([]string{"구분", "내용"}, []string{"개발", longCell + "(끝)"}), "s", nil},
+		{"긴 낱말 칸", tbl([]string{"구분", "주소"}, []string{"개발", "https://www.example.com/very/long/path"}), "s", nil},
+		{"링크·강조·코드", tbl([]string{"가", "나", "다", "라"}, []string{"**12,000**원", "[서울/부산](https://example.com)", "*김철수(팀장)*", "`a,b`"}), "m",
+			[]string{"12,000원", "서울/부산", "김철수(팀장)", "a,b"}},
+		{"<br> 로 나눈 줄마다 한 낱말", tbl([]string{"참석자", "값"}, []string{"김철수(팀장)<br>이영희(과장)", "1"}), "s", []string{"김철수(팀장)이영희(과장)"}},
+		{"그림이 든 칸", tbl([]string{"화면", "값"}, []string{"![](a.png)12,000원", "1"}), "s", nil},
+		// 한 줄로 두면 19em 을 넘지만 단계는 s 그대로다 — 좁은 이어보기에서 짧은 낱말까지 잃지 않게
+		{"여러 낱말이 든 짧은 칸", tbl([]string{"예산", "기한", "내용"}, []string{"약 3,000원", "12월 24일(목)", longCell}), "s", []string{"line:약 3,000원", "line:12월 24일(목)"}},
+		{"여러 낱말이 든 긴 칸", tbl([]string{"참석자", "값"}, []string{"김철수(팀장), 이영희(과장)", "1"}), "s", nil},
+		{"글 열의 여러 낱말 칸", tbl([]string{"구분", "내용"}, []string{"개발", longCell}, []string{"운영", "약 3,000원"}), "s", nil}, // 글 열은 남는 너비를 받으니 자리를 따로 잡지 않는다
+		// 본문 폭에 자리가 없으면 여러 낱말 칸은 그대로 두고 한 낱말 칸만 지킨다
+		{"자리가 없는 여러 낱말 칸", tbl(append([]string{"가", "나", "다", "예산"}, "설명"), append(money, "예산 12,000,000원", strings.Repeat(longCell+" ", 5))), "l", money},
+		// 자리 때문에 푼 칸에도 단다 — 쪽 나눔기가 되살리면 쓴다(base.css 는 data-word-break 가 있으면 쓰지 않는다)
+		{"자리 때문에 푼 칸", tbl([]string{"가", "나", "다", "라", "마", "바"}, append(money, "11,604,924원", "4,567,890원", "5,678,901원")), "l",
+			append(money, "11,604,924원", "4,567,890원", "5,678,901원")},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			size, _, nowrap := wordMarks(t, c.src)
+			if size != c.size || strings.Join(nowrap, "|") != strings.Join(c.nowrap, "|") {
+				t.Errorf("data-words %q(기대 %q), 줄을 바꾸지 않는 칸 %q(기대 %q)", size, c.size, nowrap, c.nowrap)
+			}
+		})
+	}
+}
+
+// 코드는 고정폭 글자와 상자 여백으로 잰다 — 「GET/POST」 같은 코드 열이 많은 표가 이어보기에서 본문보다 넓어지지 않게.
+func TestTableWordsCodeWidth(t *testing.T) {
+	st := func(src string) float64 {
+		s := newState([]byte(src), Meta{}, Options{})
+		doc, _ := s.parseGuarded([]byte(src))
+		x, _ := s.cellWidths(doc.FirstChild())
+		return x.word
+	}
+	if got, want := st("`iiWW`"), 4*wordCodeEm+wordCodePad; math.Abs(got-want) > 1e-9 {
+		t.Errorf("코드 너비 %v, 기대 %v", got, want)
+	}
+	if got, want := st("`가나`"), 2*runeEm('가')+wordCodePad; math.Abs(got-want) > 1e-9 {
+		t.Errorf("한글 코드 너비 %v, 기대 %v", got, want)
 	}
 }

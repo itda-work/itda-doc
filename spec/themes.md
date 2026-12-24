@@ -375,8 +375,8 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 할 일 표 머리·단계 번호 원의 글자는 `--accent-ink` on `--accent` 다 — 글자 대비(4.5:1)는 테마의 몫이다(base.css 는 계산하지 않는다).
 할 일 표 머리 칸 안(결재란 머리 제외) 링크·각주 번호·가리킴·`del` 은 머리 글자색, `kbd` 테두리는 글자색, `code` 는 투명 바탕에 글자색 안쪽 테두리, `mark` 안은 `--ink` 다(`base.css` 의 `.actions th` 규칙이 `--link`·`--link-hover-*`·`--mark-ink`·`--del-ink`·`--kbd-line`·`--head-code-*` 를 정한다) — 테마는 `.actions th` 에서 같은 토큰을, 또는 제 `.page-body mark` 같은 규칙으로 덮는다.
 
-**표의 짧은 낱말**: 낱말을 쪼개지 않아도 들어갈 것으로 어림한 표에 `table[data-words="s|m|l"]`(필요한 너비의 단계), 그 안에서 쪼개도 되는 칸에 `data-word-break` 가 붙고(`mdoc/tablewords.go`), `base.css` 가 앞의 칸은 `overflow-wrap: break-word`, 뒤의 칸은 `min-width: 2em` 으로 그린다. 두 규칙 모두 특이도 0 이라 테마의 `th`·`td` 규칙이 이긴다.
-쪽·슬라이드에서는 쪽 나눔기가 테마의 글자 크기·칸 여백까지 든 실제 너비를 재어 넘치는 표의 `data-words` 를 뗀다(`web/pager.js` `fitQueueWords`). 이어보기와 스크립트 없는 HTML 은 내장 테마의 표 글자·칸 여백(1.2~1.8em)에 맞춘 어림뿐이라, `--table-size`·`--table-cell-pad` 를 더 크게 잡은 테마에서는 열이 많은 표가 본문보다 넓어질 수 있다 — 그때는 테마에서 `td, th { overflow-wrap: anywhere; min-width: 0; }` 로 끈다.
+**표의 짧은 낱말**: 낱말을 쪼개지 않아도 들어갈 것으로 어림한 표에 `table[data-words="s|m|l"]`(필요한 너비의 단계), 그 안에서 쪼개도 되는 칸에 `data-word-break`(값 `room` 은 자리가 모자랄 것 같아 푼 칸), 줄을 바꾸지 않을 칸에 `data-word-nowrap`(값 `line` 은 여러 낱말이 든 짧은 칸)이 붙고(`mdoc/tablewords.go`), `base.css` 가 지키는 칸은 `overflow-wrap: break-word`, 쪼개도 되는 칸은 `min-width: 2em`, 줄을 바꾸지 않을 칸은 `white-space: nowrap` 으로 그린다. 모두 특이도 0 이라 테마의 `th`·`td` 규칙이 이긴다.
+쪽·슬라이드에서는 쪽 나눔기가 테마의 글자 크기·칸 여백까지 든 실제 너비를 재어, 자리가 있으면 `room` 칸도 지키고 넘치는 표는 `data-word-nowrap`, 그래도 넘치면 `data-words` 를 뗀다(`web/pager.js` `fitQueueWords`). 이어보기와 스크립트 없는 HTML 은 내장 테마의 표 글자·칸 여백(1.2~1.8em)에 맞춘 어림뿐이라, `--table-size`·`--table-cell-pad` 를 더 크게 잡은 테마에서는 열이 많은 표가 본문보다 넓어질 수 있다 — 그때는 테마에서 `td, th { overflow-wrap: anywhere; min-width: 0; white-space: normal; }` 로 끈다.
 
 **자기 어휘**: 모르는 이름도 `<div class="이름">` 으로 나간다. 테마가 클래스에 모양을 주면 그 테마의 어휘가 된다.
 다른 테마에서는 보통 문단으로 보이므로 뜻이 깨지지 않는다. 예(견본 `acme`):

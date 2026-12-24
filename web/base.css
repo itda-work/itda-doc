@@ -732,20 +732,25 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page-body table.cont { border-top: var(--table-top-rule); }
 .page-body tfoot td { font-weight: 600; }
 /* 짧은 낱말 지키기: 쪽의 overflow-wrap: anywhere 는 칸의 최소 너비를 한 글자로 만들어, 긴 글 열 옆의 「담당자」 가 한 글자씩 세로로 쪼개졌다.
-   mdoc 이 낱말을 쪼개지 않아도 들어가는 표에 data-words 를(값은 필요한 너비의 단계), 그 안에서 쪼개도 되는 칸(긴 URL 등)에 data-word-break 를
-   단다(mdoc/tablewords.go). 표시 없는 표는 anywhere 그대로다. 쪽·슬라이드는 pager.js fitQueueWords 가 재어 넘치는 표의 표시를 떼고, 이어보기·
-   내보낸 HTML 은 쪽 상자 너비로 고른다 — s 는 늘, m 은 33em, l 은 50em 부터(em 은 본문 글자. 단계 상한 30·45em(표 글자) ÷ 본문 몫 0.85 ÷ 글자 비
-   약 1.1 에 칸 여백이 넓은 테마의 몫을 더했다). 글자가 큰 contrast 는 가장 넓을 때도 47.2em(756px)이라 따로 받는다 — 칸 여백이 좁아 들어간다.
+   mdoc 이 낱말을 쪼개지 않아도 들어가는 표에 data-words 를(값은 필요한 너비의 단계), 그 안에서 쪼개도 되는 칸(긴 URL 등)에 data-word-break 를, 줄을
+   바꾸지 않을 칸에 data-word-nowrap 을 단다(mdoc/tablewords.go — WebKit 은 한글이 섞인 「12,000,000원」 을 keep-all 이어도 쉼표 뒤에서 나눈다).
+   표시 없는 표는 anywhere 그대로다. 쪽·슬라이드는 pager.js fitQueueWords 가 재어 넘치는 표의 표시를 떼고, 이어보기·내보낸 HTML 은 쪽 상자 너비로
+   고른다 — s 는 늘, m 은 33em, l 은 50em 부터(em 은 본문 글자. 단계 상한 30·45em(표 글자) ÷ 본문 몫 0.85 ÷ 글자 비 약 1.1 에 칸 여백이 넓은 테마의
+   몫을 더했다). 글자가 큰 contrast 는 가장 넓을 때도 47.2em(756px)이라 따로 받는다 — 칸 여백이 좁아 들어간다. 여러 낱말이 든 짧은 칸
+   (data-word-nowrap="line")은 단계에 셈하지 않은 자리를 쓰므로 s·m 표에서도 l 과 같은 너비부터 지킨다.
    쪽 상자 너비를 모르는 엔진의 이어보기는 s 만 지킨다. 선택자 전체가 :where 라 특이도 0 — 테마의 th·td 규칙이 이긴다 */
 :where(.page-body:not(.flow-view) table[data-words] :is(th, td):not([data-word-break]), .page-body table[data-words="s"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
 :where(.page-body:not(.flow-view) table[data-words] [data-word-break], .page-body table[data-words="s"] [data-word-break]) { min-width: 2em; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-nowrap]:not([data-word-break]), .page-body table[data-words="s"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
 @container (min-width: 33em) {
   :where(.page-body.flow-view table[data-words="m"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
   :where(.page-body.flow-view table[data-words="m"] [data-word-break]) { min-width: 2em; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
 }
 @container (min-width: 50em) or ((min-width: 47em) and (min-width: 740px)) {
   :where(.page-body.flow-view table[data-words="l"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
   :where(.page-body.flow-view table[data-words="l"] [data-word-break]) { min-width: 2em; }
+  :where(.page-body.flow-view table[data-words] [data-word-nowrap]:not([data-word-break])) { white-space: nowrap; }
 }
 .page-body :is(th, td)[data-word-break] { box-sizing: content-box; } /* 창 틀의 * { box-sizing: border-box } 아래에서는 칸 여백이 최소 너비를 다 먹는다 */
 

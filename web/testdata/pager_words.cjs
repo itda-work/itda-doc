@@ -1,6 +1,7 @@
 // 짧은 낱말을 지키는 표(table[data-words] — mdoc/tablewords.go)의 넘침 확인을 실제 paginate 로 돌린다(pager_words_test.go). 인자: pager.js 경로.
 // 레이아웃 대역: 쪽 본문은 너비 W·높이 H, 블록은 위 끝 0 부터 쌓는다(여백 없음). 표는 표시(data-words)가 있는 동안 너비 data-kept·행 높이 data-kh,
-// 없으면 너비 W·행 높이 data-h 다. 본문에 들어 있지 않으면 너비·높이가 0 이다. 실제 글꼴의 너비는 흉내 내지 않는다 — 실제 배치는 브라우저로 본다.
+// 없으면 너비 W·행 높이 data-h 다. 지키는 동안 자리 때문에 푼 칸(data-word-break="room")이 되살아나 있으면 data-all·data-ah 를, 줄바꿈 금지
+// (data-word-nowrap)가 떨어져 있으면 너비 data-free 를 쓴다(값이 있을 때). 본문에 들어 있지 않으면 너비·높이가 0 이다. 실제 글꼴의 너비는 흉내 내지 않는다 — 실제 배치는 브라우저로 본다.
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
@@ -96,12 +97,19 @@ class Elem {
   get rows() { return this.children.filter(c => c.tagName === "TR"); }
   get clientHeight() { return this.classes.has("page-body") ? H : heightOf(this); }
   get clientWidth() { return W; }
-  get offsetWidth() { return !this.closest(".page-body") ? 0 : this.tagName === "TABLE" && this.hasAttribute("data-words") ? Number(this.getAttribute("data-kept")) : W; }
+  get offsetWidth() { return !this.closest(".page-body") ? 0 : this.tagName === "TABLE" && this.hasAttribute("data-words") ? Number(this.getAttribute(keptBy(this))) : W; }
   get offsetHeight() { return this.closest(".page-body") ? heightOf(this) : 0; }
   getBoundingClientRect() { const top = topOf(this), h = heightOf(this); return { top, bottom: top + h, height: h, width: W }; }
 }
+// keptBy 는 표시가 있는 표의 너비를 고르는 속성이다
+function keptBy(t) {
+  if (t.hasAttribute("data-all") && !t.querySelector('[data-word-break="room"]')) return "data-all";
+  return t.hasAttribute("data-free") && !t.querySelector("[data-word-nowrap]") ? "data-free" : "data-kept";
+}
 function heightOf(el) {
   if (el.classes.has("page-body")) return H;
+  const kept = el.tagName === "TR" && el.closest("table[data-words]");
+  if (kept && el.hasAttribute("data-ah") && keptBy(kept) === "data-all") return Number(el.getAttribute("data-ah"));
   if (el.tagName === "TR" && el.closest("table[data-words]") && el.hasAttribute("data-kh")) return Number(el.getAttribute("data-kh"));
   if (el.hasAttribute("data-h")) return Number(el.getAttribute("data-h"));
   return el.children.reduce((a, c) => a + heightOf(c), 0);
@@ -168,6 +176,41 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 {
   const r = run(table("긴 표", "m", W, [80, 80, 80, 80]));
   ok("쪽을 넘는 표는 조각마다 표시가 남는다", same(r, [["긴 표=m"], ["긴 표=m"]]), r);
+}
+// words 는 자리 때문에 푼 칸과 줄바꿈 금지 칸이 하나씩 든 표다: all 은 푼 칸까지 지킨 너비(ah 는 그때의 행 높이), kept 는 어림대로, free 는 줄바꿈 금지를 뗀 너비
+function words(id, { all, ah, kept, free }) {
+  const t = table(id, "l", kept, [40]);
+  if (all) {
+    t.setAttribute("data-all", all);
+    const c = new Elem("td"); c.setAttribute("data-word-break", "room"); t.tBodies[0].rows[0].appendChild(c);
+    if (ah) t.tBodies[0].rows[0].setAttribute("data-ah", ah);
+  }
+  if (free) {
+    t.setAttribute("data-free", free);
+    const c = new Elem("td"); c.setAttribute("data-word-nowrap", ""); t.tBodies[0].rows[0].appendChild(c);
+  }
+  const long = new Elem("td"); long.setAttribute("data-word-break", ""); t.tBodies[0].rows[0].appendChild(long);
+  return t;
+}
+// state 는 쪽을 나눈 뒤 표마다 [data-words, 푼 채인 칸이 있나, 줄바꿈 금지가 남았나, 긴 낱말 칸의 표시가 그대로인가] 다
+function state(...ts) {
+  run(...ts);
+  return ts.map(t => [t.getAttribute("data-words"), !!t.querySelector('[data-word-break="room"]'), !!t.querySelector("[data-word-nowrap]"), !!t.querySelector('[data-word-break=""]')]);
+}
+{
+  const r = state(words("자리 있음", { all: W, kept: W, free: W }), words("되살리면 넘침", { all: W + 9, kept: W, free: W }));
+  ok("자리 때문에 푼 칸은 자리가 있으면 지키고 넘치면 어림대로", same(r, [["l", false, true, true], ["l", true, true, true]]), r);
+}
+{
+  // 머리 20 을 뺀 180 의 0.4 = 72 — 되살려 행이 그보다 높아지면 글 열이 너무 좁아진 것이라 어림대로 둔다
+  const tall = words("어림대로도 높음", { all: W, ah: 160, kept: W });
+  tall.tBodies[0].rows[0].setAttribute("data-kh", 150); // 어림대로 둘 때의 행은 한 쪽 안이면 된다
+  const r = state(words("72", { all: W, ah: 72, kept: W }), words("73", { all: W, ah: 73, kept: W }), tall);
+  ok("되살려 행이 쪽의 0.4 를 넘으면 어림대로", same(r, [["l", false, false, true], ["l", true, false, true], ["l", true, false, true]]), r);
+}
+{
+  const r = state(words("금지를 떼면 들어감", { kept: W + 9, free: W }), words("둘 다", { all: W + 20, kept: W + 9, free: W }), words("그래도 넘침", { all: W + 20, kept: W + 9, free: W + 5 }));
+  ok("넘치면 줄바꿈 금지를 떼고, 그래도 넘치면 표시를 뗀다", same(r, [["l", false, false, true], ["l", true, false, true], [null, true, false, true]]), r);
 }
 console.log("WORDS DONE cases=" + cases + " failed=" + failed);
 process.exitCode = failed ? 1 : 0;
