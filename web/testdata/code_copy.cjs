@@ -1,4 +1,4 @@
-// 기본 코드 복사 단추(codecopy.js — itda-doc#160)를 가짜 DOM 에서 확인한다: 셸 명령 고르기(pick)·단추 달기(arm)·쪽 나눔 조각 잇기·
+// 기본 코드 복사 단추(codecopy.js — itda-markdown#160)를 가짜 DOM 에서 확인한다: 셸 명령 고르기(pick)·단추 달기(arm)·쪽 나눔 조각 잇기·
 // 누르기(click·Alt+click·길게 누르기)의 클립보드 글자와 알림·실패 알림·누름이 발표 쪽으로 새지 않음.
 "use strict";
 const fs = require("fs");
@@ -204,7 +204,7 @@ function rig(clip = "api") {
     eq("pick: 빈 프롬프트는 이음을 시작하지 않는다", P("console", "$  \nout \\\nnext\n$ pwd\n"), { text: "pwd", lines: 1, commands: true });
     eq("pick: 이음이 공백뿐인 줄로 끝나면 뗀다", P("bash", "$ a \\\n   \n"), { text: "a \\", lines: 1, commands: true });
     eq("pick: 이음 가운데 빈 줄 뒤 명령은 남는다", P("bash", "$ a \\\n\n$ b\n"), { text: "a \\\n\nb", lines: 3, commands: true });
-    // itda-hyve#1148 의 대조 입력(itda-doc#160 마지막 댓글) — 같은 결과
+    // itda-hyve#1148 의 대조 입력(itda-markdown#160 마지막 댓글) — 같은 결과
     for (const [lang, src, want] of [
       ["console", "$ echo ok\nok\n$ \n", { text: "echo ok", lines: 1, commands: true }],
       ["sh", "$ echo ok \\\n\noutput\n", { text: "echo ok \\", lines: 1, commands: true }],
@@ -1020,7 +1020,7 @@ function rig(clip = "api") {
     eq("동결된 Error 로 거절한 쓰기: 「앱이 거절」", R2.toasts, [app]);
   }
 
-  // ---- 터미널에 입력(setDraft — itda-doc#168, 3차에서 「터미널 초안에 담기」 를 바꿈): 건 호스트만, 명령을 고른 블록에만, 걸기·풀기 즉시, 끝 줄바꿈 없는 고른 명령,
+  // ---- 터미널에 입력(setDraft — itda-markdown#168, 3차에서 「터미널 초안에 담기」 를 바꿈): 건 호스트만, 명령을 고른 블록에만, 걸기·풀기 즉시, 끝 줄바꿈 없는 고른 명령,
   // true·Promise true 만 성공, 최신 요청만 알림, 발표 중 없음, 누르기가 복사·넘김으로 새지 않음, 쪽 나눔 조각
   {
     const R = rig("api");
@@ -1295,7 +1295,7 @@ function rig(clip = "api") {
     ok("초안 조각: 출력뿐인 뒷조각도 모은 블록에 명령이 있으면 단다", !!b2.children.find(c => c.classList.contains("itda-codedraft")));
   }
   {
-    // 2차(itda-doc#168 — 사용자 결정 2026-12-03): 프롬프트 없는 한 줄 셸 블록에도 단다. 넘기는 글은 그 한 줄(앞뒤 공백 뗌)
+    // 2차(itda-markdown#168 — 사용자 결정 2026-12-03): 프롬프트 없는 한 줄 셸 블록에도 단다. 넘기는 글은 그 한 줄(앞뒤 공백 뗌)
     const R = rig("api");
     const got = [];
     R.C.setDraft(t => { got.push(t); return true; });

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/web"
 )
 
 // 제목 안 링크(itda-work/itda-hyve#621): base.css 는 쪽 본문 제목(h1~h6)과 슬라이드 제목 띠(.slide-title) 안 링크의 글자색을 제목 색으로
@@ -91,7 +91,7 @@ func TestLinkCodeColor(t *testing.T) {
 	}
 }
 
-// 표 머리 안 인라인 코드는 머리 글자색을 따르고 상자는 그 글자색을 옅게 깐다(itda-doc#19) — 진한 머리(bold·spine)에서 옅은
+// 표 머리 안 인라인 코드는 머리 글자색을 따르고 상자는 그 글자색을 옅게 깐다(itda-markdown#19) — 진한 머리(bold·spine)에서 옅은
 // --code-bg 위 흰 글자가 되지 않게. 본문 링크 안 코드 규칙(같은 특이도)보다 뒤에 있어야 머리 안 링크 코드도 따른다.
 // 실제 엔진의 계산값은 보지 않는다(미검증).
 func TestTableHeadCodeColor(t *testing.T) {

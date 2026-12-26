@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/internal/timingtest"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"

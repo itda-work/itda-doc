@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 원문을 두 단계로 읽는다 — 모르는 문장·값은 그 자리에서 *Error 로 멈춘다(원문 길이에 선형).

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 func builtin(t *testing.T) *Themes {

@@ -1,4 +1,4 @@
-// 발표의 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-doc#161) 시험 — present_test.go(TestPresentZoom)가 web/ 폴더를 넘긴다.
+// 발표의 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-markdown#161) 시험 — present_test.go(TestPresentZoom)가 web/ 폴더를 넘긴다.
 // 가짜 DOM 위에서 돈다(present_ink.cjs 와 같은 꼴): 두 손가락 집기 → 배율·옮김, 한도, 원래 크기로(장 넘김·단추·키), 확대 중 누르기·끌기는 넘기지 않음,
 // 판서 도구가 켜진 채 집기는 획을 남기지 않음, 돋보기 켜고 끄기·자리·집기로 지름, 청중으로 가는 보기 상태(판서 중계의 z·m 연산)와 청중 화면의 따라가기.
 // 실제 터치(touch-action·기본 동작 취소·pointercancel)와 그리기(transform·둥근 자르기)는 호스트 앱의 실기 확인이 본다.
@@ -1278,7 +1278,7 @@ async function inputStateCases() {
     const w = world(), { root, slides } = open(w, { inkKey: "laser-0" }), s = slides[0], P = w.P, H = w.H;
     const lasers = [];
     w.I.relay("laser-0", { ink: () => "", laser: (...a) => lasers.push(a) });
-    // 레이저 끝 빛은 방사 그라디언트 채우기 하나다(itda-doc#158 — 전에는 진한 원 두 겹이라 2 였다)
+    // 레이저 끝 빛은 방사 그라디언트 채우기 하나다(itda-markdown#158 — 전에는 진한 원 두 겹이라 2 였다)
     const dots = () => root.querySelector(".ink-laser").ctx.paints.filter(p => p.op === "fill").length;
     H.setZoom(2, -640, -360);
     key(w, "l", "KeyL");

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 그림 여백(itda-doc#180): 이미지 속성 margin·padding(축약·-x·-y·한 변)과 frontmatter image-margin·image-padding 이 정한 변만
+// 그림 여백(itda-markdown#180): 이미지 속성 margin·padding(축약·-x·-y·한 변)과 frontmatter image-margin·image-padding 이 정한 변만
 // --fig-m*·--fig-p* 변수로 나간다 — 단독 그림은 figure 에, 가로 배치 그림은 img 에. padding 을 정한 img 에는 class img-pad.
 func TestImageBox(t *testing.T) {
 	const all12 = `style="--fig-mt:12pt;--fig-mr:12pt;--fig-mb:12pt;--fig-ml:12pt"`
@@ -160,7 +160,7 @@ func TestImageBoxFrontmatter(t *testing.T) {
 	}
 }
 
-// 추가 결정 2(itda-doc#180): 슬라이드 문서에서 패널·배경 자리를 가진 그림에 그림 속성으로 여백을 적으면 슬라이드에서는 쓰지 않는다고 경고한다
+// 추가 결정 2(itda-markdown#180): 슬라이드 문서에서 패널·배경 자리를 가진 그림에 그림 속성으로 여백을 적으면 슬라이드에서는 쓰지 않는다고 경고한다
 // (출력은 문서 보기용으로 그대로 — 화면이 그 블록을 .page-body 밖으로 옮겨 여백 규칙이 닿지 않는다). 자리를 못 가져 제자리 .fit 이 된 그림은
 // 보통 그림처럼 받는다. 문서 값만 닿은 자리 그림에는 경고하지 않는다.
 func TestImageBoxSlideSlot(t *testing.T) {

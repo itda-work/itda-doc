@@ -14,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdsyntax"
+	"github.com/itda-work/itda-markdown/mdsyntax"
 )
 
 // 코드의 문법 이름 목록은 안내서의 컨테이너 표에서 뽑은 mdsyntax/completions.json 과 차례까지 같다.

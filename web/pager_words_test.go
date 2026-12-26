@@ -11,14 +11,14 @@ import (
 )
 
 // 짧은 낱말을 지키는 표(mdoc/tablewords.go 의 data-words)를 쪽 나눔기가 재어 넘치는 표의 표시만 떼는지 실제 paginate 를 레이아웃 대역 위에서 node 로
-// 돌려 본다(testdata/pager_words.cjs). 소스는 askSource 로 읽는다(ITDA_DOC_TEST_OVERLAY 뮤테이션이 닿게).
+// 돌려 본다(testdata/pager_words.cjs). 소스는 askSource 로 읽는다(ITDA_MARKDOWN_TEST_OVERLAY 뮤테이션이 닿게).
 const pagerWordsCases = 9
 
 func TestPagerWords(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}

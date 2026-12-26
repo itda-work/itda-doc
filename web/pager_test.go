@@ -26,8 +26,8 @@ func TestPagerSplitPreLines(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" { // just test·CI
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" { // just test·CI
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -49,7 +49,7 @@ func TestPagerSplitPreLines(t *testing.T) {
 func TestPagerPageBands(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 경계 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 경계 검사를 건너뜀")
@@ -67,7 +67,7 @@ func TestPagerPageBands(t *testing.T) {
 func TestPagerNavKeys(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -95,8 +95,8 @@ func TestPagerSplitListStart(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -129,8 +129,8 @@ func TestPagerSplitTallRow(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -148,21 +148,21 @@ func TestPagerSplitTallRow(t *testing.T) {
 	}
 }
 
-// pagerSource 는 pager.js 원문이다. ITDA_DOC_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에 pager.js 가 있으면 그 파일을 읽는다
+// pagerSource 는 pager.js 원문이다. ITDA_MARKDOWN_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에 pager.js 가 있으면 그 파일을 읽는다
 // (뮤테이션 시험이 디스크의 원문 대신 바꿔 끼운 소스를 보게 — mdoc/guidemd_test.go 의 overlayReplace 와 같은 약속).
 func pagerSource(t *testing.T) string {
 	t.Helper()
 	name := "pager.js"
-	if p := os.Getenv("ITDA_DOC_TEST_OVERLAY"); p != "" {
+	if p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY"); p != "" {
 		b, err := os.ReadFile(p)
 		if err != nil {
-			t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+			t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 		}
 		var ov struct {
 			Replace map[string]string `json:"Replace"`
 		}
 		if json.Unmarshal(b, &ov) != nil {
-			t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+			t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 		}
 		abs, _ := filepath.Abs(name)
 		if r, ok := ov.Replace[abs]; ok {
@@ -184,7 +184,7 @@ func pagerSource(t *testing.T) string {
 func TestIncrParts(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -225,7 +225,7 @@ func TestPagerFitMath(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -242,7 +242,7 @@ func TestPagerFitMath(t *testing.T) {
 	}
 }
 
-// 그림 테두리(itda-doc#97): 문장 속이 아닌 그림 — figure·링크 단 그림 줄(mdoc 의 p.img-link)·슬라이드 가로 배치·분할 패널(cover 인 img-fill 과
+// 그림 테두리(itda-markdown#97): 문장 속이 아닌 그림 — figure·링크 단 그림 줄(mdoc 의 p.img-link)·슬라이드 가로 배치·분할 패널(cover 인 img-fill 과
 // YouTube 대표 그림 빼고) — 이 --img-border 를 두르는 것을 base.css 글자로 묶고, 자리를 채우는 그림의 상자를 그림 크기로 줄이는 fitImages 를
 // testdata/pager_fitimages.cjs 가 pager.js 를 그대로 돌려 본다(세로·가로 긴 그림 × 패널 1:1·2:1·.fit). slides.js 가 장을 다 꾸민 뒤 부르는 것도 글자로 본다.
 // 실제 레이아웃(flex·object-fit)과 테마별 모양은 화면 판정이 본다.
@@ -270,7 +270,7 @@ func TestImageBorders(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -287,7 +287,7 @@ func TestImageBorders(t *testing.T) {
 	}
 }
 
-// 그림 여백(itda-doc#180): mdoc 이 figure·가로 배치 img 에 거는 --fig-m*·--fig-p* 를 base.css 가 테마 여백을 기본값으로 읽고, 슬라이드
+// 그림 여백(itda-markdown#180): mdoc 이 figure·가로 배치 img 에 거는 --fig-m*·--fig-p* 를 base.css 가 테마 여백을 기본값으로 읽고, 슬라이드
 // 그림 높이 상한이 16px 상수 대신 실제 위아래 margin 을 빼는지 글자로 묶는다(padding 은 img-pad 의 border-box 로 상한 안). placeFit·sizeRow 의
 // 계산은 testdata/pager_fitimages.cjs, adoptWidths 의 변수 옮기기는 testdata/pager_diagrams.cjs 가 돌려 본다. 실제 레이아웃은 화면 판정이 본다.
 func TestImageBoxCSS(t *testing.T) {
@@ -337,7 +337,7 @@ func TestImageBoxCSS(t *testing.T) {
 func TestPagerSizeDiagrams(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")

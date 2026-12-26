@@ -27,7 +27,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // MaxPoints 는 배치에 쓰는 점(노드 + 간선이 지나는 더미)의 상한이다 — 긴 간선이 많은 그림도 계산 시간이 묶이게.

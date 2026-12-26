@@ -2,7 +2,7 @@ package mdoc
 
 import "strings"
 
-// frontmatter 모르는 키의 오타 짐작(itda-doc#14). 모르는 키가 아는 키(정본·별칭)와 아주 가까우면 최상위는
+// frontmatter 모르는 키의 오타 짐작(itda-markdown#14). 모르는 키가 아는 키(정본·별칭)와 아주 가까우면 최상위는
 // frontmatter-typo 경고를 새로 내고, slides.·code. 묶음 안은 기존 frontmatter-value 문구에 「X 의 오타?」를
 // 덧붙인다 — 값은 지금처럼 Extra 에 남고(최상위) 렌더는 그대로다.
 // 가까움은 오탐을 줄이는 쪽으로 좁게 잡는다:

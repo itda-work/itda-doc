@@ -1,4 +1,4 @@
-<!-- Itda Doc 마크다운 문법 · 주제 diagrams · 자동 생성(spec/diagrams.md) — 손으로 고치지 않는다. 장 번호("3장")는 이 주제 안의 번호다 -->
+<!-- Itda Markdown 마크다운 문법 · 주제 diagrams · 자동 생성(spec/diagrams.md) — 손으로 고치지 않는다. 장 번호("3장")는 이 주제 안의 번호다 -->
 
 그림은 **[Mermaid](https://mermaid.js.org) 표기 그대로** 쓴다 — 이 판이 그리는 종류는 흐름도(flowchart, 1~7장)와 간트 차트(gantt, 8장), 타임라인(timeline, 9장), 순서도(sequenceDiagram, 10장), ER 다이어그램(erDiagram, 11장), 상태도(stateDiagram, 12장), 클래스도(classDiagram, 13장)이다.
 문서 창이 앱 안에서(인터넷 없이, 스크립트 없이) SVG 로 그리고, 노드·화살표·작업 이름의 글자는 PDF 에서도 글자로 남아 선택·검색된다.

@@ -39,8 +39,8 @@ const whiteboardCases = 761
 func TestWhiteboard(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -55,24 +55,24 @@ func TestWhiteboard(t *testing.T) {
 	}
 }
 
-// whiteboardSources 는 node 실행 검사가 읽을 폴더다 — 보통은 web/ 그대로다. ITDA_DOC_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에
+// whiteboardSources 는 node 실행 검사가 읽을 폴더다 — 보통은 web/ 그대로다. ITDA_MARKDOWN_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에
 // 아래 파일이 있으면 바꿔 끼운 채 임시 폴더에 모아 그 폴더를 준다(presentSources 와 같은 약속 — 뮤테이션 시험이 디스크 대신 바꿔 끼운 소스를 보게).
 func whiteboardSources(t *testing.T) string {
 	t.Helper()
 	dir, _ := filepath.Abs(".")
-	p := os.Getenv("ITDA_DOC_TEST_OVERLAY")
+	p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY")
 	if p == "" {
 		return dir
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 	}
 	var ov struct {
 		Replace map[string]string `json:"Replace"`
 	}
 	if json.Unmarshal(b, &ov) != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 	}
 	tmp := t.TempDir()
 	for _, name := range []string{"wbcore.js", "whiteboard.js", "present.js", "ink.js", "inkshape.js"} {

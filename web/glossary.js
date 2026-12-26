@@ -1,4 +1,4 @@
-// 게시 강의 화면의 용어사전(itda-work/itda-hyve#1084 갈래 A 2~3, itda-doc#135). 호스트(itda-hyve md pack 의 packglossary.js)가 판의 glossary.json 을
+// 게시 강의 화면의 용어사전(itda-work/itda-hyve#1084 갈래 A 2~3, itda-markdown#135). 호스트(itda-hyve md pack 의 packglossary.js)가 판의 glossary.json 을
 // 받아 index(data) 로 색인을 만들고, 본문을 다 그린 뒤 markPages 로 사전의 표기에 점선 밑줄(span.itda-term)을 단다. 밑줄을 누르면 popup 이 풀이·자세히 다룬 곳·
 // 「Claude 로 추가 설명받기 ▾」 를 띄운다. 이 파일은 받아 오지도 보내지도 않는다 — 여는 곳 선택만 그 브라우저의 localStorage(PREF_KEY)에 둔다.
 //

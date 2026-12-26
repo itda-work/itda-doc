@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// 기본 코드 줄 감싸기(codelines.js — itda-doc#172, 원본은 데스크톱 itda-hyve#435 의 같은 이름 파일과 그 시험 97 사례)의 사례 수(testdata/code_lines.cjs).
+// 기본 코드 줄 감싸기(codelines.js — itda-markdown#172, 원본은 데스크톱 itda-hyve#435 의 같은 이름 파일과 그 시험 97 사례)의 사례 수(testdata/code_lines.cjs).
 // 원본 97 사례에서 쪽 나눔 흉내 2 를 실제 splitPre 3 으로 바꾸고(+1), diffKinds·isDiff 내보냄 1, 깨지는 입력(번호 끈 문서의 2줄 블록에 dim=2 만 —
 // 번호 없이 2번째 줄만 흐림·textContent 불변) 6, share.js 길(pick·감싸기 줄 찾기·차례·번호 끔·번호 켬 쪽 나눔) 10 을 더했다.
 // TODO·FIXME 표지(itda-hyve#1171 — markTags) 22 는 원본 시험에서 옮겼다(쪽 나눔 흉내는 실제 splitPre 로). 글자 강조(itda-hyve#1173 — markText) 24 는
@@ -22,8 +22,8 @@ const codeLinesCases = 169
 func TestCodeLines(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}

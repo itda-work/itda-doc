@@ -7,7 +7,7 @@ import (
 	"github.com/yuin/goldmark/ast"
 )
 
-// ---- 그림 여백 margin·padding (itda-doc#180)
+// ---- 그림 여백 margin·padding (itda-markdown#180)
 //
 // 그림 단위는 이미지 속성 margin·padding 과 그 변 키(-x·-y·-top·-right·-bottom·-left), 문서 단위는 frontmatter
 // image-margin·image-padding(CSS 축약 1~4값)이다. 값은 6장 길이 꼴(cssLength)에서 % 를 뺀 것 — CSS 의 세로 % 가 너비 기준이라
@@ -148,7 +148,7 @@ func (st *state) imageBoxAttrs(line int, a attrs, prop string) boxSides {
 const (
 	boxAtFigure = "figure" // 단독 그림 — figure 에 변수를 단다
 	boxAtRow    = "row"    // 가로 배치 그림 — img 에 변수를 단다
-	boxAtLink   = "link"   // 링크 단 그림 한 줄(p.img-link) — 그 문단에 변수와 class img-box 를 단다(itda-doc#180 추가 결정 1)
+	boxAtLink   = "link"   // 링크 단 그림 한 줄(p.img-link) — 그 문단에 변수와 class img-box 를 단다(itda-markdown#180 추가 결정 1)
 )
 
 // imageBoxes 는 그림마다 여백이 놓일 자리를 정하고 문서 값(frontmatter image-margin·image-padding)과 변 단위로 합친다.

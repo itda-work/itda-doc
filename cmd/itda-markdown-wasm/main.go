@@ -1,16 +1,16 @@
 //go:build js && wasm
 
-// itda-doc-wasm 은 브라우저용 렌더 입구다(itda-work/itda-hyve#577 2단계). GOOS=js GOARCH=wasm 으로 만들고(scripts/build-wasm.sh —
-// just wasm) 페이지가 wasm_exec.js·temml.min.js 와 함께 올린다. 전역 itdaDoc 에 다음을 둔다:
+// itda-markdown-wasm 은 브라우저용 렌더 입구다(itda-work/itda-hyve#577 2단계). GOOS=js GOARCH=wasm 으로 만들고(scripts/build-wasm.sh —
+// just wasm) 페이지가 wasm_exec.js·temml.min.js 와 함께 올린다. 전역 itdaMarkdown 에 다음을 둔다:
 //
-//	itdaDoc.render(src, opts)       → View JSON 문자열. 네이티브 page.RenderViewOpts(src, "", 내장 테마, opts.theme,
+//	itdaMarkdown.render(src, opts)       → View JSON 문자열. 네이티브 page.RenderViewOpts(src, "", 내장 테마, opts.theme,
 //	                                  mdoc.Options{AllowRemoteImages, DropNotes, FolderMeta}) 와 같다
 //	                                  (version — 렌더 시각 — 만 다르다. 동일성 시험: wasm_test.go)
-//	itdaDoc.themes()                → 테마 목록 JSON 문자열(page.Themes.List — View.themes 와 같다)
-//	itdaDoc.themeCSS(name, opts)    → 그 테마의 CSS 문자열(page.Theme.StyleSheet — 호스트 앱이 /_theme/<이름>/theme.css 로 내는 것).
+//	itdaMarkdown.themes()                → 테마 목록 JSON 문자열(page.Themes.List — View.themes 와 같다)
+//	itdaMarkdown.themeCSS(name, opts)    → 그 테마의 CSS 문자열(page.Theme.StyleSheet — 호스트 앱이 /_theme/<이름>/theme.css 로 내는 것).
 //	                                  없는 이름이면 null. 옵션을 읽지 못해도 지금은 null 이다 — Go 콜백은 JS 예외를 던질 수 없다
 //	                                  (syscall/js 에 그 수단이 없고, wasm_exec.js 의 함수 감싸기는 결과만 돌려준다)
-//	itdaDoc.version                 → {commit, go}. commit 은 빌드가 -ldflags -X 로 넣은 itda-doc 커밋(없으면 "")
+//	itdaMarkdown.version                 → {commit, go}. commit 은 빌드가 -ldflags -X 로 넣은 itda-markdown 커밋(없으면 "")
 //
 // opts 는 JS 객체나 JSON 문자열이고 생략할 수 있다. render: {theme, allowRemoteImages, dropNotes, folderMeta}, themeCSS: {unscoped}.
 // folderMeta 는 [{rel, yaml, err}] — 폴더 `_metadata.yml` 을 먼 폴더 → 가까운 폴더 순으로(mdoc.FolderMeta 의 Rel·YAML·Err). 비거나
@@ -38,8 +38,8 @@ import (
 	"sync"
 	"syscall/js"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/page"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/page"
 )
 
 // commit 은 빌드가 넣는다: -ldflags "-X main.commit=<커밋>"(scripts/build-wasm.sh).
@@ -182,6 +182,6 @@ func main() {
 	api.Set("themes", js.FuncOf(themeList))
 	api.Set("themeCSS", js.FuncOf(themeCSS))
 	api.Set("version", map[string]any{"commit": commit, "go": runtime.Version()})
-	js.Global().Set("itdaDoc", api)
+	js.Global().Set("itdaMarkdown", api)
 	select {}
 }

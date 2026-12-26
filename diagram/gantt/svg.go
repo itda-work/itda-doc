@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 그리기. 쓰는 요소·속성은 흐름도와 같은 허용 목록이다(svg·g·rect·path·line·text·tspan·title —

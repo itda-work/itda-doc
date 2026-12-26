@@ -34,7 +34,7 @@ func TestShareHookContained(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -59,7 +59,7 @@ func TestShareHookContained(t *testing.T) {
 func TestGlobalNamesAndTitle(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -82,7 +82,7 @@ func TestGlobalNamesAndTitle(t *testing.T) {
   eq("없음", S.appName(null), "");
   eq("제목 + 앱", S.docTitle("보고서", "Itda Hyve Docs"), "보고서 — Itda Hyve Docs");
   eq("제목만", S.docTitle("보고서", ""), "보고서");
-  eq("고정 제목(뷰어)", S.docTitle("보고서", "앱", "itda-doc 뷰어"), "itda-doc 뷰어");
+  eq("고정 제목(뷰어)", S.docTitle("보고서", "앱", "itda-markdown 뷰어"), "itda-markdown 뷰어");
   eq("고정 제목 없음", S.docTitle("보고서", "앱", undefined), "보고서 — 앱");
   // 호스트 전역 물러서기(pick — hostPart·extInit 가 쓴다): 정식 이름 Itda* 먼저, 없으면 옛 이름 Hyve*
   const a = {}, b = {};
@@ -179,7 +179,7 @@ func TestShareFollowerWiring(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -768,7 +768,7 @@ func TestSharePauseBandParts(t *testing.T) {
 	}
 }
 
-// 글꼴을 받은 뒤 나누기(itda-doc#62): share.js 의 render·draw·fontWait·fontsLate 정의를 그대로 떼어 node 로 돌린다. 화면 부품은 가짜(이름을 모르면 빈 함수)이고
+// 글꼴을 받은 뒤 나누기(itda-markdown#62): share.js 의 render·draw·fontWait·fontsLate 정의를 그대로 떼어 node 로 돌린다. 화면 부품은 가짜(이름을 모르면 빈 함수)이고
 // 나누기는 ItdaSlides.build 호출로 센다. 글꼴·타이머는 시험이 손으로 끝낸다.
 func TestShareFontsBeforeSplit(t *testing.T) {
 	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
@@ -1569,7 +1569,7 @@ func TestShareNoteWidth(t *testing.T) {
 	}
 }
 
-// 노트 「오른쪽」 이 들어가지 않는 너비(itda-work/itda-doc#84): 판정(notesRightFits)은 notesLayout 의 문턱과 같고, 단추 칠하기(notesSwitchState)는
+// 노트 「오른쪽」 이 들어가지 않는 너비(itda-work/itda-markdown#84): 판정(notesRightFits)은 notesLayout 의 문턱과 같고, 단추 칠하기(notesSwitchState)는
 // 실제 배치에 켜진 표시를 붙이며 좁으면 「오른쪽」 을 비활성으로 둔다. 고른 값은 그대로라 넓히면 오른쪽으로 돌아온다. 단추 칠하기(paintNotesButtons)는
 // 가짜 단추로 실제로 돌린다. applyZoom·ResizeObserver 에서 paintNotesSwitch 로 오는 연결은 글로 본다.
 func TestShareNotesRightFit(t *testing.T) {
@@ -1680,7 +1680,7 @@ func TestShareSlideFitShortView(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")

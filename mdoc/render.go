@@ -420,7 +420,7 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	}
 	cls := info.classes()
 	if info.boxAt != "" && info.padding.set() && !r.ytPlaceholder(info) {
-		// 그림 안 여백(itda-doc#180) — base.css 가 padding·종이색·border-box 를 건다. YouTube 자리표시는 img 가 숨고 링크가 상자를
+		// 그림 안 여백(itda-markdown#180) — base.css 가 padding·종이색·border-box 를 건다. YouTube 자리표시는 img 가 숨고 링크가 상자를
 		// 그리므로 링크 쪽(yt-pad, ytOpen)에 건다
 		cls = strings.TrimSpace(cls + " img-pad")
 	}
@@ -465,7 +465,7 @@ func (r *htmlRenderer) ytPlaceholder(info *imageInfo) bool {
 // 자리표시는 안의 img 를 그리지 않고 링크가 상자를 그리므로, 배치 class 가 없는 그림의 width 를 링크에도 같은 값으로 단다(style 은 여전히
 // width 에서만 — 슬라이드 배치 그림(.fit·.left·.right)은 원래 width 를 쓰지 않는다).
 //
-// 그림 안 여백(itda-doc#180)을 정한 자리표시는 class yt-pad 를 더한다 — 보이는 상자가 링크라 base.css 가 링크에 padding·종이색을 건다
+// 그림 안 여백(itda-markdown#180)을 정한 자리표시는 class yt-pad 를 더한다 — 보이는 상자가 링크라 base.css 가 링크에 padding·종이색을 건다
 // (안의 img 에는 img-pad 를 달지 않는다 — image).
 func (r *htmlRenderer) ytOpen(w util.BufWriter, info *imageInfo) {
 	v := info.yt
@@ -607,7 +607,7 @@ func (r *htmlRenderer) alert(w util.BufWriter, src []byte, node ast.Node, enteri
 	return ast.WalkContinue, nil
 }
 
-// alertHeading 은 제목이 있는 알림의 제목 줄이다(itda-doc#169):
+// alertHeading 은 제목이 있는 알림의 제목 줄이다(itda-markdown#169):
 // <p class="markdown-alert-title">참고 · <span class="markdown-alert-heading">제목</span></p>. 종류 이름은 지우지 않는다 —
 // 종류를 색과 이름으로만 가르므로 이름이 없으면 흑백 인쇄·단색 테마에서 참고와 경고가 같아 보인다.
 func (r *htmlRenderer) alertHeading(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -629,7 +629,7 @@ func (r *htmlRenderer) figure(w util.BufWriter, src []byte, node ast.Node, enter
 		_, _ = w.WriteString("<figure")
 		dataAttrs(w, n)
 		if img := figureImage(n); img != nil {
-			// 그림 여백(itda-doc#180, imagebox.go) — 정한 변만 CSS 변수로. 값은 boxLength 를 통과한 숫자+단위뿐이다
+			// 그림 여백(itda-markdown#180, imagebox.go) — 정한 변만 CSS 변수로. 값은 boxLength 를 통과한 숫자+단위뿐이다
 			if info := r.st.images[img]; info != nil && info.boxAt == boxAtFigure {
 				if bs := info.boxStyle(); bs != "" {
 					attr(w, "style", bs)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/itda-work/itda-doc/themes"
+	"github.com/itda-work/itda-markdown/themes"
 )
 
 // builtinProblems 는 내장 테마 묶음을 BuiltinThemeProblems 와 같은 검사로 돌려 갈래 k 의 문장(과 테마를 쓸 수 없음)을

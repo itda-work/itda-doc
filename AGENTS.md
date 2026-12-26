@@ -1,4 +1,4 @@
-# itda-doc 에이전트 지침
+# itda-markdown 에이전트 지침
 
 공개 저장소다. 여기 쓰는 모든 글·코드·커밋은 누구나 읽는다고 보고 쓴다.
 
@@ -17,9 +17,9 @@
 - 폐기는 한 판 동안 경고를 낸 뒤에 한다.
 
 ## 시험
-- `just check`(gofmt·vet)와 `just test`(`ITDA_DOC_STRICT=1 go test ./...`)가 통과한다(CI `.github/workflows/ci.yml`).
-  `ITDA_DOC_STRICT=1` 이면 node(web 의 쪽 나눔 시험)나 CommonMark 예제(`spec.json`)가 없을 때 건너뛰지 않고 실패한다. 값이 없으면 건너뛴다.
-- 뮤테이션 시험은 원본 파일을 고치지 않고 `go test -overlay <json>` 으로 바꿔 끼운 소스를 얹어 돌린다. 이때 `ITDA_DOC_TEST_OVERLAY=<json>` 도 함께 주면 소스를 읽는 시험(`mdoc/guidemd_test.go`)이 디스크 대신 바꿔 끼운 파일을 읽는다.
+- `just check`(gofmt·vet)와 `just test`(`ITDA_MARKDOWN_STRICT=1 go test ./...`)가 통과한다(CI `.github/workflows/ci.yml`).
+  `ITDA_MARKDOWN_STRICT=1` 이면 node(web 의 쪽 나눔 시험)나 CommonMark 예제(`spec.json`)가 없을 때 건너뛰지 않고 실패한다. 값이 없으면 건너뛴다.
+- 뮤테이션 시험은 원본 파일을 고치지 않고 `go test -overlay <json>` 으로 바꿔 끼운 소스를 얹어 돌린다. 이때 `ITDA_MARKDOWN_TEST_OVERLAY=<json>` 도 함께 주면 소스를 읽는 시험(`mdoc/guidemd_test.go`)이 디스크 대신 바꿔 끼운 파일을 읽는다.
 - 외부 네트워크가 필요한 시험은 넣지 않는다.
 
 ## 강의 MCP 묻기

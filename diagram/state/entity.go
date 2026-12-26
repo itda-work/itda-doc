@@ -1,6 +1,6 @@
 package state
 
-import "github.com/itda-work/itda-doc/diagram"
+import "github.com/itda-work/itda-markdown/diagram"
 
 // 엔티티 정책 B(itda-hyve#409 ④-2 접근 방식 리뷰, 2026-10-31 사용자 결정)는 여섯 종류가 함께 쓰는 공통 구현으로 옮겼다
 // (diagram/policy.go — RestoreEntities·EntityNumOK·EntityUnicodeVersion, 규칙은 그 머리 주석). 여기 이름은 state 의

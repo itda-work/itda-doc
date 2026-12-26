@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/internal/timingtest"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
 )
 
 // 본문에 나가는 발표자 노트(speakerexposed.go, itda-work/itda-docs#93).

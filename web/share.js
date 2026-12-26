@@ -53,7 +53,7 @@
 // 호스트 부품: 표 복사·표 정렬·코드 복사·코드 줄·YouTube 재생(share.html 이 share.js 앞에 싣는 호스트의 script)은 정식 이름 window.Itda*(ItdaTableCopy·
 // ItdaTableSort·ItdaCodeCopy·ItdaCodeLines·ItdaYT)로 찾고, 없으면 옛 이름 window.Hyve* 로 물러선다(hostPart·extInit — 둘 다 pick). 이 파일은 window.ItdaShare 로
 // 내보내고 옛 이름 window.HyveShare 도 같은 객체다. 호스트 부품이 없으면(설치 없는 뷰어 — web/viewer) 그 기능만 빠지고 그리기는 이어 간다.
-// 코드 복사(ItdaCodeCopy)는 itda-doc 이 기본판(web/codecopy.js — itda-doc#160)을, 코드 줄(ItdaCodeLines)도 기본판(web/codelines.js — itda-doc#172)을
+// 코드 복사(ItdaCodeCopy)는 itda-markdown 이 기본판(web/codecopy.js — itda-markdown#160)을, 코드 줄(ItdaCodeLines)도 기본판(web/codelines.js — itda-markdown#172)을
 // 함께 내므로 뷰어·호스트 파일이 없는 화면에도 있다.
 // 강의 MCP와 번들 문서 id를 받은 경우 ask.js가 원문 제목에 서비스별 단추를 단다.
 // YouTube 재생 부품(ItdaYT)의 꼴: init(o)(o = { inScope(a), src(id, start), referrerPolicy, noSrc() } — 누른 블록 a 를 그 자리 틀로 바꾼다)·
@@ -444,7 +444,7 @@
     return apply;
   }
 
-  // fontGate 는 쪽·슬라이드를 나누기 전의 글꼴 기다림을 만든다(itda-doc#62). fonts 는 document.fonts, deps 는 setTimer(f, ms)·late()다. fonts.ready 만으로는
+  // fontGate 는 쪽·슬라이드를 나누기 전의 글꼴 기다림을 만든다(itda-markdown#62). fonts 는 document.fonts, deps 는 setTimer(f, ms)·late()다. fonts.ready 만으로는
   // 모자란다 — 본문을 넣기 전에는 받는 글꼴이 없어 곧바로 풀린다. 그래서 선언된 face 를 load 한다. 끝남은 성공과 실패를 함께 뜻한다. 돌려주는 것:
   //  - wait(): 끝나지 않은 face 를 받기 시작하고, 끝나면(남은 face 가 없으면 fonts.ready 까지) 풀린다. ms 를 넘기면 그대로 풀린다. 이미 끝났으면 타이머 없이 풀린다.
   //    behind() 가 적어 둔 face 는 기다리지 않는다 — 끝나지 않는 글꼴이 다시 그릴 때마다 ms 씩 늦추지 않게. 새 face 가 섞이면 새 face 만 기다린다.
@@ -1603,7 +1603,7 @@
     return s && typeof s.attach === "function" ? s : null;
   }
 
-  // ---- 그림 설명·크게 보기(itda-doc#121) — 쪽·이어보기·슬라이드 보기(전체 화면 발표·청중은 아니다)의 쪽 콘텐츠 영역(#pages 안 .page-body 와
+  // ---- 그림 설명·크게 보기(itda-markdown#121) — 쪽·이어보기·슬라이드 보기(전체 화면 발표·청중은 아니다)의 쪽 콘텐츠 영역(#pages 안 .page-body 와
   // 슬라이드 분할 패널 .page > .slide-panel·배경 .page > .slide-bg — 넘쳐 생긴 장의 사본 포함, figArea) 그림.
   // 배경 그림은 머리·본문 밑(base.css z-index 0)이라 누르기는 그 위를 덮는 블록이 없는 자리에서만 그림에 닿는다 — 본문 글자·빈 본문 자리를 눌러도 열리지 않는다.
   // 키보드로는 다른 그림과 같이 Tab(tabindex 0)으로 닿아 Enter·Space 로 연다.
@@ -2063,7 +2063,7 @@
   // (viewer/index.html)가 같은 단추·판을 둔다. 둘이 없는 화면(옛 html)은 여닫을 것이 없다(빈 짝)
   const npop = $("notes-btn") && $("notes-pop") ? notesPop({ doc: document, btn: $("notes-btn"), pop: $("notes-pop") }) : { isOpen: () => false, set() {} };
 
-  // 그림 설명·크게 보기(itda-doc#121 — figTips). 크게 보기 부품은 호스트의 ItdaLightbox(공유 화면·묶은 교안이 싣는다 — 뷰어에는 없다)
+  // 그림 설명·크게 보기(itda-markdown#121 — figTips). 크게 보기 부품은 호스트의 ItdaLightbox(공유 화면·묶은 교안이 싣는다 — 뷰어에는 없다)
   const figs = figTips({ doc: document, win: window, scope: $("pages"), viewer: $("viewer"),
     active: () => !!state.view && !state.ended && (state.look === "doc" || state.look === "flow" || state.look === "slides"),
     lightbox: () => { const L = hostPart("Lightbox"); return L && typeof L.create === "function" ? L : null; },
@@ -2121,7 +2121,7 @@
       TableSort.mark(flow);
       if (sort && TableSort.apply(flow, sort)) sorted = sort;
     }
-    // 코드 줄 번호(itda-hyve#435 — 호스트 부품 CodeLines, 호스트가 내지 않으면 itda-doc 기본판 web/codelines.js — itda-doc#172): 쪽 나눔·슬라이드 나눔 전에
+    // 코드 줄 번호(itda-hyve#435 — 호스트 부품 CodeLines, 호스트가 내지 않으면 itda-markdown 기본판 web/codelines.js — itda-markdown#172): 쪽 나눔·슬라이드 나눔 전에
     // 감싼다(호스트 앱 창과 같은 자리 — 이 줄은 testdata/code_lines.cjs 가 그대로 떼어 부른다).
     // frontmatter code.line-numbers: false 면 줄 강조(itda-hyve#479 data-hl)·줄 흐리기(itda-hyve#1130 data-dim)·단 나누기(itda-hyve#487 data-cols)·diff 블록만 번호 없이 감싼다. 스크립트가 404 여도(허용 목록 누락 — 리뷰 R1) 렌더는 깨지 않는다.
     if (CodeLines) CodeLines.wrap(flow, { numbers: (v.code || {}).line_numbers !== false });
@@ -2165,7 +2165,7 @@
     placeSlideNotes(pagesEl); // 노트 칸(슬라이드 보기 밖이면 지우기만)은 쪽을 바꿔 끼운 뒤에 — 칸은 #notes 에 있어 쪽과 함께 갈리지 않는다
     // 코드 블록 복사 단추(itda-hyve#413 — codecopy.js): 쪽 나눔이 끝난 뒤에 붙인다(나누기 전에 붙으면 splitPre 가 단추를 줄로 센다).
     if (CodeCopy) { CodeCopy.arm(pagesEl); CodeCopy.arm($("notes")); }
-    figs.arm(); // 그림 설명·크게 보기(itda-doc#121): 쪽 나눔이 끝난 새 본문에 — 열린 툴팁·크게 보기는 옛 그림과 함께 닫는다
+    figs.arm(); // 그림 설명·크게 보기(itda-markdown#121): 쪽 나눔이 끝난 새 본문에 — 열린 툴팁·크게 보기는 옛 그림과 함께 닫는다
 
     state.tableSort = sorted;
     const headIx = findHeading.refresh(); // 본문이 바뀌었다 — 강조가 쓰는 id Map 을 새 본문으로(⑦)
@@ -2674,7 +2674,7 @@
   for (const b of document.querySelectorAll("[data-table-copy]")) b.addEventListener("click", () => { copyFromMenu(b.dataset.tableCopy); });
   // ---- 코드 블록 복사 단추(itda-hyve#413 — codecopy.js): 위임 클릭 하나를 문서(document)에 단다 — 본문을 다시 그려도 살아 있다.
   // 이 화면은 http(비보안 컨텍스트)라 navigator.clipboard 가 없다 — 누른 처리 안에서 바로 execCommand 로 쓴다(호스트판은 tablecopy.js write,
-  // itda-doc 기본판 web/codecopy.js 는 write — 셸 블록은 $ 명령만, 길게 누르기·Alt+누르기는 전체 — itda-doc#160).
+  // itda-markdown 기본판 web/codecopy.js 는 write — 셸 블록은 $ 명령만, 길게 누르기·Alt+누르기는 전체 — itda-markdown#160).
   if (CodeCopy) document.addEventListener("click", CodeCopy.handler({ toast }));
 
   if (Ask) document.addEventListener("click", Ask.handler());

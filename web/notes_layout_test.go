@@ -14,7 +14,7 @@ import (
 func TestNotesLayout(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")

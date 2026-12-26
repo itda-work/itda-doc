@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"unicode/utf8"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // 테마(설계 3장). 테마는 폴더 하나다 — theme.json(이름·토큰·여백·머리글/바닥글·표지 메타 키) + 선택적 theme.css + assets/.
@@ -35,7 +35,7 @@ type themeFile struct {
 	Description string            `json:"description"`
 	Extends     string            `json:"extends"`
 	Aliases     []string          `json:"aliases"`
-	Group       string            `json:"group"` // 성격 묶음(ThemeGroups 의 Name 하나, itda-doc#24). 물려받지 않는다
+	Group       string            `json:"group"` // 성격 묶음(ThemeGroups 의 Name 하나, itda-markdown#24). 물려받지 않는다
 	Tokens      map[string]string `json:"tokens"`
 	// Derived 는 지원하는 엔진에서만 tokens 를 덮는 식이다(상대 색 oklch(from var(--accent) …)). 같은 이름의 정적 값이
 	// tokens 에(또는 물려받은 테마에) 꼭 있어야 한다 — 옛 WebKit(macOS 12~14 의 Safari 17 이하)은 상대 색을 몰라
@@ -142,7 +142,7 @@ type Theme struct {
 	CSS string
 	// Fonts 는 theme.css 에서 꺼낸 @font-face 규칙이다(@scope 안에 둘 수 없어 따로 낸다).
 	Fonts string
-	// Template 은 "새 문서" 의 시작 글(template.md)이다. 없으면 물려받은 테마의 것. 내장 중립 테마에는 없다(itda-doc#28).
+	// Template 은 "새 문서" 의 시작 글(template.md)이다. 없으면 물려받은 테마의 것. 내장 중립 테마에는 없다(itda-markdown#28).
 	Template string
 	// groupWarn 은 어휘 밖 group 값의 경고 문장이다(GroupWarning).
 	groupWarn string
@@ -575,7 +575,7 @@ func resolveTheme(entries map[string]*themeEntry, broken map[string]string, name
 		}
 		*t = *parent
 		t.Aliases = nil // 별칭은 물려받지 않는다(같은 별칭이 두 테마를 가리키게 된다)
-		// 묶음도 물려받지 않는다 — 바탕 구조와 성격은 다르다(classic 을 물려받은 선명한 브랜드 테마, itda-doc#24)
+		// 묶음도 물려받지 않는다 — 바탕 구조와 성격은 다르다(classic 을 물려받은 선명한 브랜드 테마, itda-markdown#24)
 		t.Group, t.groupWarn = "", ""
 		t.Labels = copyMap(parent.Labels)
 		t.Defaults = copyMap(parent.Defaults)
@@ -801,7 +801,7 @@ func (t *Theme) StyleSheet(css CSSMode) string {
 	var b strings.Builder
 	b.WriteString("/* 테마 ")
 	b.WriteString(t.Name)
-	b.WriteString(" — itda-doc 이 theme.json·theme.css 에서 만든다 */\n:root {\n")
+	b.WriteString(" — itda-markdown 이 theme.json·theme.css 에서 만든다 */\n:root {\n")
 	writeDecls(&b, t.Tokens)
 	b.WriteString("}\n")
 	if len(t.Derived) > 0 {

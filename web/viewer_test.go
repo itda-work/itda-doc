@@ -25,7 +25,7 @@ func needNode(t *testing.T) string {
 	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -232,13 +232,13 @@ func TestViewerPageMatchesScreen(t *testing.T) {
 	}
 }
 
-// 뷰어 스크립트 둘(viewer.js·itda-doc.js)의 요청 글자 세기: wasm 받기(itda-doc.js load)와 견본 목록·견본 글(viewer.js)의 GET 뿐이고,
+// 뷰어 스크립트 둘(viewer.js·itda-markdown.js)의 요청 글자 세기: wasm 받기(itda-markdown.js load)와 견본 목록·견본 글(viewer.js)의 GET 뿐이고,
 // XMLHttpRequest·sendBeacon·WebSocket·EventSource·Image()·method·body·location·window.open·history.·document.title 을 쓰지 않는다
 // (폴더 열기·문서 바꾸기도 요청을 내지 않는다 — 폴더 안 파일은 File 로만 읽는다). 글자 세기라 「보내지 않음」의
 // 충분한 근거는 아니다 — 그림으로 새는 길은 CSP(img-src 는 data:·blob: 만 — 같은 출처·원격 그림 요청을 막음)와 viewer.cjs 의 「show 가 받은 html 에 원격·상대 src 없음」이
 // 함께 막는다. pager.js·slides.js·share.js 는 세지 않는다(share.js 의 요청은 hostSource 안 — TestShareScreenHasNoHostIO).
 func TestViewerNoSend(t *testing.T) {
-	want := map[string]int{"viewer/itda-doc.js": 0, "viewer/viewer.js": 2}
+	want := map[string]int{"viewer/itda-markdown.js": 0, "viewer/viewer.js": 2}
 	for f, n := range want {
 		code := stripComments(readText(t, f))
 		for _, bad := range []string{"XMLHttpRequest", "sendBeacon", "WebSocket", "EventSource", "Image(", "method:", "body:", "location", "window.open",
@@ -251,9 +251,9 @@ func TestViewerNoSend(t *testing.T) {
 			t.Errorf("%s 의 fetch( 가 %d 곳(%d 이어야 함)", f, got, n)
 		}
 	}
-	// itda-doc.js 는 fetch 를 fetchFn(url) 로 부른다(load 의 fetch 옵션) — 그 한 곳뿐
-	if got := strings.Count(stripComments(readText(t, "viewer/itda-doc.js")), "fetchFn("); got != 1 {
-		t.Errorf("itda-doc.js 의 요청이 %d 곳(wasm 받기 1 이어야 함)", got)
+	// itda-markdown.js 는 fetch 를 fetchFn(url) 로 부른다(load 의 fetch 옵션) — 그 한 곳뿐
+	if got := strings.Count(stripComments(readText(t, "viewer/itda-markdown.js")), "fetchFn("); got != 1 {
+		t.Errorf("itda-markdown.js 의 요청이 %d 곳(wasm 받기 1 이어야 함)", got)
 	}
 }
 

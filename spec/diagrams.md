@@ -1,6 +1,6 @@
 # 마크다운 그림 — ```` ```mermaid ```` 흐름도·간트 차트·타임라인·순서도·ER 다이어그램·상태도·클래스도 안내서
 
-Itda Doc 문서에서 흐름도·간트 차트·타임라인·순서도·ER 다이어그램·상태도·클래스도를 그리는 사람을 위한 안내서다. 그리는 쪽은 Itda Doc 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 견본은 [`mdoc/testdata/diagram.md`](../mdoc/testdata/diagram.md)다(참조 렌더러의 골든 견본).
+Itda Markdown 문서에서 흐름도·간트 차트·타임라인·순서도·ER 다이어그램·상태도·클래스도를 그리는 사람을 위한 안내서다. 그리는 쪽은 Itda Markdown 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 견본은 [`mdoc/testdata/diagram.md`](../mdoc/testdata/diagram.md)다(참조 렌더러의 골든 견본).
 새 그림 종류를 구현하는 개발자·에이전트는 [diagrams-design.md](diagrams-design.md)를 읽는다.
 
 <!-- syntax:diagrams:begin -->

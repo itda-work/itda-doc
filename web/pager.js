@@ -14,7 +14,7 @@
   const isHeading = n => n.nodeType === 1 && /^H[1-6]$/.test(n.tagName);
   // 다음 것과 함께 다녀야 하는 것: 제목, 정의 목록의 용어, 목차 제목, 제목 바로 앞의 머리표(leadIns)
   const keepWithNext = n => n.nodeType === 1 && (isHeading(n) || n.tagName === "DT" || n.classList.contains("toc-title") || leadIns.has(n));
-  // leadIn 은 n 이 제목 바로 앞 형제인 머리표(:::eyebrow — 테마 자기 어휘, 내장 graphite)인가다(itda-doc#92). 공통 코드가 머리표를 특별히 다루는 것은
+  // leadIn 은 n 이 제목 바로 앞 형제인 머리표(:::eyebrow — 테마 자기 어휘, 내장 graphite)인가다(itda-markdown#92). 공통 코드가 머리표를 특별히 다루는 것은
   // 이 꼴 하나다 — 제목 앞이 아닌 .eyebrow 는 보통 블록이다. 쪽 나눔은 블록을 흐름에서 쪽으로 옮기며 형제가 바뀌므로 paginate 가 시작할 때
   // 맨 위 흐름에서 한 번 골라 leadIns 에 담는다(컨테이너 안의 머리표는 고르지 않는다).
   function leadIn(n) {
@@ -28,7 +28,7 @@
     n.classList.contains("title-block") || n.tagName === "BLOCKQUOTE" || n.classList.contains("box") || n.classList.contains("columns"));
   // 나누지 않는 것(쪽에 안 들어가면 통째로 다음 쪽)
   // 수식(1.10)은 블록(.math-display)이든 <math> 하나든 나누지 않는다 — MathML 의 자식을 쪽마다 나누면 반쪽 수식이 된다
-  // 제목 앞 머리표(leadIns)도 나누지 않는다 — 나눈 사본은 leadIns 에 없어 제목과 함께 다니지 못한다(itda-doc#92). 쪽 맨 위에서도 안 들어가면 다른 atomic 블록과 같은 넘침 경로(forceFit)다
+  // 제목 앞 머리표(leadIns)도 나누지 않는다 — 나눈 사본은 leadIns 에 없어 제목과 함께 다니지 못한다(itda-markdown#92). 쪽 맨 위에서도 안 들어가면 다른 atomic 블록과 같은 넘침 경로(forceFit)다
   const atomic = n => n.nodeType !== 1 || isHeading(n) || leadIns.has(n) || ["FIGURE", "IMG", "HR", "TR", "SVG", "INPUT", "CAPTION"].includes(n.tagName) ||
     n.localName === "math" || n.classList.contains("math-display") ||
     n.classList.contains("columns") || n.classList.contains("approval") || n.classList.contains("signature") || n.classList.contains("cover");
@@ -84,7 +84,7 @@
 
   // mdoc 은 column·그림의 width 를 style="width:…" 로 낸다. 문서 창의 CSP(style-src 'self')는 style 속성을 막는다 —
   // 값을 data-w 로 옮겨 검사한 뒤 CSSOM 으로 다시 건다(스크립트가 거는 인라인 스타일은 CSP 가 막지 않는다).
-  // 그림 여백(itda-doc#180 — mdoc/imagebox.go)은 같은 style 에 --fig-mt·--fig-pl 같은 변수(정한 변만, % 없는 길이)로 온다 — width 와 함께 올 수
+  // 그림 여백(itda-markdown#180 — mdoc/imagebox.go)은 같은 style 에 --fig-mt·--fig-pl 같은 변수(정한 변만, % 없는 길이)로 온다 — width 와 함께 올 수
   // 있다(가로 배치 그림). 선언을 하나씩 보고 width 는 data-w 로, 그림 여백 변수는 CSSOM 으로 다시 건다. 그 밖의 선언은 지금처럼 버린다.
   const widthRe = /^\s*width\s*:\s*(\d+(?:\.\d+)?(?:%|mm|cm|in|pt|pc|px|em|rem|ch)?)\s*$/i;
   const boxVarRe = /^\s*(--fig-[mp][trbl])\s*:\s*(\d+(?:\.\d+)?|\.\d+)(mm|cm|in|pt|pc|px|em|rem|ch)?\s*$/;
@@ -257,7 +257,7 @@
     if (el.nodeType === 1 && el.hasAttribute("data-w")) el.style.width = el.getAttribute("data-w");
     applyBox(el);
   }
-  // applyBox 는 adoptWidths 가 data-fig-box 에 옮겨 둔 그림 여백 변수(itda-doc#180)를 CSSOM 으로 건다.
+  // applyBox 는 adoptWidths 가 data-fig-box 에 옮겨 둔 그림 여백 변수(itda-markdown#180)를 CSSOM 으로 건다.
   function applyBox(el) {
     if (el.nodeType !== 1 || !el.hasAttribute("data-fig-box")) return;
     for (const d of el.getAttribute("data-fig-box").split(";")) {
@@ -515,7 +515,7 @@
         el.appendChild(document.createTextNode("\n"));
       }
     };
-    // 줄 번호가 없는 pre(인용·목록 안 — mdoc 은 문서 바로 아래 블록에만 data-line 을 단다)는 조각마다 블록 표지를 단다(itda-doc#160 — codecopy.js 가 잇는다):
+    // 줄 번호가 없는 pre(인용·목록 안 — mdoc 은 문서 바로 아래 블록에만 data-line 을 단다)는 조각마다 블록 표지를 단다(itda-markdown#160 — codecopy.js 가 잇는다):
     //   data-split-of = 원래 블록(언어 class + 글자)의 FNV-1a 32비트 지문(16진) — 같은 입력이면 예비 나눔·다시 나눔·전체 재생성에서도 같은 값,
     //   data-split-at = 이 조각의 첫 줄이 원래 블록에서 몇째 줄인가(0부터). 뒷조각을 다시 나누면 받은 두 값에서 이어 센다.
     // 잇기는 줄 번호 규칙과 같은 꼴이다(뒷조각 b 는 a 와 지문이 같고 b.at == a.at + a 의 줄 수) — 글자가 같은 두 블록도 한 블록의 끝 조각 바로 뒤에
@@ -736,7 +736,7 @@
   // 비율을 못 읽은 그림(아직 안 읽힘·깨짐)은 너비를 비워 두어(CSS width: auto) 나중에 읽히면 제 비율로 서고, 폭 계산에만 4:3 으로 친다. H 는 문단 높이 h 에서 캡션 줄(slides.js rowCaptions 가 단 span.fr-cap 가운데 가장 높은 것 + 줄 사이)을 뺀
   // 높이와, 문단 폭에서 그림 사이 틈을 빼고 비율 합으로 나눈 높이 가운데 작은 쪽이다 — 그래서 그림 줄은 본문 폭 안이다. 캡션은
   // 그림 폭으로 줄이 바뀌므로 그림을 맞춘 뒤 한 번 더 재어 맞춘다. 크기는 CSSOM(style 속성 아님 — CSP 와 무관)으로 건다.
-  // H 는 그림 내용 높이다. 그림마다 테두리(--img-border, itda-doc#97)·안쪽 여백(boxExtra)이 바깥에 붙으므로 폭 예산에서 그 합을, 높이 예산에서
+  // H 는 그림 내용 높이다. 그림마다 테두리(--img-border, itda-markdown#97)·안쪽 여백(boxExtra)이 바깥에 붙으므로 폭 예산에서 그 합을, 높이 예산에서
   // 그 가운데 가장 큰 세로 몫을 먼저 뺀다 — 바깥 상자 줄이 본문 폭·높이 안이다. border-box 테마면 건 크기에 그 몫을 더한다.
   function sizeRow(p, h) {
     const imgs = rowImages(p);
@@ -746,7 +746,7 @@
     const ratios = imgs.map((im, i) => known[i] ? im.naturalWidth / im.naturalHeight : 4 / 3);
     const ext = imgs.map(boxExtra), mar = imgs.map(boxMargin);
     const sum = ratios.reduce((a, r) => a + r, 0) || 1;
-    // 그림 여백(itda-doc#180 — img 의 margin, base.css p.fit-row img)도 칸 바깥 몫이라 폭 예산에서 합을, 높이 예산에서 가장 큰 세로 몫을 함께 뺀다
+    // 그림 여백(itda-markdown#180 — img 의 margin, base.css p.fit-row img)도 칸 바깥 몫이라 폭 예산에서 합을, 높이 예산에서 가장 큰 세로 몫을 함께 뺀다
     const exSum = ext.reduce((a, e, i) => a + e.x + mar[i].x, 0), eyMax = ext.reduce((a, e, i) => Math.max(a, e.y + mar[i].y), 0);
     const wMax = Math.max(1, p.clientWidth - gap * Math.max(0, imgs.length - 1) - exSum);
     const caps = [...p.querySelectorAll(":scope > .fr-cap")];
@@ -776,7 +776,7 @@
       maxH: /^\d+(\.\d+)?(e[+-]?\d+)?px$/i.test(cs.maxHeight || "") ? parseFloat(cs.maxHeight) : NaN,
     };
   }
-  // boxMargin 은 img 의 바깥 여백 — 좌우(x)·위아래(y) margin 합(px)이다(가로 배치 그림의 여백, itda-doc#180). auto·없음은 0 이다.
+  // boxMargin 은 img 의 바깥 여백 — 좌우(x)·위아래(y) margin 합(px)이다(가로 배치 그림의 여백, itda-markdown#180). auto·없음은 0 이다.
   function boxMargin(im) {
     const cs = getComputedStyle(im);
     const px = k => parseFloat(cs[k]) || 0;
@@ -791,7 +791,7 @@
     return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   }
 
-  // ---- 그림 상자를 그림에 붙이기(itda-doc#97). 슬라이드에서 자리를 채우는 그림 — 분할 패널(.slide-panel, cover 인 img-fill 은 뺀다)과
+  // ---- 그림 상자를 그림에 붙이기(itda-markdown#97). 슬라이드에서 자리를 채우는 그림 — 분할 패널(.slide-panel, cover 인 img-fill 은 뺀다)과
   // .fit 그림(fit-sized figure·다단 칸·링크 단 줄. 가로 배치 p.fit-row 는 sizeRow 가 따로 맞춘다) — 은 base.css 가 상자를 자리만큼 잡고
   // object-fit: contain 으로 그림을 그 안에 그린다. 그 img 에 테두리(--img-border)를 두르면 선이 그림이 아니라 빈 띠를 포함한 상자를 감싼다.
   // fitImages 는 그런 img 마다 CSS 가 잡은 상자(내용 영역)를 재어 그림의 원래 비율(naturalWidth/naturalHeight)로 실제 그려질 크기(containSize)를

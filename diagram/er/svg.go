@@ -3,8 +3,8 @@ package er
 import (
 	"strings"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 그리기. 쓰는 요소·속성은 흐름도·간트·타임라인·순서도와 같은 허용 목록이다(svg·g·rect·path·line·circle·text·tspan·title —

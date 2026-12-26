@@ -1,13 +1,13 @@
-// 설치 없는 웹 뷰어(itda-work/itda-hyve#577 2b, 폴더 열기 itda-doc#27). 그리기는 공유 화면과 한 코드다 — share.js 의 화면(render·draw·
+// 설치 없는 웹 뷰어(itda-work/itda-hyve#577 2b, 폴더 열기 itda-markdown#27). 그리기는 공유 화면과 한 코드다 — share.js 의 화면(render·draw·
 // 보기 꼴·목차·노트·쪽 넘김 키)에 View 원천만 바꿔 끼운다: 이 파일이 share.js 보다 먼저 window.ItdaViewSource 를 두고(body 에
 // data-base 가 없다 — share.js pickSource), 원천은 파일 열기(고르기·끌어놓기)·폴더 열기(고르기·끌어놓기)·붙여넣기·견본 글을
-// wasm(itda-doc.js — ItdaDocLoader)으로 그린 View 다.
+// wasm(itda-markdown.js — ItdaMarkdownLoader)으로 그린 View 다.
 //
 // 문서는 브라우저를 떠나지 않는다: 원문·폴더 안 파일은 File(file.text — 브라우저 안 읽기)·붙여넣기 칸에서만 읽고, 이 파일이 쓰는 요청은
-// 견본 목록·견본 글(samples/ — 같은 출처의 정적 파일, GET)뿐이다(wasm 받기는 itda-doc.js). 폴더 열기·문서 바꾸기는 요청을 내지 않는다.
+// 견본 목록·견본 글(samples/ — 같은 출처의 정적 파일, GET)뿐이다(wasm 받기는 itda-markdown.js). 폴더 열기·문서 바꾸기는 요청을 내지 않는다.
 // index.html 의 CSP 는 제3자 출처로 가는 요청(connect·그림·글꼴·스크립트)을 막고, 그림은 data:·blob: 만 열어 같은 출처 그림 요청도
 // 막는다 — 같은 출처(뷰어를 낸 서버)로 가는 다른 요청은 막지 않으므로, 같은 출처에 원문을 보내지 않는 것은 이 코드가 지킨다.
-//  - 탭 제목은 늘 「itda-doc 뷰어」다(원천의 tabTitle — share.js docTitle). 문서 제목·파일 이름·폴더 이름은 탭 제목·브라우저 기록에 넣지 않는다.
+//  - 탭 제목은 늘 「itda-markdown 뷰어」다(원천의 tabTitle — share.js docTitle). 문서 제목·파일 이름·폴더 이름은 탭 제목·브라우저 기록에 넣지 않는다.
 //  - 테마 CSS 는 doc.themeCSS 를 blob: URL 로 만들어 <link id="viewer-theme"> 에 건다(공유 화면은 서버가 낸 <link> — CSP 는 둘 다
 //    style-src 에 인라인을 열지 않는다). @scope 를 모르는 엔진은 가두지 않은 CSS(unscoped)를 받는다(CSSScopeRule 이 없으면).
 //  - 폴더 열기: 「폴더」 단추(showDirectoryPicker, 없으면 <input webkitdirectory>)나 폴더 끌어놓기(webkitGetAsEntry)로 연 폴더를
@@ -27,7 +27,7 @@
 //    다시 그릴 때 재사용하고 문서·폴더를 바꾸면(새 문서를 그린 뒤) 거둔다. 표에 없거나 뿌리 밖·/ 로 시작·허용 목록 밖은 src 를
 //    data-local-src 로 옮겨 요청하지 않고 경고 칸에 알린다. 파일 하나·붙여넣기로 열면 상대 경로 그림은 그리지 않는다(localImages —
 //    「폴더로 열면 그린다」 경고). 표에서 찾은 그림을 브라우저가 읽지 못하면(연 뒤에 고치거나 옮긴 파일) 문서당 한 번 알리고 경고 칸에 한 줄을 더한다
-//    (source.imageFailed — 지금 문서의 blob: URL 에만 반응한다. itda-doc#67). 원격 그림은 늘 끈다 — mdoc 이 data-remote-src 로 옮기고(경고는 View.warnings), 그래도 남은 원격 src 는
+//    (source.imageFailed — 지금 문서의 blob: URL 에만 반응한다. itda-markdown#67). 원격 그림은 늘 끈다 — mdoc 이 data-remote-src 로 옮기고(경고는 View.warnings), 그래도 남은 원격 src 는
 //    localImages·folderImages 가 옮기며, CSP img-src(data:·blob: 만)가 원격·같은 출처 그림 요청을 막는다.
 //  - 문서 안 상대 링크(#조각·http(s)·mailto·tel 이 아닌 href — 다른 md·// 주소 등)는 href 를 data-local-href 로 옮겨(localLinks)
 //    같은 출처로 이동하지 않는다 — 가운데 단추·새 탭으로 열어도 마찬가지다. 누르면 share.js onClick 이 linkMsg 안내를 낸다(폴더로 열어도
@@ -37,14 +37,14 @@
 //  - 인쇄는 브라우저 인쇄다. 쪽 크기(@page)는 시작할 때 꼴마다 blob: 스타일시트를 media="not all" 로 만들어 두고, 인쇄 직전
 //    (beforeprint)에 보기 꼴·용지에 맞는 하나만 media="print" 로 켠다(viewer.css 의 @media print 가 틀을 숨긴다).
 //    인쇄 단추는 이어보기면 쪽 보기로 바꿔 그린 뒤 인쇄한다(브라우저 메뉴의 인쇄는 지금 꼴 그대로).
-// node 시험(cmd/itda-doc-wasm/testdata/viewer.cjs)이 document 없이 이 파일을 올려 window.ItdaViewer 의 부품(localImages·localLinks·warningLines·
+// node 시험(cmd/itda-markdown-wasm/testdata/viewer.cjs)이 document 없이 이 파일을 올려 window.ItdaViewer 의 부품(localImages·localLinks·warningLines·
 // viewerSource·viewerOpener·resolveImgPath·folderImages·tableFromList·walkEntries·walkHandle·docList·firstDoc·metaChain·readFolderMeta·
 // droppedDir·folderDocError·failedImageURL·watchImageErrors)을 본다 —
 // document 가 없으면 화면을 시작하지 않는다.
 (function () {
   "use strict";
 
-  const TAB_TITLE = "itda-doc 뷰어";
+  const TAB_TITLE = "itda-markdown 뷰어";
   const MAX_BYTES = 8 << 20; // 열 원문의 상한(바이트) — 큰 파일을 실수로 끌어 놓아 탭이 멈추지 않게
   // 폴더 표의 상한: entries 는 항목 수(폴더 걷기는 파일과 폴더, <input webkitdirectory> 는 파일), depth 는 연 폴더 아래 폴더 깊이
   // (page.MaxFolderMetaDepth 와 같은 64). metaBytes 는 _metadata.yml 한 파일의 상한(page.MaxFolderMetaBytes).
@@ -348,7 +348,7 @@
   }
 
   // viewerSource 는 뷰어의 View 원천이다(share.js hostSource 머리 주석의 꼴). deps:
-  //   load() → Promise<doc>(ItdaDocLoader.load), setThemeCSS(css) → Promise(테마 CSS 를 건다 — 걸린 뒤 풀린다),
+  //   load() → Promise<doc>(ItdaMarkdownLoader.load), setThemeCSS(css) → Promise(테마 CSS 를 건다 — 걸린 뒤 풀린다),
   //   unscoped()(@scope 를 모르는 엔진이면 참), onReady(doc)(wasm 이 올라옴), onOpen()(새 문서를 그리기 직전 — 굴린 자리·경고 칸 되돌리기),
   //   onView(v, lines, cur)(그리기 직전 — 경고 목록·상태 칸 칠하기), onWarnings(lines)(그린 뒤 경고 목록이 늘어남), onError(msg)(wasm 을 올리지 못함),
   //   objectURL(file, type)·revokeURL(url)(그림 blob URL — 없으면 URL.createObjectURL·revokeObjectURL. node 시험이 바꿔 낀다).
@@ -568,7 +568,7 @@
   }
 
   const source = viewerSource({
-    load: () => window.ItdaDocLoader.load({ wasm: "itda-doc.wasm" }),
+    load: () => window.ItdaMarkdownLoader.load({ wasm: "itda-markdown.wasm" }),
     setThemeCSS: css => blobSheet($("viewer-theme"), css),
     unscoped: () => typeof window.CSSScopeRule !== "function",
     onReady: d => { paintThemes(d.themes()); loadSamples(); $("doc-title").textContent = "문서를 여세요 — 열기·폴더·끌어놓기·붙여넣기·견본"; setBusy(false); },

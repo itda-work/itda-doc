@@ -3,8 +3,8 @@ package er
 import (
 	"math"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 배치 상수(viewBox 단위, 글자 14 기준). 엔티티 상자는 원본 erBox 의 꼴 — 머리 칸 + 속성 표(열마다 가장 넓은 글 + 여백,

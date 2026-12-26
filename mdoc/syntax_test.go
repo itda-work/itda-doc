@@ -322,7 +322,7 @@ func TestAlerts(t *testing.T) {
 	})
 }
 
-// 1.6 알림 제목 — 표시 뒤 같은 줄의 글(itda-doc#169)
+// 1.6 알림 제목 — 표시 뒤 같은 줄의 글(itda-markdown#169)
 func TestAlertHeading(t *testing.T) {
 	const title = `<p class="markdown-alert-title">`
 	runCases(t, []syntaxCase{

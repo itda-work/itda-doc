@@ -59,11 +59,11 @@ type specExample struct {
 	Section  string `json:"section"`
 }
 
-// skipOrFatalf 는 CommonMark 예제를 읽을 수 없을 때 건너뛴다. ITDA_DOC_STRICT=1 이면(just test·CI) 건너뛰지 않고 실패한다 —
+// skipOrFatalf 는 CommonMark 예제를 읽을 수 없을 때 건너뛴다. ITDA_MARKDOWN_STRICT=1 이면(just test·CI) 건너뛰지 않고 실패한다 —
 // 652 예제 시험이 조용히 빠진 채 통과하지 않게.
 func skipOrFatalf(t *testing.T, format string, args ...any) {
 	t.Helper()
-	if os.Getenv("ITDA_DOC_STRICT") == "1" {
+	if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 		t.Fatalf(format, args...)
 	}
 	t.Skipf(format, args...)

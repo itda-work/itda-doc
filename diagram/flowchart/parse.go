@@ -6,7 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 읽는 문법(Mermaid flowchart 의 부분집합). 원문을 한 번 훑는다 — 닫는 표지를 찾다 실패하면 그 자리에서 *Error 라

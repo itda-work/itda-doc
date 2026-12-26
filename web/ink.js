@@ -1,12 +1,12 @@
 // 판서 — 슬라이드 발표(present.js) 위의 레이저·펜·형광펜·지우개·되돌리기·전부 지우기·도구 막대.
-// 전부 지우기: 단추 짧게 누르기·X 는 이 장, 단추 길게 누르기(터치·펜)·⇧X 는 확인 뒤 모든 장이다(itda-doc#162 — 아래 「모든 장 지우기」).
+// 전부 지우기: 단추 짧게 누르기·X 는 이 장, 단추 길게 누르기(터치·펜)·⇧X 는 확인 뒤 모든 장이다(itda-markdown#162 — 아래 「모든 장 지우기」).
 // 판서는 메모리에만 있고 md 원문·저장 상태를 건드리지 않는다. 발표 슬라이드는 복제본이라 모델은 DOM 밖에(슬라이드 번호 + 설계 px) 둔다 — 공유 중계(relay)가 그대로 쓴다.
 // 보관: 호스트가 dump(key) 로 판서를 JSON 글로 꺼내고 load(key, json) 으로 되살린다(아래 「꺼내기·되살리기」). 어디에 둘지는 호스트 몫이다 — 이 파일은 쓰지 않는다.
 //   언제 꺼낼지는 watch(key, fn) 가 알린다(보이는 목록이 바뀐 뒤 — 입력 이벤트로 짐작하지 않는다).
 // 획 모양(경로·색·바탕 밝기)은 inkshape.js 에 있다 — 공유 보는 화면과 같은 규칙이다.
 // 중계: relay 로 나가는 길을 이으면 모델을 바꿀 때마다 연산을 낸다. 공유·DOM 을 모른다 — 잇지 않으면 연산을 만들지 않는다(공유가 꺼져 있으면 비용이 없다).
-// 받아 그리기: view 가 그 연산·레이저를 받아 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)의 슬라이드에 같은 층·같은 경로로 그린다(itda-doc#108).
-// 호스트 입력: feed(key) 로 호스트가 다른 입력 장치에서 받은 획을 시작·점 추가·끝·지우기로 넣는다(itda-doc#182 — 아래 「호스트 입력」).
+// 받아 그리기: view 가 그 연산·레이저를 받아 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)의 슬라이드에 같은 층·같은 경로로 그린다(itda-markdown#108).
+// 호스트 입력: feed(key) 로 호스트가 다른 입력 장치에서 받은 획을 시작·점 추가·끝·지우기로 넣는다(itda-markdown#182 — 아래 「호스트 입력」).
 //   넣은 획은 포인터 획과 같은 모델·상한·되돌리기·watch·relay 를 탄다. feed 를 부르지 않으면 아무것도 달라지지 않는다.
 //
 // 층(슬라이드 .page 의 자식 — .page 는 contain: paint 로 쌓임 맥락이다):
@@ -33,18 +33,18 @@
   // 호스트 앱의 손가락 밀기(가로 60px 이상·세로 ≤ 가로 × 0.6·900ms 이내)보다 짧은 시간이다 — 돋보기는 천천히 옮기며 읽는 도구라 느린 가로 이동은 밀기가 아니다
   const LOUPE_FLICK_PX = 80, LOUPE_FLICK_RATIO = 0.5, LOUPE_FLICK_MS = 250;
   const RELAY_MS = 33;     // 중계 묶음 간격(ms)
-  // 모든 장 지우기(itda-doc#162): 「전부 지우기」 길게 누르기 문턱(터치·펜, ms)·문턱 뒤 뒤따르는 click 을 먹는 시간(뗀 때부터, ms)·확인이 저절로 닫히는 시간(ms)
+  // 모든 장 지우기(itda-markdown#162): 「전부 지우기」 길게 누르기 문턱(터치·펜, ms)·문턱 뒤 뒤따르는 click 을 먹는 시간(뗀 때부터, ms)·확인이 저절로 닫히는 시간(ms)
   const HOLD_MS = 500, HOLD_EAT_MS = 800, HOLD_MOVE = 10, ASK_MS = 4000;
   const SVG_NS = "http://www.w3.org/2000/svg";
   // 판서가 받지 않는 자리 — 노트·목차·막대·코드 단추 등은 present.js onMouse 의 제외 목록과 같고, YouTube 재생(a.yt·.yt-play)은 호스트가 mousedown 을 창 단계에서 가로채므로 여기서 뺀다.
-  // 호스트의 겹침 층([data-pr-overlay] — present.js 머리 주석 「호스트 계약」)도 판서 자리가 아니다. 노트 표지 점(.pr-note-hint — itda-doc#126) 위에서는
+  // 호스트의 겹침 층([data-pr-overlay] — present.js 머리 주석 「호스트 계약」)도 판서 자리가 아니다. 노트 표지 점(.pr-note-hint — itda-markdown#126) 위에서는
   // 획·레이저 누르기를 시작하지 않고 레이저 커서도 그리거나 보내지 않는다
   const BLOCKED = ".pr-notes, .pr-hud, .pr-notes-grip, .pr-toc, .pr-toc-grip, .pr-ink-bar, .pr-note-hint, .pr-lightbox, .itda-codecopy, .itda-codedraft, .itda-codetitle, a.yt, .yt-play, [data-pr-overlay]";
   const LIMIT_NOTE = "판서 상한(2천 획·20만 점)에 닿았습니다 — 지우면 다시 그릴 수 있습니다";
   const RELAY_NOTE = "판서가 공유 상한을 넘어 보는 사람에게 보내지 못합니다 — 공유 패널의 「판서 함께 보이기」 를 껐다 켜면 다시 시도합니다";
 
   // ---- 모델: 슬라이드 번호 → 획 목록. 획은 {id(그 판서 안 번호), tool: "pen"|"hl", color(팔레트 번호), width(0~2), pts[x,y,…], press[0~1,…]|null, box[x0,y0,x1,y1]}.
-  // 되돌리기는 조작 전후의 목록(획 참조 — 복사가 아니다)을 쥔다. 추가·지우개·전부 지우기가 같은 꼴이다. 모든 장 지우기(itda-doc#162)는 장마다 칸을
+  // 되돌리기는 조작 전후의 목록(획 참조 — 복사가 아니다)을 쥔다. 추가·지우개·전부 지우기가 같은 꼴이다. 모든 장 지우기(itda-markdown#162)는 장마다 칸을
   // 하나씩 쌓고 같은 묶음 표지(g)로 잇는다 — 어느 장에서 되돌리기·다시 실행을 해도 그 묶음이 맨 위인 장들이 한 번에 돌아간다(commitAll·step).
   // live·wiped 는 지금 그리는 획·지우개다(attach — reset 이 본다), out 은 나가는 길(relay), notice·paint 는 도구 막대에 남기는 중계 알림이다.
   // host 는 붙은 발표(attach)의 {settle, redraw, size, feed…} 다 — load 가 판서를 갈아 끼울 때 진행 중인 입력을 확정하고 층을 다시 그린다.
@@ -200,7 +200,7 @@
   // 묶음은 {"k": "reset"|"clear"|"", "ops": […]} 한 줄 JSON 이다. k 가 허브가 보는 전부다 — reset 은 지금 상태 전체로 로그를 바꾸고, clear 는 기록에 전부 지우기를 남긴다.
   // 호스트의 보내기 호출이 순서를 보장한다고 보지 않으므로 묶음은 앞 호출이 끝난 뒤에야 보낸다 — 그 사이의 연산은 다음 묶음에 합쳐진다. 레이저도 같다(마지막 값 하나).
   // known 은 그 reset 뒤로 보는 쪽이 받은 획이다 — 그 밖의 획을 되살리면(reset 이 뺀 되돌리기 칸) id 로 가리킬 수 없어 reset 을 다시 보낸다.
-  // 보기 상태(itda-doc#161 — 발표의 집어 확대·돋보기. 판서가 아니라 모델·dump 에 남지 않는다)도 같은 길로 낸다:
+  // 보기 상태(itda-markdown#161 — 발표의 집어 확대·돋보기. 판서가 아니라 모델·dump 에 남지 않는다)도 같은 길로 낸다:
   //   ["z", 장, 배율, x, y] 그 장을 배율(1 초과)로 확대하고 (x, y)(설계 px — 원래 크기 덱 자리에서 확대한 덱의 왼쪽 위까지)만큼 옮겼다 · ["z"] 원래 크기
   //   ["m", 장, x, y, r, 배율] 그 장의 (x, y)(설계 px)를 반지름 r(보이는 슬라이드 기준 설계 px)의 둥근 돋보기로 배율만큼 키워 보인다 · ["m"] 돋보기 없음
   // 둘 다 마지막 값만 뜻이 있어 보낼 줄(q)에서 같은 종류의 맨 끝 연산을 덮어쓴다(emitView). reset 은 지금 값을 함께 싣는다(없으면 싣지 않는다 — 받는 쪽은 reset 에서 둘 다 비운다).
@@ -412,7 +412,7 @@
     return true;
   }
 
-  // ---- 호스트 입력(feed — itda-doc#182). 호스트가 다른 입력 장치(예: 짝지은 태블릿의 펜)에서 받은 획을 key 의 판서에 넣는다.
+  // ---- 호스트 입력(feed — itda-markdown#182). 호스트가 다른 입력 장치(예: 짝지은 태블릿의 펜)에서 받은 획을 key 의 판서에 넣는다.
   //   const f = feed(key)                  key 는 bookFor 의 열쇠. 판서마다 입력은 하나다 — 같은 key 로 다시 부르면 앞 입력을 close 한다. key 가 없으면 닫힌 입력이다(다 0·거짓)
   //   f.begin(at, tool, color, width) → 획 번호(>0) | 0   at 은 장 번호(0~V_PAGE 정수), 도구·색·굵기는 vLook 과 같고 형광펜은 HL_SKIP 색이 없다. 틀리거나 상한이면 0
   //   f.add(id, pts, press) → 참 | 거짓   pts [x, y, …] 설계 px 유한수 짝수 개(빈 배열은 거짓), press 점마다 0~1 · 점 수와 같다. 틀리면 그 add 전체를 받지 않는다
@@ -533,7 +533,7 @@
     };
   }
 
-  // ---- 받아 그리기(view — itda-doc#108). 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)이 relay 의 묶음·레이저를 받아 슬라이드 위에 그린다.
+  // ---- 받아 그리기(view — itda-markdown#108). 다른 발표 표면(청중 화면 — present.js 「두 화면 발표」)이 relay 의 묶음·레이저를 받아 슬라이드 위에 그린다.
   // 모델은 DOM 밖(장 번호 → 획 id 목록, id → 획)이라 붙이기(mount) 전·뗀 뒤에 온 연산도 남고, 붙이면 그 장들을 그린다. 없는 장의 판서는 모델에만 남는다.
   // 층은 발표자(attach)와 같다: 끝난 획은 그 장 .page 의 .ink-hl·.ink-pen SVG(경로는 dress — pathOf), 진행 중인 획은 .ink-live canvas 하나(그 획의 장으로 옮겨
   // 다닌다), 형광펜 층의 어두운 바탕 판정(slideDark → .ink-dark)도 같다. 레이저만 다르다: 창 전체가 아니라 그 장 .page 의 canvas(.ink-laser-page)라 배율·전환을 탄다.
@@ -942,8 +942,8 @@
 
   // ---- 발표에 붙이기. o = { root, deck, size: [w, h](설계 px), book, slides()(복제된 .page 들), idx(), scale(), paused()(라이트박스·한눈에 보기·검은 화면),
   //   click(target, button, x, own, y)(레이저의 클릭 — 링크·가장자리 넘김·크게 보기, x·y 는 누른 자리의 창 좌표, own 은 아래 onUp), eatClick()(뒤따르는 click 을 먹는다), wake()(도구가 바뀌면 커서 숨김을 다시 판단),
-  //   penOnly(참이면 pointerType "pen" 만 판서 — itda-doc#100. 시작 값이고 발표 중에는 돌려준 setPenOnly(b) 로 바꾼다), settleTransition()(진행 중인 장 넘김 전환을 곧바로 끝낸다 — itda-doc#105, 없어도 된다),
-  //   집어 확대·돋보기(itda-doc#161 — 모두 없어도 된다): scale() 은 확대를 곱한 보이는 배율이고 res() 는 canvas 뒷버퍼 배율(확대를 뺀 값 — 없으면 scale),
+  //   penOnly(참이면 pointerType "pen" 만 판서 — itda-markdown#100. 시작 값이고 발표 중에는 돌려준 setPenOnly(b) 로 바꾼다), settleTransition()(진행 중인 장 넘김 전환을 곧바로 끝낸다 — itda-markdown#105, 없어도 된다),
+  //   집어 확대·돋보기(itda-markdown#161 — 모두 없어도 된다): scale() 은 확대를 곱한 보이는 배율이고 res() 는 canvas 뒷버퍼 배율(확대를 뺀 값 — 없으면 scale),
   //   busy()(참이면 발표가 그 포인터를 쓴다 — 집기·확대 중 이동. 새 판서 입력을 시작하지 않는다), loupe(p)(돋보기 도구의 누른 자리 p(설계 px) — 뗐으면 null),
   //   flick(dir)(돋보기 누르기를 빠르게 좌·우로 밀어 뗐다 — 1 다음·-1 이전. 돋보기는 그 전에 loupe(null) 로 거뒀다. 없으면 밀기를 재지 않는다) }
   function attach(o) {
@@ -1226,15 +1226,15 @@
     }
 
     // ---- 입력(Pointer Events — 펜 필압·getCoalescedEvents 가 여기서 온다. 뒤따르는 mousedown 은 present.js onMouse 가 takes 로 받는다)
-    // 판서 입력이 될 터치 접촉은 touchstart 에서 기본 동작을 취소한다(아래 onTouchStart — itda-doc#157). 그 접촉에는 뒤따르는 mousedown·click 이 오지 않는다고 본다(실기 미검증).
+    // 판서 입력이 될 터치 접촉은 touchstart 에서 기본 동작을 취소한다(아래 onTouchStart — itda-markdown#157). 그 접촉에는 뒤따르는 mousedown·click 이 오지 않는다고 본다(실기 미검증).
     function canStart(e) { return !o.paused() && !(e.target && e.target.closest && e.target.closest(BLOCKED)); }
-    // penOnly(itda-doc#100)면 펜이 아닌 입력(손가락·마우스)은 판서가 아니다 — 획·지우개·레이저를 만들지도 움직이지도 않는다.
+    // penOnly(itda-markdown#100)면 펜이 아닌 입력(손가락·마우스)은 판서가 아니다 — 획·지우개·레이저를 만들지도 움직이지도 않는다.
     // 그 누르기가 발표 입력이 되는가는 takes 가 정한다(도구가 켜진 동안은 먹는다).
     // penOnly 는 발표 중에 바뀐다(setPenOnly — present.js 머리 주석 「펜만 판서」). 이미 쥔 포인터(pointer)는 바뀌기 전 판정 그대로 끝까지 간다 —
     // 손가락 획 도중 펜만으로 바꿔도 그 획은 떼기까지 이어지고, 바뀐 판정은 다음 누르기부터다.
     // 그 예외(쥔 포인터)는 진행 중 입력을 마치는 길(move·up·cancel·lostpointercapture — notPen)에만 둔다. 새 누르기(onDown)는 늘 지금 정책
     // (refused)으로 본다 — 떼기를 놓친 같은 id 의 새 down 은 앞 입력을 먼저 정리한 뒤 판정한다.
-    // 돋보기(loupe — itda-doc#161)는 판서가 아니라 penOnly 와 무관하다 — 손가락·마우스·펜 모두 받는다.
+    // 돋보기(loupe — itda-markdown#161)는 판서가 아니라 penOnly 와 무관하다 — 손가락·마우스·펜 모두 받는다.
     let penOnly = !!o.penOnly;
     const refused = e => penOnly && tool !== "loupe" && e.pointerType !== "pen";
     const notPen = e => refused(e) && e.pointerId !== pointer;
@@ -1245,7 +1245,7 @@
       if (!tool || pointer !== null || !canStart(e)) return; // 진행 중인 입력이 있으면 둘째 손가락은 받지 않는다
       if (o.busy && o.busy()) return; // 발표가 그 포인터를 쓴다(집기·확대 중 이동 — present.js) — 획·지우개·레이저·돋보기를 시작하지 않는다
       if (e.button !== 0 && !(tool === "laser" && e.button === 2)) return;
-      // 판서 입력을 받기 전에 장 넘김 전환을 끝낸다(itda-doc#105) — toDesign 은 멈춘 덱 기준이라, 움직이는 장 위 획은 펜 끝에서 어긋난다.
+      // 판서 입력을 받기 전에 장 넘김 전환을 끝낸다(itda-markdown#105) — toDesign 은 멈춘 덱 기준이라, 움직이는 장 위 획은 펜 끝에서 어긋난다.
       // penOnly 의 펜 아닌 입력은 위(refused)에서 이미 돌아갔다 — 판서가 아니므로 전환을 끊지 않는다
       if (o.settleTransition) o.settleTransition();
       if (tool === "loupe") {
@@ -1362,13 +1362,13 @@
     function unpress(p) {
       if (!p.line) { trail = trail.filter(t => t.press !== p); wakeLaser(); }
     }
-    // abort 는 진행 중인 입력을 남기지 않고 거둔다(itda-doc#161 — 두 손가락 집기가 시작되면 발표가 부른다): 그리던 획은 버리고(취소 — Esc 와 같다),
+    // abort 는 진행 중인 입력을 남기지 않고 거둔다(itda-markdown#161 — 두 손가락 집기가 시작되면 발표가 부른다): 그리던 획은 버리고(취소 — Esc 와 같다),
     // 지우개는 지우기 전으로 되돌리고, 레이저 누르기·돋보기는 거둔다. 포인터도 놓는다. 레이저 누르기는 click 을 먹을 깃발 없이 거둔다 —
     // 두 손가락 누르기에는 뒤따르는 click 이 없어, 세우면 남은 깃발이 다음 별개 click 을 먹는다.
     function abort() {
       cancel();
       if (press) {
-        // 합칠 때 정함(itda-doc#157 과 #161): 자기 접촉을 취소하지 못한 누르기("quiet" 아님)는 뒤따르는 click 이 올 수 있어 onUp 처럼 주인 깃발을 세운다 — 판정 못 한("pending") 누르기는 세우지 않는다(두 손가락 집기는 click 을 만들지 않는다)
+        // 합칠 때 정함(itda-markdown#157 과 #161): 자기 접촉을 취소하지 못한 누르기("quiet" 아님)는 뒤따르는 click 이 올 수 있어 onUp 처럼 주인 깃발을 세운다 — 판정 못 한("pending") 누르기는 세우지 않는다(두 손가락 집기는 click 을 만들지 않는다)
         const q = press;
         unpress(q);
         if (q.state === "loud") { const own = { up: false }; loose.set(q.id, own); o.eatClick(own); }
@@ -1377,7 +1377,7 @@
       settle();
     }
     // pause 는 한눈에 보기·검은 화면으로 들어갈 때 부른다 — 레이저 자취는 drawLaser 가 쉬는 동안 지운다. 라이트박스는 누르기로만 열려 진행 중인 입력이 없다.
-    // end 는 진행 중인 입력을 거기까지 끝낸다(itda-doc#161 — 발표의 화면 상태가 바뀔 때 present.js endInputs 가 부른다): 획·지우개는 확정하고, 레이저 누르기·
+    // end 는 진행 중인 입력을 거기까지 끝낸다(itda-markdown#161 — 발표의 화면 상태가 바뀔 때 present.js endInputs 가 부른다): 획·지우개는 확정하고, 레이저 누르기·
     // 돋보기는 거둔다(settle). 쥔 입력이 없으면 아무것도 하지 않는다.
     function end() { settle(); }
     // moved 는 슬라이드가 화면에서 옮겨지거나 크기가 달라진 뒤 부른다(present.js — 확대·옮김이 바뀜, 맞춤이 바뀜). 레이저 점과 자취를 지운다 — 발표자 화면과
@@ -1404,7 +1404,7 @@
     for (const [t, f] of on) root.addEventListener(t, f);
     window.addEventListener("blur", onBlur);
 
-    // ---- 터치 기본 동작 취소(itda-doc#157). iPad 웹뷰는 Pointer Events 만 듣는 판서에서 펜 접촉 일부를 페이지에 보내지 않는다(이슈의 실기 관찰 —
+    // ---- 터치 기본 동작 취소(itda-markdown#157). iPad 웹뷰는 Pointer Events 만 듣는 판서에서 펜 접촉 일부를 페이지에 보내지 않는다(이슈의 실기 관찰 —
     // 빠진 획은 touchstart·pointerdown 이 둘 다 오지 않았다). 그래서 판서 입력이 될 접촉의 touchstart 를 시작부터 취소한다(onTouchStart).
     // 취소하는 접촉: 도구가 켜졌고(tool) 쉬는 화면이 아니며(o.paused() 거짓) 덱(deck — 판서 좌표의 슬라이드) 안, BLOCKED 밖에서 시작한 것.
     // 펜(touchType "stylus")은 늘, 손가락은 penOnly 가 거짓일 때만이다 — 펜만 판서의 손가락은 호스트의 밀기라 취소하지 않는다.
@@ -1487,7 +1487,7 @@
       if (tool === "laser") fitLaser();
       wakeLaser();
       o.wake();
-      if (o.toolSet) o.toolSet(); // 발표가 진행 중인 집기·옮기기를 끝낸다(present.js dropTouches — itda-doc#161)
+      if (o.toolSet) o.toolSet(); // 발표가 진행 중인 집기·옮기기를 끝낸다(present.js dropTouches — itda-markdown#161)
     }
     function setColor(i) { if ((tool === "pen" || tool === "hl") && canColor(i)) { pref[tool].color = i; paintBar(); } }
     function setWidth(i) { if (tool === "pen" || tool === "hl") { pref[tool].width = i; paintBar(); } }
@@ -1521,7 +1521,7 @@
       sync(i);
       paintBar();
     }
-    // ---- 모든 장 지우기(itda-doc#162). 「전부 지우기」 길게 누르기(터치·펜 HOLD_MS)·⇧X 가 막대 안 확인(.pr-ink-ask — 「모든 장 지우기? 지우기·취소」)을 띄운다.
+    // ---- 모든 장 지우기(itda-markdown#162). 「전부 지우기」 길게 누르기(터치·펜 HOLD_MS)·⇧X 가 막대 안 확인(.pr-ink-ask — 「모든 장 지우기? 지우기·취소」)을 띄운다.
     // 판서가 하나도 없으면 띄우지 않는다. ASK_MS 안에 고르지 않거나 Esc·도구 바꿈·발표 뗌이면 취소다(아무것도 지우지 않는다). 「지우기」 는 판서가 있는 장마다
     // 빈 목록으로 바꾸고(commitAll — 되돌리기·다시 실행 한 번에 모두) 중계에는 장마다 ["c", 장] 을 같은 차례에 내어 한 묶음(k "clear")으로 보낸다.
     // 받는 쪽(view op1 "c")은 장 하나 지우기와 같은 연산이라 바꾸지 않았다.
@@ -1589,7 +1589,7 @@
 
     // ---- 도구 막대
     // 막대(.pr-ink-bar)는 단추 행(.pr-ink-row)과 그 아래 안내(.pr-ink-note — 용량·중계)로 나뉜다. 터치 화면에서 단추 행은 한 줄로 두고
-    // 넘치면 가로로 굴린다(present.css @media (hover: none)) — 안내는 행 밖이라 굴림 끝에 묻히지 않는다(itda-doc#161).
+    // 넘치면 가로로 굴린다(present.css @media (hover: none)) — 안내는 행 밖이라 굴림 끝에 묻히지 않는다(itda-markdown#161).
     // 행이 넘치면 막대에 more-l·more-r 를 걸어 굴릴 쪽 가장자리를 흐리게 보인다(paintMore — 행의 scroll·크기 바뀜).
     function buildBar() {
       barEl = root.appendChild(el("div", "pr-ink-bar"));
@@ -1602,7 +1602,7 @@
         return b;
       };
       for (const [t, label, k] of [["laser", "레이저", "L"], ["pen", "펜", "P"], ["hl", "형광펜", "H"], ["erase", "지우개", "E"]]) toolBtns[t] = btn("pr-ink-tool", label, label + "(" + k + ")", () => setTool(t));
-      // 돋보기(itda-doc#161) — 발표가 그리는 길(o.loupe)을 줬을 때만 단추를 둔다
+      // 돋보기(itda-markdown#161) — 발표가 그리는 길(o.loupe)을 줬을 때만 단추를 둔다
       if (o.loupe) toolBtns.loupe = btn("pr-ink-tool pr-ink-loupe-btn", "돋보기", "돋보기(M) — 누른 자리를 둥근 창으로 키워 보인다. 켠 채 두 손가락으로 집으면 창 크기가 바뀐다", () => setTool("loupe"));
       rowEl.appendChild(el("span", "pr-ink-gap"));
       COLORS.forEach((c, i) => {

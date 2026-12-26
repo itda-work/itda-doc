@@ -3,8 +3,8 @@ package flowchart
 import (
 	"math"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 계층 배치(Sugiyama)는 공통 패키지 diagram/layered 다(itda-hyve#409 ④ — ER 이 같은 배치를 쓰게 꺼냈다). 여기는 흐름도 노드의
