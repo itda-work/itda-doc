@@ -58,7 +58,7 @@ go install github.com/itda-work/itda-doc/cmd/itda-doc@latest
 
 itda-doc render 보고서.md                    # HTML 조각(mdoc.Render)
 itda-doc render -page -theme mono 보고서.md  # 표지·차례·base.css·테마 CSS 가 든 단일 HTML(JS 없음)
-itda-doc check 보고서.md 발표.md             # "파일:줄: 코드 메시지", 경고가 있으면 종료 코드 1
+itda-doc check 보고서.md 발표.md             # "파일:줄: 코드 [심각도] 메시지", 경고가 있으면 종료 코드 1
 itda-doc syntax charts                       # 문법 안내 한 주제(인자 없으면 주제 목록)
 itda-doc themes -themes ~/회사테마            # 내장·사용자 테마 목록
 ```

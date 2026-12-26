@@ -23,7 +23,7 @@ type state struct {
 	toc       []TOCItem
 	tocPlaced bool
 	todos     []todoItem      // 남은 할 일(문서 차례) — todos.go collectTodos
-	todoIDs   map[string]bool // 할 일 id(todo-k) — 다른 id 가 비킨다(todos.go collectTodos, headings.go processHeadings)
+	reserved  map[string]bool // 다른 id 가 비키는 id — 할 일 id(todo-k — todos.go collectTodos). 발표자 노트를 그릴 때는 본문이 쓴 id(speaker.go)
 
 	headings map[*ast.Heading]*headingInfo
 	images   map[*ast.Image]*imageInfo
@@ -62,8 +62,15 @@ type state struct {
 	nestingGated int // 상한을 건 블록 파서 수(시험이 본다)
 	// 열린 ::: 컨테이너(바깥부터)와, 닫는 줄을 안쪽에 넘긴 가장 안쪽 컨테이너·그 줄 — container.go
 	containers []*Container
+	opened     []*Container // 연 ::: 컨테이너 전부(연 차례) — speakerexposed.go
 	passedBy   *Container
 	passedLine int
+	nameHints  map[string]string // 모르는 컨테이너 이름 → 경고에 붙인 말(containernames.go)
+	// 발표자 노트(speaker.go) — speakers 는 가장 바깥 것만 원문 차례로(container.go Open). speakerPass 는 발표자 노트의 글을 그리는
+	// 렌더(renderSpeakers)인지, footnotePrefix 는 그때 각주 id 앞에 붙이는 글이다(본문 각주 id 와 겹치지 않게 — 본문 렌더는 비어 있다).
+	speakers       []*Container
+	speakerPass    bool
+	footnotePrefix []byte
 }
 
 func newState(src []byte, meta Meta, opts Options) *state {
@@ -90,6 +97,7 @@ func newState(src []byte, meta Meta, opts Options) *state {
 		textPctWarned: map[int]bool{},
 		delims:        map[ast.Node]int{},
 		closers:       map[ast.Node]int{},
+		nameHints:     map[string]string{},
 		// 상한을 넘는 겹을 받아들이면 파싱을 멈춘다 — nesting.go
 		nestingLimit: MaxNestingDepth,
 	}
@@ -100,7 +108,7 @@ func newState(src []byte, meta Meta, opts Options) *state {
 			extension.Strikethrough,
 			extension.TaskList,
 			extension.DefinitionList,
-			extension.Footnote,
+			extension.NewFootnote(extension.WithFootnoteIDPrefixFunction(func(ast.Node) []byte { return st.footnotePrefix })),
 		),
 		// 제목 id·속성은 goldmark 의 WithAutoHeadingID·WithHeadingAttribute 를 쓰지 않고 직접 한다
 		// (GitHub 규칙의 id, {-}, 속성의 data-* 제한).

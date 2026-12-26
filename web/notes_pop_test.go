@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 발표자 노트 판(itda-hyve#1040 2단계): 막대의 「노트」 단추(#notes-btn) 하나와 그 아래 판(#notes-pop — 위치·글자 크기). 여닫기(share.js notesPop)를
+// 슬라이드 노트 판(itda-hyve#1040 2단계): 막대의 「노트」 단추(#notes-btn) 하나와 그 아래 판(#notes-pop — 위치·글자 크기). 여닫기(share.js notesPop)를
 // 가짜 DOM 으로 node 에서 돌린다 — 단추 누름 토글, 판 안 단추 누름은 열린 채, 바깥 pointerdown·Esc(열렸을 때만 — 캡처에서 막고 단추로 초점)·초점 이탈은 닫음,
 // aria-expanded 가 상태와 같음, 단추의 .on 은 건드리지 않음(노트 켜짐 표시 — paintNotesSwitch), 바깥 누름 사건을 막지 않음(호스트의 다른 메뉴도 닫힌다).
 func TestShareNotesPop(t *testing.T) {
@@ -90,11 +90,11 @@ func TestShareNotesPopPlace(t *testing.T) {
 	}
 	bar := sw[:pop]
 	if n := strings.Count(bar, "<button"); n != 1 || !strings.Contains(bar, `id="notes-btn"`) || !strings.Contains(bar, `aria-controls="notes-pop" aria-expanded="false"`) ||
-		!strings.Contains(bar, `aria-label="발표자 노트"`) || !strings.Contains(bar, `<use href="#i-notes"/>`) || !strings.Contains(bar, `<span class="notes-k">노트</span>`) {
+		!strings.Contains(bar, `aria-label="슬라이드 노트"`) || !strings.Contains(bar, `<use href="#i-notes"/>`) || !strings.Contains(bar, `<span class="notes-k">노트</span>`) {
 		t.Errorf("막대에 바로 보이는 노트 요소가 「노트」 단추 하나(아이콘·글·aria)가 아님(단추 %d 개)\n%s", n, bar)
 	}
 	in := sw[pop:]
-	if !strings.HasPrefix(in, `<div class="notes-pop" id="notes-pop" role="group" aria-label="발표자 노트 위치·글자 크기" hidden>`) {
+	if !strings.HasPrefix(in, `<div class="notes-pop" id="notes-pop" role="group" aria-label="슬라이드 노트 위치·글자 크기" hidden>`) {
 		t.Error("판이 hidden 으로 시작하지 않음")
 	}
 	for _, want := range []string{`data-notes="off"`, `data-notes="right"`, `data-notes="below"`, `data-note-font="-1"`, `data-note-font="1"`, `id="note-fs-val"`} {
@@ -136,7 +136,7 @@ func TestShareNotesPopPlace(t *testing.T) {
 		".share-view .notes-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60;",
 		"background: var(--ui-panel); border: 1px solid var(--ui-line); border-radius: 10px; box-shadow: var(--ui-shadow);",
 		// 좁은 폭: 900px 에서 단추 글자를 숨기고(아이콘만), 600px 에서 「오른쪽」 을 숨긴다(폰은 늘 아래)
-		"@media (max-width: 900px) { /* 좁은 폭(호스트 막대의 문턱과 같다): 단추는 아이콘만 — 이름은 aria-label 「발표자 노트」 가 남는다 */\n  .share-view .notes-btn .notes-k { display: none; }",
+		"@media (max-width: 900px) { /* 좁은 폭(호스트 막대의 문턱과 같다): 단추는 아이콘만 — 이름은 aria-label 「슬라이드 노트」 가 남는다 */\n  .share-view .notes-btn .notes-k { display: none; }",
 		"@media (max-width: 600px) {\n  .share-view .notes-switch [data-notes=\"right\"] { display: none; }",
 	} {
 		if !strings.Contains(css, want) {

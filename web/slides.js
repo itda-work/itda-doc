@@ -9,8 +9,10 @@
 //   - 분할 그림(mdoc 이 패널로 표시한 맨 위 블록 — data-slide-panel, itda-hyve#550)은 묶음의 패널로 빼 슬라이드 한쪽을 위아래 끝까지 채운다(takeSlot)
 //   - 배경 그림(mdoc 이 배경으로 표시한 맨 위 블록 — data-slide-bg, itda-hyve#569)은 묶음의 배경으로 빼 슬라이드 전체(제목 띠 포함)를 채운다(takeSlot)
 //   - .fit 그림만 든 문단(mdoc 이 class fit-row 를 단 맨 위 문단, itda-hyve#569)은 같은 높이로 가로에 늘어놓는다(rowCaptions·pager.js placeFit)
-// 목차(nav.toc)와 할 일 모음(nav.todos, :::todos — itda-doc#74)은 슬라이드에 넣지 않는다. :::notes 는 슬라이드에서 빼 발표자 노트로 모은다(슬라이드·PDF 에는 안 보인다 —
+// 목차(nav.toc)와 할 일 모음(nav.todos, :::todos — itda-doc#74)은 슬라이드에 넣지 않는다. :::notes 는 슬라이드에서 빼 슬라이드 노트로 모은다(슬라이드·PDF 에는 안 보인다 —
 // 미리보기의 노트 칸·발표 N 칸만 쓴다, itda-hyve#344). 노트는 원문에서 놓인 자리의 장에 붙는다(groups·notePage, itda-hyve#518).
+// 발표자 노트(:::speaker)는 여기 오는 HTML 에 빈 노트 자리(class notes, data-line 만)로만 있다 — 글은 호스트가 따로 받아 장마다의 노트 줄(build 의
+// noteLines)로 장에 나누고 노트 칸에 넘긴다(placeNotes 의 speaker).
 // 차례로 나타내기: ". . ."(div.pause) 뒤의 블록, :::incremental(또는 slides.incremental 이면 모든 목록, :::nonincremental 안은 빼고)의
 // 목록 항목에 data-step(1, 2, …)을 단다. 미리보기·PDF 는 모두 보이고(정적), 발표(present.js)가 단계별로 보인다.
 (function () {
@@ -392,9 +394,10 @@
 
   // build 는 flow(문서 흐름 HTML 이 든 요소)를 target 안의 슬라이드(.page.slide)로 나눈다.
   // o = { ratio, level, incremental, fontScale(slides.font-scale — 0 이면 기본), textSize(slides.text-size pt — 0 이면 테마 값), logo, org, footer(글자), info, memo, key }.
-  // 돌려주는 값: { slides, notes[], overflow, ms, pages[], made, reused }
+  // 돌려주는 값: { slides, notes[], noteLines[], overflow, ms, pages[], made, reused }
   // notes[i] 는 슬라이드 i 에 붙은 노트 HTML 이다(없으면 "") — 노트는 원문에서 놓인 자리의 장에 붙는다(notePage, itda-hyve#518). 넘쳐 생긴
   // 「(계속)」 장도 제 노트만 갖고, 노트가 붙지 않은 장은 미리보기 노트 칸·발표 N 칸·공유 보는 화면 모두 「노트 없음」이다.
+  // noteLines[i] 는 슬라이드 i 에 붙은 노트 자리의 줄 번호(number[], 원문 차례)다 — 글이 없는 빈 자리도 든다(noteLinesOf).
   // 이어 만들기(itda-hyve#658): o.memo(빈 객체로 시작해 렌더마다 같은 것을 넘긴다)를 주면 지난번 묶음을 기억해 두고, 서명(incr.js sig — 묶음
   // 종류·구역 차례·제목·블록·노트, 위치 속성은 상대값)이 같은 묶음의 장은 다시 만들지 않고 지난번 노드를 그대로 쓴다 — 위치 속성만 차이만큼
   // 밀고(shift) 번호는 아래 number 가 고친다. 노트 HTML 은 이번 묶음의 노트로 다시 만든다 — 노트 안 표의 위치값도 밀려야 하고, 장 배치(slots)는 서명이 같으면
@@ -424,7 +427,7 @@
       if (memo.key === key && memo.units) old = indexUnits(memo.units);
       else { I.clear(memo); memo.key = key; }
     }
-    const notes = [], pages = [], units = [];
+    const notes = [], noteLines = [], pages = [], units = [];
     let overflow = 0, sections = 0, made = 0, reused = 0;
     for (const g of gs) {
       const nth = g.kind === "section" ? ++sections : 0;
@@ -448,11 +451,12 @@
       units.push(u);
       pages.push(...u.pages);
       notes.push(...u.notes);
+      noteLines.push(...noteLinesOf(u.pages, u.slots, g.notes)); // 그대로 쓰는 장도 민 뒤(shift)의 줄로 매번 읽는다
       overflow += u.overflow;
     }
     number(pages);
     if (I) memo.units = units; // 이번 차례의 묶음만 — 쓰지 않은 옛 묶음의 장은 놓는다
-    return { slides: pages.length, notes, overflow, ms: Math.round(performance.now() - t0), pages, made, reused };
+    return { slides: pages.length, notes, noteLines, overflow, ms: Math.round(performance.now() - t0), pages, made, reused };
   }
 
   // boardKey 는 장 모양을 정하는 build 옵션 전부다(묶음 서명 밖의 값). o.key 는 호출자가 더하는 값(테마·용지 같은 화면 쪽 조건)이다.
@@ -460,10 +464,9 @@
     return JSON.stringify([o.ratio, o.level || 0, !!o.incremental, o.fontScale || 0, o.textSize || 0, o.logo || "", o.footer || "", o.info || null,
       document.documentElement.lang || "", o.key || ""]);
   }
-  // groupEls 는 묶음이 장을 만들 때 읽는 원본 요소 전부다(서명과 위치 기준).
-  function groupEls(g) {
-    return [g.src, g.title, g.lead, g.panel && g.panel.block, g.bg && g.bg.block, ...g.blocks, ...g.notes.map(n => n.el)];
-  }
+  // pageEls 는 묶음의 장 안에 놓이는 원본 요소다(없는 것은 빈 값). groupEls 는 장을 만들 때 읽는 원본 요소 전부 — 맨 위 노트까지다(서명과 위치 기준).
+  function pageEls(g) { return [g.src, g.title, g.lead, g.panel && g.panel.block, g.bg && g.bg.block, ...g.blocks]; }
+  function groupEls(g) { return [...pageEls(g), ...g.notes.map(n => n.el)]; }
   // groupSig 는 묶음의 서명이다 — 종류, 구역 차례(구역 장은 번호 자리에 차례를 쓸 수 있다), 원본 요소, 노트가 붙는 법(at).
   function groupSig(I, g, nth, b) {
     const parts = [g.kind, nth, "t", g.src || "", g.title || "", "l", g.lead || "", "p", g.panel ? g.panel.block : "", "b", g.bg ? g.bg.block : "", "k", ...g.blocks, "n"];
@@ -489,6 +492,12 @@
   // 돌려주는 값: { pages, notes(장마다 노트 HTML), slots(장마다 붙은 노트의 g.notes 번호), overflow, ok(만들 때 장 안 그림이 모두 읽혔고 깨지지 않았는가) }
   function makeGroup(g, nth, target, o, scale) {
     let overflow = 0;
+    // 장 안에 남는 노트 자리(목록·인용·다단 안의 것)의 줄은 data-slot-line 으로 옮긴다 — 장의 data-line 은 보이는 블록에만 둔다. 보이지 않는 자리에
+    // 두면 원문 줄로 장 안의 요소를 찾는 쪽(호스트 앱의 커서 따라가기, 여기 firstLine)이 높이 없는 그 자리를 고른다. noteLinesOf 가 읽고 incr.js 가 민다.
+    for (const b of pageEls(g)) if (b) for (const x of b.querySelectorAll(".notes[data-line]")) {
+      x.setAttribute("data-slot-line", x.getAttribute("data-line"));
+      x.removeAttribute("data-line");
+    }
     const sub = document.createElement("div");
     target.appendChild(sub);
     if (g.kind === "title") {
@@ -652,18 +661,55 @@
   }
 
   // noteHTML 은 한 장에 붙은 노트 요소들의 HTML 이다(원문 차례로 잇는다) — 빈 노트(공유가 「노트 함께 보이기」 꺼짐에서 남긴 빈 자리 — mdoc transform.go
-  // notes)는 「노트 없음」 으로 친다. 노트가 하나도 없거나 모두 비면 "".
+  // notes, 안에 빈 노트 자리만 든 것 — emptyNote)는 「노트 없음」 으로 친다. 노트가 하나도 없거나 모두 비면 "".
   function noteHTML(els) {
-    return els.map(n => n.innerHTML).filter(h => h.trim() !== "").join("\n");
+    return els.filter(n => !emptyNote(n)).map(n => n.innerHTML).join("\n");
+  }
+  // emptyNote 는 노트 n 안에 보일 것이 없는지다. 안에 든 빈 노트 자리(발표자 노트의 자리)와 그것만 감싼 목록·인용·상자는 보일 것이 아니다.
+  function emptyNote(n) {
+    if (n.querySelector(".notes")) {
+      n = n.cloneNode(true);
+      for (const x of [...n.querySelectorAll(".notes")]) {
+        for (let e = x; e && e !== n && e.innerHTML.trim() === "";) { const p = e.parentNode; e.remove(); e = p; }
+      }
+    }
+    return n.innerHTML.trim() === "";
+  }
+
+  // noteLinesOf 는 묶음 하나의 장마다 붙은 노트 자리(.notes)의 줄(mdoc 이 단 data-line) 목록이다(줄 차례). 맨 위 노트는 붙은 장(slots — notePage)에,
+  // 목록·인용·다단·각주 안의 노트는 장 안에 그 요소로 남아 있으므로(줄은 data-slot-line — makeGroup) 그려진 장에 넣는다. 노트 안에 든 노트 자리도 바깥
+  // 노트의 장에 넣는다. 같은 줄은 묶음에서 한 번만 센다 — 넘친 장마다 되풀이되는 사본(머리표 leadCopy·패널 slotBox)은 첫 장의 것이다. 줄이 없는 노트
+  // 자리는 넣지 않는다.
+  function noteLinesOf(pages, slots, notes) {
+    const seen = new Set();
+    return pages.map((pg, j) => {
+      const at = [...pg.querySelectorAll(".notes[data-slot-line]")].map(x => x.getAttribute("data-slot-line")), lines = [];
+      for (const i of slots[j]) at.push(...[notes[i].el, ...notes[i].el.querySelectorAll(".notes")].map(x => x.getAttribute("data-line")));
+      for (const a of at) {
+        const v = Number(a);
+        if (v > 0 && !seen.has(v)) { seen.add(v); lines.push(v); }
+      }
+      return lines.sort((a, b) => a - b);
+    });
   }
 
   // ---- 노트 칸(itda-hyve#344) — 호스트 앱의 슬라이드 미리보기와 공유 보는 화면(share.js)이 함께 쓴다.
   // 노트 칸(aside.slide-note)은 슬라이드(.page) 밖이라 슬라이드 수·발표 사본·쪽 넘김(.page 만 센다)에 섞이지 않는다. 두 화면 모두 칸을 transform 이
   // 걸린 #pages 의 형제 상자(#notes)에 둔다 — WebKit 은 transform 요소 안에 합성 층 자손(굴러가는 칸)이 있으면 조상 전체를 비트맵으로 늘려 글자가 흐려진다(itda-hyve#752).
 
-  // placeNotes 는 box(#pages) 안의 슬라이드마다 노트 칸을 만들어 o.into(#notes)에 붙인다. o = { notes[](build 의 값), on(붙일지), into(칸을 넣을 상자 — 없으면
-  // 칸을 쪽 바로 뒤 형제로), grip(오른쪽 배치에서 끌어 너비를 바꾸는 손잡이 .sn-grip 을 칸 왼쪽에 둘지) }. on 이 거짓이면 지우기만 한다.
-  // 노트가 없는 슬라이드는 넘쳐 생긴 「(계속)」 장이든 아니든 「노트 없음」(오른쪽 배치에서만 보이고 아래 배치에서는 접힌다, itda-hyve#518). 오른쪽 배치에서
+  // noteBody 는 노트 글 하나의 상자(.sn-body)다 — 발표자 노트와 슬라이드 노트가 같은 서식을 받는다.
+  const noteBody = html => {
+    const body = el("div", "sn-body");
+    body.innerHTML = html; // mdoc 이 만든 HTML(스크립트 없음, CSP 가 2차로 막는다) — 발표 N 칸과 같은 글
+    for (const x of body.querySelectorAll("[id]")) x.removeAttribute("id"); // 목차·링크가 노트 칸을 가리키지 않게(발표 사본과 같다)
+    return body;
+  };
+
+  // placeNotes 는 box(#pages) 안의 슬라이드마다 노트 칸을 만들어 o.into(#notes)에 붙인다. o = { notes[](build 의 값), speaker[](장마다 발표자 노트 HTML — 없어도
+  // 된다), on(붙일지), into(칸을 넣을 상자 — 없으면 칸을 쪽 바로 뒤 형제로), grip(오른쪽 배치에서 끌어 너비를 바꾸는 손잡이 .sn-grip 을 칸 왼쪽에 둘지) }.
+  // on 이 거짓이면 지우기만 한다. 칸 안의 차례: 발표자 노트 구역(.sn-speaker — 이름표 .sn-speaker-label 과 글 .sn-body), 그 아래 슬라이드 노트(칸 바로 아래
+  // .sn-body). 있는 것만 넣는다 — 슬라이드 노트만 있으면 칸 바로 아래 .sn-body 하나다. 구역의 모양은 base.css 다. 공유 보는 화면(share.js)은 speaker 를 넘기지 않는다.
+  // 둘 다 없는 슬라이드는 넘쳐 생긴 「(계속)」 장이든 아니든 「노트 없음」(오른쪽 배치에서만 보이고 아래 배치에서는 접힌다, itda-hyve#518). 오른쪽 배치에서
   // 노트 있는 장 바로 뒤의 빈 「(계속)」 장 칸은 layoutNotes 가 숨기고 앞 칸을 늘인다(noteSpans, itda-hyve#1102).
   function placeNotes(box, o) {
     for (const x of (o.into || box).querySelectorAll(":scope > .slide-note")) x.remove();
@@ -675,14 +721,14 @@
         const g = n.appendChild(el("div", "sn-grip"));
         g.title = "끌어 노트 칸 너비 바꾸기 — 두 번 누르면 기본 너비";
       }
-      const html = o.notes[i] || "";
-      if (!html) { n.classList.add("sn-empty"); n.appendChild(el("p", "sn-none", "노트 없음")); }
-      else {
-        const body = el("div", "sn-body");
-        body.innerHTML = html; // mdoc 이 만든 HTML(스크립트 없음, CSP 가 2차로 막는다) — 발표 N 칸과 같은 글
-        for (const x of body.querySelectorAll("[id]")) x.removeAttribute("id"); // 목차·링크가 노트 칸을 가리키지 않게(발표 사본과 같다)
-        n.appendChild(body);
+      const html = o.notes[i] || "", speaker = (o.speaker && o.speaker[i]) || "";
+      if (!html && !speaker) { n.classList.add("sn-empty"); n.appendChild(el("p", "sn-none", "노트 없음")); }
+      if (speaker) {
+        const s = n.appendChild(el("div", "sn-speaker"));
+        s.appendChild(el("div", "sn-speaker-label", "발표자 노트"));
+        s.appendChild(noteBody(speaker));
       }
+      if (html) n.appendChild(noteBody(html));
       if (o.into) o.into.appendChild(n); else pg.after(n);
     });
   }

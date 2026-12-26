@@ -65,14 +65,20 @@ func (p *containerParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 	}
 	lineNo := p.st.lines.line(seg.Start)
 	n := &Container{Name: string(m[2])}
+	n.speaker = n.Name == "speaker"
 	if m[3] != nil {
 		a, err := parseAttrs(string(m[3]))
 		if err != nil {
 			// 속성을 못 읽은 여는 줄은 컨테이너로 보지 않는다 — 글자로 남아 틀린 곳이 보인다
-			p.st.warn(lineNo, WarnBadAttribute, "컨테이너 속성을 읽지 못함: "+err.Error())
+			msg := "컨테이너 속성을 읽지 못함"
+			if colonKindOf(line[pos:]) != colonSpeaker {
+				msg += ": " + err.Error()
+			}
+			p.st.warn(lineNo, WarnBadAttribute, msg)
 			return nil, parser.NoChildren
 		}
 		n.Attrs = a
+		n.speaker = n.speaker || a.has("speaker")
 		if w, ok := a.get("width"); ok {
 			css, ok := cssLength(w)
 			switch {
@@ -82,13 +88,22 @@ func (p *containerParser) Open(parent ast.Node, reader text.Reader, pc parser.Co
 				n.Width = css
 				n.Attrs.Data = a.without("width")
 			default:
-				p.st.warn(lineNo, WarnBadAttribute, fmt.Sprintf("column width %q 는 길이 형식(40%%·60mm 등)이 아니라 버림", w))
+				msg := "column width 가 길이 형식(40%·60mm 등)이 아니라 버림"
+				if !n.speaker {
+					msg = fmt.Sprintf("column width %q 는 길이 형식(40%%·60mm 등)이 아니라 버림", w)
+				}
+				p.st.warn(lineNo, WarnBadAttribute, msg)
 				n.Attrs.Data = a.without("width")
 			}
 		}
 	}
+	if n.speaker && !inSpeaker(parent) {
+		p.st.speakers = append(p.st.speakers, n) // 안쪽 줄을 지우고 다시 파싱한다(speaker.go)
+	}
+	p.st.checkContainerName(n, lineNo)
 	reader.AdvanceToEOL()
 	p.st.containers = append(p.st.containers, n)
+	p.st.opened = append(p.st.opened, n)
 	return n, parser.HasChildren
 }
 
@@ -98,6 +113,9 @@ func (p *containerParser) Continue(node ast.Node, reader text.Reader, pc parser.
 		return parser.Close
 	}
 	line, seg := reader.PeekLine()
+	if n.speaker {
+		n.cuts = append(n.cuts, lineCut{p.st.lines.line(seg.Start), seg.Start})
+	}
 	w, pos := util.IndentWidth(line, reader.LineOffset())
 	if w >= 4 || pos >= len(line) || !isCloseLine(line[pos:]) {
 		return parser.Continue | parser.HasChildren
@@ -131,13 +149,12 @@ func (p *containerParser) Close(node ast.Node, reader text.Reader, pc parser.Con
 		return
 	}
 	p.st.popContainer(n)
-	if !n.closed && !p.st.indentedClose(n) {
-		name := n.Name
-		if name == "" {
-			name = "{…}"
-		}
+	if n.speaker {
+		n.innerEnd = p.st.innerEnd(n, reader, pc)
+	}
+	if !n.closed && !p.st.indentedClose(n) && (!n.speaker || inSpeaker(n.Parent())) { // 발표자 노트의 것은 speaker-exposed 가 알린다(speakerexposed.go)
 		p.st.warn(p.st.lines.line(n.Pos()), WarnUnclosedContainer,
-			fmt.Sprintf(":::%s 가 닫히지 않아 감싼 블록 끝에서 닫음", name))
+			fmt.Sprintf(":::%s 가 닫히지 않아 감싼 블록 끝에서 닫음", n.label()))
 	}
 }
 

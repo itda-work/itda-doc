@@ -32,7 +32,7 @@
 // ⑦ 목차 강조의 id → 제목 Map 은 본문을 바꿀 때 한 번 만들고 스크롤 프레임은 그것을 쓴다(headingFinder 의 refresh·index).
 // ⑨ 쪽 넘김 키: ←/→·PageUp/PageDown·Space/Shift+Space·Home/End 로 쪽 보기는 이전·다음 쪽 맨 위, 슬라이드 보기는 이전·다음 장 가운데,
 // 이어보기는 보기 영역 높이 − 40px 만큼(pager.js pageNav — 문서 창 보기 모드와 같은 규칙). 키로 넘기면 따라가기가 이 화면에서 잠시 풀린다(keyHandler).
-// 발표자 노트(itda-hyve#344 결정 7): 호스트가 공유의 「발표자 노트 함께 보이기」 를 켰을 때만 view.json 에 노트가 온다(꺼져 있으면 서버가 뺀다).
+// 슬라이드 노트(itda-hyve#344 결정 7): 호스트가 공유의 「슬라이드 노트 함께 보이기」 를 켰을 때만 view.json 에 노트가 온다(꺼져 있으면 서버가 뺀다).
 // 노트가 온 슬라이드 보기에서만 「노트: 끔 | 오른쪽 | 아래」(기본 아래 — 폰)와 글자 A−/A+ 를 보인다. 노트 칸은 문서 창 미리보기와 같은
 // 부품이다(slides.js placeNotes·호스트 앱 창 틀 CSS 의 .slide-note). 쪽·이어보기에는 노트가 없다. 오른쪽 칸은 왼쪽 손잡이를 끌어 240~640px 로
 // 넓히고 좁힌다(bindNoteGrip — 두 번 누르면 320). 고른 배치·글자 크기·칸 너비는 이 브라우저의 localStorage 에만 둔다(못 쓰면 메모리 — notePrefs). 발표 슬라이드를 따라가는 중 노트가 아래면 그 슬라이드를 위에 붙여 아래 노트까지 보이게 한다(followSpot).
@@ -1869,7 +1869,7 @@
   const app = appName(appMeta && appMeta.getAttribute("content"));
   if (app) document.title = app; // 문서를 받기 전의 탭 제목 — 앱 이름이 없으면 share.html 의 title 그대로
   const state = { view: null, look: "", chosen: "", forced: false, themeFailed: false, ratio: "16:9", landscape: false, ended: false, rendering: null, again: false,
-    // 발표자 노트(itda-hyve#344): 받은 view 의 슬라이드마다 노트(slideNotes — 원문 자리의 장, slides.js build itda-hyve#518)·노트가 하나라도 있는지(hasNotes)·지금 그린 배치(notesLayout)
+    // 슬라이드 노트(itda-hyve#344): 받은 view 의 슬라이드마다 노트(slideNotes — 원문 자리의 장, slides.js build itda-hyve#518)·노트가 하나라도 있는지(hasNotes)·지금 그린 배치(notesLayout)
     slideNotes: [], hasNotes: false, notesLayout: "off",
     // 오른쪽 배치가 지금 보기 영역 너비에 들어가는가(notesRightFits — applyZoom 이 배치를 정할 때 잰다). 아니면 「오른쪽」 단추를 비활성으로(paintNotesSwitch).
     notesRightFits: true,
@@ -2059,7 +2059,7 @@
   const tmenu = tableMenu({ menu: $("table-ctx"), active: () => document.activeElement, view: () => ({ w: window.innerWidth, h: window.innerHeight }),
     now: () => Date.now(), onClose: () => { ctxTables = null; } });
   function closeTableMenu() { tmenu.close(); ctxTables = null; }
-  // 발표자 노트 판(itda-hyve#1040): 「노트」 단추를 누르면 위치·글자 크기 판이 열린다 — 여닫기는 notesPop 이 쥔다. 공유 화면(share.html)과 웹 뷰어
+  // 슬라이드 노트 판(itda-hyve#1040): 「노트」 단추를 누르면 위치·글자 크기 판이 열린다 — 여닫기는 notesPop 이 쥔다. 공유 화면(share.html)과 웹 뷰어
   // (viewer/index.html)가 같은 단추·판을 둔다. 둘이 없는 화면(옛 html)은 여닫을 것이 없다(빈 짝)
   const npop = $("notes-btn") && $("notes-pop") ? notesPop({ doc: document, btn: $("notes-btn"), pop: $("notes-pop") }) : { isOpen: () => false, set() {} };
 
@@ -2180,7 +2180,7 @@
     paintTocOn();
   }
 
-  // ---- 발표자 노트(itda-hyve#344)
+  // ---- 슬라이드 노트(itda-hyve#344)
 
   let noteWatch = null;
   function placeSlideNotes(box) {

@@ -31,15 +31,19 @@ func renderView(src []byte, path, imgPrefix string, ts *Themes, themeOverride st
 	return renderViewOpts(src, path, ts, themeOverride, mdoc.Options{AllowRemoteImages: allowRemote, LocalImagePrefix: imgPrefix})
 }
 
-// renderViewOpts 는 renderView 와 같되 렌더 옵션을 통째로 받는다 — 공유 화면이 발표자 노트를 뺄 때(opts.DropNotes, share_http.go renderShare).
+// renderViewOpts 는 renderView 와 같되 렌더 옵션을 통째로 받는다 — 공유 화면이 슬라이드 노트를 뺄 때(opts.DropNotes, share_http.go renderShare).
 // path 가 있으면 문서 위 폴더의 `_metadata.yml` 을 읽어 frontmatter 기본값으로 넘긴다(itda-hyve#474 — 모든 렌더
 // 입구가 이 함수를 지나므로 미리보기·발표·PDF·공유·고침 요청·md_check 가 같은 합친 값을 쓴다). 파일 읽기는
 // 이쪽(page — 호스트 앱이 부르는 입구)에서, 합치기는 mdoc 이 한다. 호출자가 opts.FolderMeta 를 이미 쥐고 들어오면 그 값을 그대로
-// 쓴다(폴더 설정 편집 화면 itda-hyve#474 ② 의 미리보기 — 디스크 대신 폼이 만들 내용으로 렌더한다).
+// 쓴다(폴더 설정 편집 화면 itda-hyve#474 ② 의 미리보기 — 디스크 대신 폼이 만들 내용으로 렌더한다). ::: 이름 검사(unknown-container)의 아는
+// 이름도 여기서 테마 묶음의 것으로 채운다(containerNames).
 func renderViewOpts(src []byte, path string, ts *Themes, themeOverride string, opts mdoc.Options) View {
 	allowRemote := opts.AllowRemoteImages
 	if path != "" && opts.FolderMeta == nil {
 		opts.FolderMeta = findFolderMetas(path)
+	}
+	if opts.ContainerNames == nil {
+		opts.ContainerNames = ts.containerNames()
 	}
 	v := View{Path: path, FileName: filepath.Base(path), Themes: ts.List(), RemoteAllowed: allowRemote, Version: time.Now().UnixNano(),
 		ThemeRev: ts.Rev}
@@ -49,6 +53,7 @@ func renderViewOpts(src []byte, path string, ts *Themes, themeOverride string, o
 		return v
 	}
 	v.editorTokens = r.EditorTokens
+	v.Speaker, v.SpeakerLines = r.Speaker, r.SpeakerLines
 	v.FolderMeta = r.FolderMeta
 	t := PickTheme(ts, r.Meta.Theme, themeOverride)
 	if _, ok := ts.Get(r.Meta.Theme); ok {
@@ -56,9 +61,9 @@ func renderViewOpts(src []byte, path string, ts *Themes, themeOverride string, o
 		v.DocTheme = dt.Name
 		v.DocThemeFrom = docThemeFrom(src, r.FolderMeta, opts.FolderMeta)
 	} else if why, broken := ts.Broken(r.Meta.Theme); broken {
-		r.Warnings = append(r.Warnings, mdoc.Warning{Code: WarnUnknownTheme, Message: fmt.Sprintf("테마 %q 를 쓸 수 없음(%s) — %s 로 보인다", r.Meta.Theme, why, t.Name)})
+		r.Warnings = append(r.Warnings, mdoc.Warning{Code: WarnUnknownTheme, Severity: mdoc.SeverityOf(WarnUnknownTheme), Message: fmt.Sprintf("테마 %q 를 쓸 수 없음(%s) — %s 로 보인다", r.Meta.Theme, why, t.Name)})
 	} else if r.Meta.Theme != "" {
-		r.Warnings = append(r.Warnings, mdoc.Warning{Code: WarnUnknownTheme, Message: fmt.Sprintf("모르는 테마 %q — %s 로 보인다", r.Meta.Theme, t.Name)})
+		r.Warnings = append(r.Warnings, mdoc.Warning{Code: WarnUnknownTheme, Severity: mdoc.SeverityOf(WarnUnknownTheme), Message: fmt.Sprintf("모르는 테마 %q — %s 로 보인다", r.Meta.Theme, t.Name)})
 	}
 	v.Theme = t.Name
 	v.ThemeHash = t.Hash

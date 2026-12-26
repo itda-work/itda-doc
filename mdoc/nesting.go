@@ -147,7 +147,7 @@ func renderRaw(meta Meta, body []byte, warns []Warning, overLine, skip int) Resu
 	b.WriteString(`<pre class="raw-source" data-line="` + strconv.Itoa(first+1) + `"><code>`)
 	for i := first; i < len(lines); i++ {
 		b.WriteString(`<span data-line="` + strconv.Itoa(i+1) + `">`)
-		b.Write(util.EscapeHTML(bytes.ReplaceAll(lines[i], []byte{0}, []byte("�"))))
+		b.Write(escapeRaw(lines[i]))
 		b.WriteString("</span>\n")
 	}
 	b.WriteString("</code></pre>\n")
@@ -156,13 +156,28 @@ func renderRaw(meta Meta, body []byte, warns []Warning, overLine, skip int) Resu
 	return Result{Meta: meta, HTML: b.String(), Warnings: warns}
 }
 
-// WithheldNotice 는 노트를 빼야 하는 렌더(Options.DropNotes)가 블록 중첩 상한을 넘었을 때 본문 대신 내는 안내다.
+// escapeRaw 는 원문 b 를 글자 그대로 보이는 HTML 이다.
+func escapeRaw(b []byte) []byte {
+	return util.EscapeHTML(bytes.ReplaceAll(b, []byte{0}, []byte("�")))
+}
+
+// WithheldNotice 는 노트를 빼야 하는 렌더(Options.DropNotes)나 발표자 노트가 있을 만한 문서(speaker.go speakerLikeLines)가 블록 중첩 상한을 넘었을 때
+// 본문 대신 내는 안내다.
 const WithheldNotice = "이 문서는 구조가 너무 깊어 본문을 보일 수 없습니다."
 
-// withheldRaw 는 DropNotes 의 안전 모드 결과다. renderRaw 는 원문 글자 그대로라 노트를 뺄 수 없으므로 본문 대신 안내 한 줄만
+// ExposedNotice 는 발표자 노트로 적으려던 글이 본문에 있을 수 있는 문서(speakerexposed.go)를 Options.Speaker 없이 렌더할 때 본문 대신 내는 안내다.
+// 문서를 보는 사람이 읽는 글이라 까닭은 적지 않는다 — 저자는 경고(speaker-exposed)로 안다.
+const ExposedNotice = "이 문서는 고치는 중이라 지금은 보일 수 없습니다."
+
+// withheldDoc 은 본문을 낼 수 없는 문서다. HTML 은 안내 한 줄뿐이고 목차·문서 모델·원문은 없다(Doc.Root·Source 는 nil, RawLines 는 안내 한 줄).
+func withheldDoc(meta Meta, notice string, warns []Warning) *Doc {
+	return &Doc{Result: Result{Meta: meta, HTML: `<p class="raw-withheld">` + notice + "</p>\n", Warnings: warns}, withheld: notice}
+}
+
+// withheldRaw 는 노트를 빼야 하는 문서의 안전 모드 결과다. renderRaw 는 원문 글자 그대로라 노트를 뺄 수 없으므로 본문 대신 안내 한 줄만
 // 낸다. 목차·슬라이드 단계는 비고, 경고는 frontmatter 의 것과 too-complex 하나다(원문 글을 싣지 않는다).
-func withheldRaw(meta Meta, warns []Warning, overLine int) Result {
+func withheldRaw(meta Meta, warns []Warning, overLine int) *Doc {
 	warns = append(warns[:len(warns):len(warns)], Warning{Line: overLine, Code: WarnTooComplex,
 		Message: fmt.Sprintf("블록 중첩(인용·목록·::: 등)이 %d 겹을 넘어 노트를 뺄 수 없음 — 본문 대신 안내만 보임", MaxNestingDepth)})
-	return Result{Meta: meta, HTML: `<p class="raw-withheld">` + WithheldNotice + "</p>\n", Warnings: warns}
+	return withheldDoc(meta, WithheldNotice, warns)
 }

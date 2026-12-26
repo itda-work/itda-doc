@@ -46,11 +46,11 @@
   <button class="ibtn" id="btn-toc" title="목차 보기·숨기기" aria-label="목차" aria-controls="sidebar" aria-expanded="false" hidden><svg class="ic" aria-hidden="true"><use href="#i-sidebar"/></svg></button>
   <div class="doc-name"><span id="doc-title">문서를 받는 중…</span></div>
   <div class="spacer"></div>
-  <!-- 발표자 노트(itda-hyve#344): 공유한 사람이 「노트 함께 보이기」 를 켜 노트가 온 슬라이드 보기에서만 보인다(share.js paintNotesSwitch).
+  <!-- 슬라이드 노트(itda-hyve#344): 공유한 사람이 「노트 함께 보이기」 를 켜 노트가 온 슬라이드 보기에서만 보인다(share.js paintNotesSwitch).
        막대에는 「노트」 단추 하나만 두고, 위치·글자 크기는 단추를 누르면 그 아래 뜨는 판(#notes-pop)에 둔다(itda-hyve#1040 — 여닫기는 share.js notesPop) -->
-  <div class="group notes-switch" id="notes-switch" role="group" aria-label="발표자 노트" hidden>
-    <button type="button" class="gbtn notes-btn" id="notes-btn" title="발표자 노트 — 위치·글자 크기" aria-label="발표자 노트" aria-controls="notes-pop" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span class="notes-k">노트</span><svg class="ic notes-chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
-    <div class="notes-pop" id="notes-pop" role="group" aria-label="발표자 노트 위치·글자 크기" hidden>
+  <div class="group notes-switch" id="notes-switch" role="group" aria-label="슬라이드 노트" hidden>
+    <button type="button" class="gbtn notes-btn" id="notes-btn" title="슬라이드 노트 — 위치·글자 크기" aria-label="슬라이드 노트" aria-controls="notes-pop" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span class="notes-k">노트</span><svg class="ic notes-chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+    <div class="notes-pop" id="notes-pop" role="group" aria-label="슬라이드 노트 위치·글자 크기" hidden>
       <div class="notes-row"><span class="notes-row-k" id="notes-pos-k">위치</span>
         <span class="group notes-pos" role="group" aria-labelledby="notes-pos-k">
           <button class="gbtn" data-notes="off" title="노트 끔">끔</button>

@@ -1,7 +1,6 @@
 package mdoc
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -12,7 +11,7 @@ import (
 
 // 남은 할 일 모음 :::todos 와 todo-left 경고(itda-doc#74 — 경고는 [!TODO] 알림만 센다).
 //
-// 모으는 대상은 알림 > [!TODO] 와 체크하지 않은 할 일 목록 항목(- [ ])이다 — 체크한 - [x] 는 뺀다. 발표자 노트(:::notes) 안의 것은
+// 모으는 대상은 알림 > [!TODO] 와 체크하지 않은 할 일 목록 항목(- [ ])이다 — 체크한 - [x] 는 뺀다. 노트(:::notes·:::speaker) 안의 것은
 // 목차(headings.go inNotes)처럼 DropNotes 와 상관없이 뺀다. 각주 정의 안의 것도 뺀다(walkTodos). 모음 자리(TodosNav) 자신은 대상이 아니다.
 // 항목은 문서 차례이고, 항목마다 첫 줄 글(인라인 서식은 글자로)·속한 제목 경로(번호 매김이 켜져 있으면 번호 포함)·그 자리 id 를 가진다.
 
@@ -27,7 +26,7 @@ type todoItem struct {
 }
 
 // todosContainers 는 :::todos 컨테이너를 정리한다 — notes 보다 먼저 부르므로 DropNotes 와 상관없이 경고와 판정이 같다.
-// class notes 가 붙은 것(:::todos{.notes})은 건드리지 않는다 — 노트 뜻이 먼저라 transform.go notes 가 이름과 상관없이 노트로 정리하고
+// 노트 class 가 붙은 것(:::todos{.notes}·{.speaker})은 건드리지 않는다 — 노트 뜻이 먼저라 transform.go notes 가 이름과 상관없이 노트로 정리하고
 // DropNotes 면 안을 뗀다(mdoc.go Options.DropNotes). 여기서 속성을 먼저 지우면 노트가 본문 모음으로 바뀌어 비공개 글이 나간다.
 // 몸통(자식 블록)이 있으면 모음으로 바꾸지 않고 보통 컨테이너(<div class="todos">)로 두고 경고한다(적은 글을 버리지 않는다). 속성(class·id·key=value)은 노트(transform.go notes)처럼 경고와 함께 버린다.
 // 모음이 될 컨테이너를 돌려준다(노트 안에 있어 DropNotes 가 뗄 것도 함께 — 그래서 할 일 id 를 다는지가 노트 공개와 상관없이 같다).
@@ -35,7 +34,7 @@ func (st *state) todosContainers(doc ast.Node) []*Container {
 	var out []*Container
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		c, ok := n.(*Container)
-		if !ok || !entering || c.Name != "todos" || slices.Contains(c.classes(), "notes") {
+		if !ok || !entering || c.Name != "todos" || c.isNote() {
 			return ast.WalkContinue, nil
 		}
 		line := st.lines.line(c.Pos())
@@ -90,7 +89,7 @@ func dropEmptied(n ast.Node) {
 func emptiable(n ast.Node) bool {
 	switch n := n.(type) {
 	case *Container:
-		return !slices.Contains(n.classes(), "notes")
+		return !n.isNote()
 	case *ast.Blockquote, *ast.List, *ast.ListItem:
 		return true
 	}
@@ -108,7 +107,7 @@ func attached(n ast.Node) bool {
 }
 
 // walkTodos 는 모음 대상이 되는 할 일 노드를 문서 차례로 fn 에 넘긴다. 제목도 함께 넘긴다(경로를 쌓으려고 — 할 일이 아니면 todo 는 거짓).
-// 건너뛰는 곳: 발표자 노트(:::notes — 목차처럼 DropNotes 와 상관없이), 모음 자리(TodosNav), 각주 정의 목록(FootnoteList).
+// 건너뛰는 곳: 노트(:::notes·:::speaker — 목차처럼 DropNotes 와 상관없이), 모음 자리(TodosNav), 각주 정의 목록(FootnoteList).
 // 각주 안 할 일은 본문·노트 각주 구분 없이 모으지 않는다 — goldmark 은 각주 정의를 어디에 적었든 문서 끝 목록으로 옮기므로 노트 조상
 // 검사로는 노트 전용 각주를 가를 수 없고, DropNotes 면 노트 전용 각주가 떨어져(transform.go pruneFootnotes) 모음이 달라진다.
 // 알림 상자 자체는 각주 안에서도 그대로 그린다.
@@ -119,7 +118,7 @@ func walkTodos(doc ast.Node, fn func(n ast.Node, todo, alert bool)) {
 		}
 		switch n := n.(type) {
 		case *Container:
-			if slices.Contains(n.classes(), "notes") {
+			if n.isNote() {
 				return ast.WalkSkipChildren, nil
 			}
 		case *TodosNav, *extast.FootnoteList:
@@ -152,10 +151,12 @@ func (st *state) collectTodos(doc ast.Node, withIDs bool) {
 	if !withIDs {
 		return
 	}
-	st.todoIDs = map[string]bool{}
+	if st.reserved == nil {
+		st.reserved = map[string]bool{}
+	}
 	for i := range st.todos {
 		id := "todo-" + strconv.Itoa(i+1)
-		st.todoIDs[id] = true
+		st.reserved[id] = true
 		st.todos[i].id = id
 		if li, ok := st.todos[i].node.(*ast.ListItem); ok {
 			li.SetAttributeString("id", []byte(id))
@@ -209,11 +210,11 @@ func (st *state) finishTodos(doc ast.Node) {
 // yieldContainerIDs 는 할 일 id 와 겹치는 컨테이너 id(본문·노트 모두 — 컨테이너 id 는 늘 직접 적은 것)를 「id-1」·「id-2」… 가운데
 // 어디에도 안 쓰인 것으로 바꾸고 duplicate-id 경고를 낸다(문서 차례). 제목 쪽은 processHeadings 가 같은 규칙으로 비킨다.
 func (st *state) yieldContainerIDs(doc ast.Node) {
-	if len(st.todoIDs) == 0 {
+	if len(st.reserved) == 0 {
 		return
 	}
 	all := map[string]bool{}
-	for id := range st.todoIDs {
+	for id := range st.reserved {
 		all[id] = true
 	}
 	for _, info := range st.headings {
@@ -222,7 +223,7 @@ func (st *state) yieldContainerIDs(doc ast.Node) {
 	var hits []*Container
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if c, ok := n.(*Container); ok && entering && c.Attrs.ID != "" {
-			if st.todoIDs[c.Attrs.ID] {
+			if st.reserved[c.Attrs.ID] {
 				hits = append(hits, c)
 			} else {
 				all[c.Attrs.ID] = true
@@ -240,12 +241,12 @@ func (st *state) yieldContainerIDs(doc ast.Node) {
 // containerIDs 는 할 일 id 가 있을 때 컨테이너가 쓰는 id 가운데 할 일 id 가 아닌 것이다(할 일 id 와 겹친 컨테이너는 finishTodos 가
 // 옮기고 그때 제목 id 를 피한다). processHeadings 가 비킨 제목 id 를 고를 때 피한다. DropNotes 로 뗀 노트 속 컨테이너는 이미 없다.
 func (st *state) containerIDs(doc ast.Node) map[string]bool {
-	if len(st.todoIDs) == 0 {
+	if len(st.reserved) == 0 {
 		return nil
 	}
 	ids := map[string]bool{}
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if c, ok := n.(*Container); ok && entering && c.Attrs.ID != "" && !st.todoIDs[c.Attrs.ID] {
+		if c, ok := n.(*Container); ok && entering && c.Attrs.ID != "" && !st.reserved[c.Attrs.ID] {
 			ids[c.Attrs.ID] = true
 		}
 		return ast.WalkContinue, nil
@@ -328,9 +329,13 @@ func (r *htmlRenderer) todosNav(w util.BufWriter, src []byte, node ast.Node, ent
 			if it.alert {
 				kind = "todos-alert"
 			}
-			b.WriteString(`<li class="` + kind + `"><a href="#`)
-			b.Write(util.EscapeHTML([]byte(it.id)))
-			b.WriteString(`">`)
+			b.WriteString(`<li class="` + kind + `"><a`)
+			if it.id != "" { // 본문에 모음 자리가 없으면 할 일에 id 가 없다 — 발표자 노트 안의 모음(speaker.go)
+				b.WriteString(` href="#`)
+				b.Write(util.EscapeHTML([]byte(it.id)))
+				b.WriteByte('"')
+			}
+			b.WriteByte('>')
 			if len(it.path) > 0 {
 				b.WriteString(`<span class="todos-path">`)
 				b.Write(util.EscapeHTML([]byte(strings.Join(it.path, " › "))))

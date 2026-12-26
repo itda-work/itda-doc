@@ -151,35 +151,70 @@ func (st *state) transform(doc *ast.Document) {
 	})
 }
 
-// notes 는 발표자 노트 — 이름이나 클래스가 notes 인 컨테이너(render.go container 가 붙이는 class 와 같은 classes() 로 판정한다) —
-// 를 DropNotes 와 상관없이 늘 이름 notes 하나로 두고 다른 속성(class·id·data-*·너비)은 경고와 함께 버린다(itda-hyve#344 2단계 리뷰 5회차 —
-// {.notes .page-break} 가 호스트에서는 쪽 나눔, 공유에서는 노트라 묶음이 갈렸다). 노트는 노트일 뿐 쪽 나눔 같은 구조 표지를 겸하지
-// 않으므로, 렌더 결과의 노트 자리는 늘 `<div class="notes" data-line="N">` 이다. DropNotes 면 자식도 모두 떼어 빈 자리로 남긴다 —
-// 태그·속성이 호스트와 바이트 단위로 같으므로 맨 위 블록의 차례·종류·class 가 같고 slideLevel·쪽 나눔·slides.js 묶음이 노트 공개와
-// 상관없이 같다(리뷰 4회차). 다른 변환 전에 부르므로 노트 안 제목·그림·차트·링크는 수집되지 않고, 노트의 .chart 같은 class 도 변환이
-// 보지 않는다. 제목의 .notes 는 노트가 아니라 processHeadings 가 경고와 함께 버리므로(headings.go dropHeadingNotes) 여기서 보지 않는다.
-// 노트 안의 노트도 같게 정리하고(호스트에 그려지므로), DropNotes 면 바깥의 자식이라 함께 빠진다 — 먼저 모은 뒤 고치므로 걷는 중에
-// 트리를 바꾸지 않는다. 경고는 DropNotes 와 상관없이 같다.
+// notes 는 노트 컨테이너(nodes.go isNote — 렌더가 붙이는 class 와 같은 classes() 로 판정한다)를 DropNotes 와 상관없이 늘 이름 notes 하나로
+// 두고 다른 속성(class·id·data-*·너비)은 경고와 함께 버린다(itda-hyve#344 2단계 리뷰 5회차 — {.notes .page-break} 가 호스트에서는 쪽 나눔,
+// 공유에서는 노트라 묶음이 갈렸다). 노트는 노트일 뿐 쪽 나눔 같은 구조 표지를 겸하지 않으므로, 렌더 결과의 노트 자리는 늘
+// `<div class="notes" data-line="N">` 이다. DropNotes 면 자식도 모두 떼어 빈 자리로 남긴다 — 태그·속성이 호스트와 바이트 단위로 같으므로
+// 맨 위 블록의 차례·종류·class 가 같고 slideLevel·쪽 나눔·slides.js 묶음이 노트 공개와 상관없이 같다(리뷰 4회차). 다른 변환 전에 부르므로
+// 뗀 노트 안 제목·그림·차트·링크는 수집되지 않고, 노트의 .chart 같은 class 도 변환이 보지 않는다. 제목의 .notes 는 노트가 아니라
+// processHeadings 가 경고와 함께 버리므로(headings.go dropHeadingNotes) 여기서 보지 않는다. 노트 안의 노트도 같게 정리하고(호스트에
+// 그려지므로), DropNotes 면 바깥의 자식이라 함께 빠진다 — 먼저 모은 뒤 고치므로 걷는 중에 트리를 바꾸지 않는다. 경고는 DropNotes 와
+// 상관없이 같다.
+//
+// 발표자 노트는 본문 렌더에서 이미 비어 있다 — 안쪽 줄을 지운 원문을 파싱했다(speaker.go maskSpeakers). 여기서는 자식을 한 번 더 떼고,
+// 목록·인용 안에 든 자리에도 data-line 을 단다(화면이 그 줄로 글을 찾는다 — slides.js noteLinesOf. 장에 넣을 때는 makeGroup 이 다른 속성으로
+// 옮긴다 — 보이지 않는 요소다). 발표자 노트의 글을 그리는
+// 렌더(speakerPass)에서는 떼지 않고, 그 안에 든 노트 컨테이너는 상자 없이 글만 남긴다 — 발표자 노트 안의 것은 모두 그 노트의 글이다.
 func (st *state) notes(doc ast.Node) {
 	var found []*Container
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if c, ok := n.(*Container); ok && entering && slices.Contains(c.classes(), "notes") {
+		if c, ok := n.(*Container); ok && entering && c.isNote() {
 			found = append(found, c)
 		}
 		return ast.WalkContinue, nil
 	})
+	if st.speakerPass {
+		for _, c := range found {
+			c.Name, c.Attrs, c.Width = "notes", attrs{}, ""
+			if inSpeaker(c.Parent()) {
+				unwrap(c)
+			}
+		}
+		return
+	}
+	dropped := false
 	for _, c := range found {
-		if !slices.Equal(c.classes(), []string{"notes"}) || c.Attrs.ID != "" || len(c.Attrs.Data) > 0 || c.Attrs.Unnumbered || c.Width != "" {
-			st.warn(st.lines.line(c.Pos()), WarnBadAttribute, "발표자 노트에는 다른 class·id·속성을 붙이지 않습니다 — 버림(쪽 나눔은 --- 로 따로 씁니다)")
+		line := st.lines.line(c.Pos())
+		name, what := "notes", "슬라이드 노트"
+		if c.speaker {
+			name, what = "speaker", "발표자 노트"
+		}
+		if !slices.Equal(c.classes(), []string{name}) || c.Attrs.ID != "" || len(c.Attrs.Data) > 0 || c.Attrs.Unnumbered || c.Width != "" {
+			st.warn(line, WarnBadAttribute, what+"에는 다른 class·id·속성을 붙이지 않습니다 — 버림(쪽 나눔은 --- 로 따로 씁니다)")
 		}
 		c.Name, c.Attrs, c.Width = "notes", attrs{}, ""
-		if st.opts.DropNotes {
+		if c.speaker {
 			c.RemoveChildren(c)
+			c.SetAttributeString("data-line", []byte(strconv.Itoa(line)))
+		} else if st.opts.DropNotes {
+			c.RemoveChildren(c)
+			dropped = true
 		}
 	}
-	if st.opts.DropNotes && len(found) > 0 {
+	if dropped {
 		pruneFootnotes(doc)
 	}
+}
+
+// unwrap 은 n 을 그 자식들로 바꾼다.
+func unwrap(n ast.Node) {
+	p := n.Parent()
+	for c := n.FirstChild(); c != nil; {
+		next := c.NextSibling()
+		p.InsertBefore(p, n, c)
+		c = next
+	}
+	p.RemoveChild(p, n)
 }
 
 // pruneFootnotes 는 노트를 뗀 뒤의 각주를 고친다. goldmark 은 파싱 때 각주 정의를 노트 안에 적었어도 문서 끝 목록(FootnoteList)으로
@@ -719,7 +754,7 @@ func (st *state) image(img *ast.Image) {
 	}
 	unknown := a.ID != "" || a.Unnumbered
 	for _, c := range a.Classes {
-		if !imagePlaceClasses[c] {
+		if !imagePlaceClasses[c] && (st.speakerPass || !strings.EqualFold(c, "speaker")) { // 노트 밖의 .speaker 는 speaker-exposed 가 알렸다(speakerexposed.go)
 			unknown = true
 		}
 	}

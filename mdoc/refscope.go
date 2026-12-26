@@ -1,8 +1,6 @@
 package mdoc
 
 import (
-	"slices"
-
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
@@ -71,7 +69,7 @@ func (c *refScopeContext) Reference(label string) (parser.Reference, bool) {
 		k := refWarnKey{c.useLine, label}
 		if !c.warned[k] {
 			c.warned[k] = true
-			c.st.warn(c.useLine, WarnNoteRefScope, "참조 ["+string(list[0].ref.Label())+"] 의 정의가 발표자 노트 안에만 있어 쓰지 않음 — 노트 안 정의는 그 노트 안에서만 씁니다(본문에서 쓰려면 정의를 노트 밖에)")
+			c.st.warn(c.useLine, WarnNoteRefScope, "참조 ["+string(list[0].ref.Label())+"] 의 정의가 슬라이드 노트 안에만 있어 쓰지 않음 — 노트 안 정의는 그 노트 안에서만 씁니다(본문에서 쓰려면 정의를 노트 밖에)")
 		}
 	}
 	return nil, false
@@ -87,11 +85,11 @@ func isAncestorOrSelf(a, n ast.Node) bool {
 	return false
 }
 
-// nearestNotes 는 n 의 조상(자신 포함) 가운데 가장 가까운 노트 컨테이너다 — 판정은 transform.go notes·headings.go inNotes 와 같은 classes() 의
-// notes 다(파싱 중이라 이름이 아직 정리되기 전이어도 classes() 는 같다).
+// nearestNotes 는 n 의 조상(자신 포함) 가운데 가장 가까운 노트 컨테이너다 — 판정은 transform.go notes·headings.go inNotes 와 같은 isNote 다
+// (nodes.go — 파싱 중이라 이름이 아직 정리되기 전이어도 같다).
 func nearestNotes(n ast.Node) ast.Node {
 	for p := n; p != nil; p = p.Parent() {
-		if c, ok := p.(*Container); ok && slices.Contains(c.classes(), "notes") {
+		if c, ok := p.(*Container); ok && c.isNote() {
 			return c
 		}
 	}

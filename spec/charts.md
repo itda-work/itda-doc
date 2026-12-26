@@ -645,7 +645,7 @@ GitHub·VS Code 미리보기·Obsidian 은 `:::chart` 를 모른다. 여는 줄�
 ## 13. 확인하는 법
 
 ```sh
-itda-doc check spec/samples/charts-guide.md                                   # 경고가 있으면 "파일:줄: 코드 메시지", 종료 코드 1
+itda-doc check spec/samples/charts-guide.md                                   # 경고가 있으면 "파일:줄: 코드 [심각도] 메시지", 종료 코드 1
 itda-doc render -page -theme classic spec/samples/charts-guide.md > charts.html   # 표지·테마 CSS 가 든 단일 HTML
 ```
 

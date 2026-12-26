@@ -43,7 +43,7 @@ title: 어휘 견본
 `
 
 // 경고 0 회귀 방지: 내장 다섯 테마 각각에서 넷을 쓴 문서가 경고 없이 그려지고, 넷이 제 클래스의 블록으로 나간다.
-// 모르는 이름도 원래 <div class> 로 경고 없이 나가므로 이 시험은 표준 어휘가 된 것을 묶지 않는다 — 그 묶음은
+// 테마 CSS 에만 있는 이름도 경고 없이 나가므로(containernames.go) 이 시험은 표준 어휘가 된 것을 묶지 않는다 — 그 묶음은
 // TestStandardVocabBaseCSS(기본 모양)와 아래 완성 후보 확인(컨테이너 표)의 몫이다.
 func TestStandardVocabRendersInEveryBuiltinTheme(t *testing.T) {
 	names := map[string]bool{}

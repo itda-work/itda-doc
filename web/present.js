@@ -132,7 +132,7 @@
 // 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
 // window.ItdaInk(판서 — ink.js), window.ItdaWhiteboard(화이트보드 — whiteboard.js). 늘 있어야 하는 것: window.ItdaSlides(slides.js — 쪽 크기·노트 글자 단계).
 // 조작: → Space PageDown = 다음(차례로 나타낼 것이 남았으면 그것부터), ← PageUp Backspace = 이전(이전 슬라이드는 다 나타난 모습),
-//       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 발표자 노트, Esc = 끝,
+//       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 슬라이드 노트, Esc = 끝,
 //       노트를 편 동안 + = 노트 글자 크게, − = 작게(머리의 A−/A+ 와 같다), D = 노트 붙이기·띄우기(머리 단추와 같다),
 //       T = 목차 칸, 목차를 편 동안 Shift+D = 목차 붙이기·띄우기(머리 단추와 같다),
 //       확대 중 0·Esc = 원래 크기(위 「집어 확대·돋보기」), M = 돋보기 도구,
@@ -342,7 +342,7 @@
     for (const [cls, txt] of [["pr-edge pr-edge-prev", "‹"], ["pr-edge pr-edge-next", "›"]]) stage.appendChild(el("div", cls, txt)).setAttribute("aria-hidden", "true");
     const notes = notesEl = root.appendChild(el("div", "pr-notes"));
     const head = notes.appendChild(el("div", "pr-notes-head"));
-    head.appendChild(el("span", "pr-notes-title", "발표자 노트"));
+    head.appendChild(el("span", "pr-notes-title", "슬라이드 노트"));
     // 노트 있는 슬라이드 수/전체 — 노트가 하나도 없으면 그리지 않는다
     const nNoted = notedCount();
     if (nNoted) { const c = head.appendChild(el("span", "pr-notes-count", "노트 " + nNoted + "/" + P.slides.length)); c.title = "노트가 있는 슬라이드 " + nNoted + "장 / 전체 " + P.slides.length + "장"; }

@@ -7,7 +7,7 @@ import (
 	extast "github.com/yuin/goldmark/extension/ast"
 )
 
-// NoteSlot 은 슬라이드 한 장에 새 발표자 노트(:::notes 컨테이너)를 넣을 자리다(itda-hyve#781). 줄 번호는 TableAt 과 같다
+// NoteSlot 은 슬라이드 한 장에 새 노트(:::notes·:::speaker 컨테이너)를 넣을 자리다(itda-hyve#781). 줄 번호는 TableAt 과 같다
 // (1부터, frontmatter 포함). Line 줄의 머리에 넣는다 — 문서 끝이면 줄 수 + 1 이다(끝이 줄바꿈이면 그 뒤 빈 마지막 줄이 Line 이다).
 // PadBefore 는 Line-1 줄이 있고 빈 줄이 아니라서 넣는 글 앞에 빈 줄을 하나 더해야 하는지다(::: 는 문단 중간에서 열리지 않는다 —
 // container.go Open). PadAfter 는 Line 줄이 있고 빈 줄이 아니라서 넣는 글 뒤에 빈 줄을 더해야 하는지다.
