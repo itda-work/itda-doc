@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// 노트 글의 서식(itda-doc#176): 웹 뷰어·iOS 처럼 viewer.css 를 창 틀로 거는 호스트에서도 노트 글(문서 보기 .sn-body·발표 노트 칸
+// 노트 글의 서식(itda-markdown#176): 웹 뷰어·iOS 처럼 viewer.css 를 창 틀로 거는 호스트에서도 노트 글(문서 보기 .sn-body·발표 노트 칸
 // .pr-notes-body)의 표·코드·인용이 서식을 갖는지, 발표 노트 칸의 어두운 색(present.css)을 덮지 않는지 본다.
 func TestViewerNotesStyle(t *testing.T) {
 	css := readText(t, "viewer/viewer.css")

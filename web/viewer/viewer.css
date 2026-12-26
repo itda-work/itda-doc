@@ -132,7 +132,7 @@ body.dragging-note { cursor: col-resize; }
 .slide-note.sn-empty { background: transparent; border-style: dashed; }
 .slide-note.sn-empty .sn-none { color: #b6bcc5; }
 
-/* ---- 노트 글의 서식(itda-doc#176). 노트 글(문서 보기 .sn-body·발표 노트 칸 .pr-notes-body)은 쪽(.page) 밖이라 테마·base.css 의 쪽 규칙이 닿지 않는다.
+/* ---- 노트 글의 서식(itda-markdown#176). 노트 글(문서 보기 .sn-body·발표 노트 칸 .pr-notes-body)은 쪽(.page) 밖이라 테마·base.css 의 쪽 규칙이 닿지 않는다.
    데스크톱 itda-hyve app.css 의 「노트 글의 서식(밝은 바탕)」 블록과 같은 값이다 — 고치면 함께 고친다. 이 파일을 창 틀로 거는 호스트(웹 뷰어·iOS 앱)에만
    실리고, 자기 app.css 를 내는 데스크톱에는 실리지 않는다. 발표 노트 칸의 어두운 바탕 색(th 배경·선 색·code·인용·링크·.box)은 present.css 가
    같은 특이도로 덮는다 — present.css 가 이 파일 뒤에 실리므로(공유 화면 share.html 의 창 틀 자리 → 발표 자원 순) 그 값이 이긴다. */
