@@ -379,7 +379,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 쪽·슬라이드에서는 쪽 나눔기가 테마의 글자 크기·칸 여백까지 든 실제 너비를 재어, 자리가 있으면 `room` 칸도 지키고 넘치는 표는 `data-word-nowrap`, 그래도 넘치면 `data-words` 를 뗀다(`web/pager.js` `fitQueueWords`). 이어보기와 스크립트 없는 HTML 은 내장 테마의 표 글자·칸 여백(1.2~1.8em)에 맞춘 어림뿐이라, `--table-size`·`--table-cell-pad` 를 더 크게 잡은 테마에서는 열이 많은 표가 본문보다 넓어질 수 있다 — 그때는 테마에서 `td, th { overflow-wrap: anywhere; min-width: 0; white-space: normal; }` 로 끈다.
 
 **자기 어휘**: `:::이름` 은 `<div class="이름">` 으로 나간다. 테마의 `theme.css` 가 `.이름` 을 선택자로 쓰면 그 테마의 어휘가 되고, 아는 이름이라 `unknown-container` 오류([입구 안내서](markdown.md) 6장)가 나지 않는다. 아는 이름은 문서가 고른 테마가 아니라 읽어 들인 테마 묶음 전체에서 모은다(`page/containernames.go`) — 테마를 바꿔 봐도 경고가 같고, 다른 테마에서는 보통 문단으로 보인다. 그 테마를 읽어 들이지 않은 곳에서는 오류다(`itda-doc check` 는 `-themes` 로 폴더를 준다). `theme.json` 이나 주석·글자열·`url()` 안에만 나오는 이름은 세지 않는다.
-자기 어휘의 이름은 `notes`·`speaker` 와 한두 글자만 다르게 짓지 않는다(`note`·`speakers` 등) — 아는 이름이 되면 노트 이름의 오타를 잡지 못한다. 예(견본 `acme`):
+자기 어휘의 이름은 `notes`·`speaker` 와 한두 글자만 다르거나 `speaker` 로 시작하게 짓지 않는다(`note`·`speakers`·`speaker-card` 등) — 아는 이름이 되면 노트 이름의 오타를 잡지 못한다. `speaker` 와 가까운 이름은 그 테마를 읽어 들이지 않은 곳에서 발표자 노트의 오타로 읽혀, 공유·내보내기에 본문 대신 안내만 나간다([발표 안내서](slides.md) 5장). 예(견본 `acme`):
 
 ```markdown
 :::confidential

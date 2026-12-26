@@ -60,8 +60,9 @@ type Options struct {
 	// 게시 묶음을 만드는 호출자가 켠다(itda-work/itda-hyve#845). 기본은 거짓 — 이 경고를 내지 않는다.
 	RequireFigureDesc bool
 	// ContainerNames 는 아는 ::: 컨테이너 이름이다(containernames.go) — 여기 없는 이름이면 unknown-container 경고(심각도 error)를 내고, 가까운
-	// 이름이 있으면 그것을 짚는다. 렌더는 그대로다. 이름이 여럿 똑같이 가까우면 앞의 것을 짚으므로 문법의 이름을 앞에 둔다. nil 이면 검사하지 않는다 —
-	// page 의 렌더 입구는 nil 이면 문법·base.css·테마의 이름으로 채운다(page/containernames.go).
+	// 이름이 있으면 그것을 짚는다. 렌더는 그대로다. 이름이 여럿 똑같이 가까우면 앞의 것을 짚으므로 문법의 이름을 앞에 둔다. nil 이면 이 경고를 내지 않는다 —
+	// page 의 렌더 입구는 nil 이면 문법·base.css·테마의 이름으로 채운다(page/containernames.go). speaker 와 가까운 이름(:::speakr·:::speakers)은 여기 있으면
+	// 그 상자이고, 없으면(nil 이어도) 발표자 노트의 오타라 speaker-exposed 다(speakerexposed.go) — 테마를 아는 호출자는 어느 렌더에나 같은 목록을 넘긴다.
 	ContainerNames []string
 	// ReadInclude 는 코드 블록 src="상대 경로" 의 파일을 읽는다(itda-hyve#880, codesrc.go). rel 은 문서 폴더 기준의 정리된 상대 경로(슬래시 —
 	// CheckIncludePath 를 통과한 것)다. 렌더러는 디스크를 읽지 않는다 — 경로를 아는 호출자(문서 창·공유·검사는 디스크, 묶기는 커밋)가 넘긴다.
@@ -125,8 +126,8 @@ const (
 	WarnRemoteImage        = "remote-image"         // 불러오지 않은 원격 이미지
 	WarnBadAttribute       = "bad-attribute"        // 알아보지 못한 {…} 속성
 	WarnUnclosedContainer  = "unclosed-container"   // 문서 끝에서 닫힌 ::: 컨테이너(발표자 노트면 대신 speaker-exposed)
-	WarnUnknownContainer   = "unknown-container"    // 모르는 ::: 이름(심각도 error) — 문법·base.css·테마 CSS 어디에도 없음, Options.ContainerNames 를 준 렌더에서만. 렌더는 그대로(<div class="이름">)라 안의 글이 보인다(containernames.go, itda-docs#92)
-	WarnSpeakerExposed     = "speaker-exposed"      // 발표자 노트로 적은 글이 본문에 나가거나 나갈 수 있음(심각도 error) — 열리지 않은 여는 줄, 펜스의 짝이 어긋나 코드가 된 여는 줄, 닫히지 않은 노트, 노트를 먼저 닫는 안쪽 :::, 짝 없는 :::, 제목·이미지의 .speaker. Options.Speaker 를 켜지 않은 렌더는 본문을 내지 않음(문서 끝까지 닫히지 않은 노트뿐이면 냄), 문구에 노트 글 없음(speakerexposed.go, itda-docs#93)
+	WarnUnknownContainer   = "unknown-container"    // 모르는 ::: 이름(심각도 error) — 문법·base.css·테마 CSS 어디에도 없음, Options.ContainerNames 를 준 렌더에서만. 렌더는 그대로(<div class="이름">)라 안의 글이 보인다. speaker 와 가까운 이름이면 대신 speaker-exposed(containernames.go, itda-docs#92)
+	WarnSpeakerExposed     = "speaker-exposed"      // 발표자 노트로 적은 글이 본문에 나가거나 나갈 수 있음(심각도 error) — 이름의 오타(:::speakr)로 열린 보통 상자, 열리지 않은 여는 줄, 펜스의 짝이 어긋나 코드가 된 여는 줄, 닫히지 않은 노트, 노트를 먼저 닫는 안쪽 :::, 짝 없는 :::, 제목·이미지의 .speaker. Options.Speaker 를 켜지 않은 렌더는 본문을 내지 않음(문서 끝까지 닫히지 않은 노트뿐이면 냄), 문구에 노트 글 없음(speakerexposed.go, itda-docs#93)
 	WarnDuplicateID        = "duplicate-id"         // 직접 적은 id 가 겹침
 	WarnTooComplex         = "too-complex"          // 너무 많은 강조·링크 표시를 글자로 둠, 또는 블록 중첩이 너무 깊어 문서 전체를 원문 글자로 보임(렌더 시간 상한 — DropNotes 이거나 발표자 노트가 있을 만하면 원문 대신 안내만, nesting.go withheldRaw), 또는 발표자 노트 HTML 의 합이 커 그 뒤 노트를 원문 글자로 둠(speaker.go MaxSpeakerBytesPerDoc)
 	WarnMath               = "math"                 // 그리지 않은 수식(원문 그대로) — 미지원·막은 명령·문법 오류·상한·닫히지 않은 $$. 또는 그린 수식에서 TeX 주석(%)이 지운 글(percentLoss, itda-hyve#180)·\text{…} 안의 주석이 } 를 가려 닫히지 않은 수식(textPctLoss, itda-hyve#591)
@@ -244,6 +245,7 @@ func parseLimit(src []byte, opts Options, limit int) (*Doc, error) {
 		st.editorTokens = append(st.editorTokens, full.speakerTokens()...)
 	}
 
+	st.warns = dropExposedNames(st.warns)
 	sort.SliceStable(st.warns, func(i, j int) bool { return st.warns[i].Line < st.warns[j].Line })
 	if leaks && !opts.Speaker {
 		// 발표자 노트로 적으려던 글이 본문에 있을 수 있다 — 본문을 보는 사람은 저자가 아니므로 내지 않는다. 경고는 줄·코드가 그대로 남는다

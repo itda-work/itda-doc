@@ -74,7 +74,7 @@ func TestBaseCSSWordsKnown(t *testing.T) {
 }
 
 // 아는 이름 가운데 speaker·notes 와 가까운(mdoc/typo.go 의 기준) 다른 이름이 없다 — 있으면 노트 이름을 그 이름으로 잘못 적어도 경고가 없다.
-// 「의 오타?」 가 붙는지로 가까움을 본다.
+// 「의 오타?」 가 붙거나 발표자 노트의 오타(speaker-exposed)로 알리는지로 가까움을 본다.
 func TestKnownNamesNotNearNotes(t *testing.T) {
 	notes := []string{"speaker", "notes"}
 	near := func(name string) bool {
@@ -82,7 +82,7 @@ func TestKnownNamesNotNearNotes(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return len(r.Warnings) > 0 && strings.HasSuffix(r.Warnings[0].Message, " 의 오타?")
+		return len(r.Warnings) > 0 && (r.Warnings[0].Code == mdoc.WarnSpeakerExposed || strings.HasSuffix(r.Warnings[0].Message, " 의 오타?"))
 	}
 	for _, n := range []string{"speakr", "note", "Notes"} { // 판정이 살아 있는지
 		if !near(n) {
@@ -152,7 +152,7 @@ func TestUserThemeWordKnown(t *testing.T) {
 // Check 는 모르는 이름을 error 로, 남은 할 일을 info 로, 나머지를 warning 으로 싣는다. 지금까지의 칸(code·line·message)은 그대로고 severity 가 뒤에 붙는다.
 // 코드·HTML 주석 안의 :::이름 은 보지 않는다.
 func TestCheckSeverity(t *testing.T) {
-	src := "---\ntheme: 없는테마\n---\n\n:::speakr\n가\n:::\n\n> [!TODO]\n> 남은 일\n\n```\n:::zzz\n:::\n```\n\n`:::zzz`\n\n<!--\n:::zzz\n-->\n\n    :::zzz\n\n글\n:::zzz\n"
+	src := "---\ntheme: 없는테마\n---\n\n:::note\n가\n:::\n\n> [!TODO]\n> 남은 일\n\n```\n:::zzz\n:::\n```\n\n`:::zzz`\n\n<!--\n:::zzz\n-->\n\n    :::zzz\n\n글\n:::zzz\n"
 	r, err := Check([]byte(src), "", builtin(t))
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestCheckSeverity(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`{"code":"unknown-container","line":5,"message":":::speakr 는 모르는 컨테이너 이름 — speaker 의 오타?","severity":"error"}`,
+		`{"code":"unknown-container","line":5,"message":":::note 는 모르는 컨테이너 이름 — notes 의 오타?","severity":"error"}`,
 		`{"code":"todo-left","line":9,"message":"`, `"severity":"info"}`,
 		`{"code":"unknown-theme","line":0,"message":"모르는 테마 \"없는테마\" — `, `"severity":"warning"}`,
 	} {

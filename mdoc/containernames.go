@@ -3,7 +3,8 @@ package mdoc
 import "slices"
 
 // ::: 컨테이너의 이름 검사(itda-work/itda-docs#92). 모르는 이름도 <div class="이름"> 으로 나가 안의 글이 그대로 보이므로, 노트 이름의 오타
-// (:::speakr)는 감추려던 글을 본문에 낸다. 그래서 unknown-container 의 심각도는 error 다(severity.go).
+// (:::note)는 감추려던 글을 본문에 낸다. 그래서 unknown-container 의 심각도는 error 다(severity.go). 발표자 노트의 오타(:::speakr)는 이 검사가 아니라
+// speaker-exposed 가 알리고 본문을 닫는다(speakerexposed.go) — 아는 이름을 받지 않은 렌더에서도 그렇다.
 //
 // 이 패키지는 테마를 모른다. 아는 이름은 부르는 쪽이 Options.ContainerNames 로 넘긴다 — page 는 문법의 이름(ContainerNames)에 base.css 와 테마
 // CSS 의 class 이름을 더해 넘긴다(page/containernames.go).
@@ -19,7 +20,7 @@ var containerNames = []string{
 func ContainerNames() []string { return slices.Clone(containerNames) }
 
 // checkContainerName 은 여는 줄 line 의 컨테이너 n 이 아는 이름인지 본다(container.go Open). 이름이 있으면 이름만, 이름 없이 {.a .b} 만 있으면
-// 그 class 를 모두 본다. 파서가 연 컨테이너만 지나므로 코드·HTML 주석 안의 ::: 는 보지 않는다. 발표자 노트의 여는 줄이면 문구에 이름을
+// 그 class 를 모두 본다. 파서가 연 컨테이너만 지나므로 코드·HTML 주석 안의 ::: 는 보지 않는다. 발표자 노트의 여는 줄(이름을 잘못 적은 것 포함)이면 문구에 이름을
 // 옮기지 않는다 — 그 줄에 적은 글은 다른 경고에도 옮기지 않는다(container.go Open 의 bad-attribute, nodes.go label, transform.go notes).
 func (st *state) checkContainerName(n *Container, line int) {
 	known := st.opts.ContainerNames
@@ -30,16 +31,28 @@ func (st *state) checkContainerName(n *Container, line int) {
 	if n.Name != "" {
 		open, end, names = ":::", "", []string{n.Name}
 	}
+	quiet := n.speaker || st.missedSpeaker(n)
 	for _, name := range names {
 		if slices.Contains(known, name) {
 			continue
 		}
-		if n.speaker {
+		if quiet {
 			st.warn(line, WarnUnknownContainer, "발표자 노트의 여는 줄에 모르는 컨테이너 이름이 있음 — speaker 만 적는다")
 			continue
 		}
 		st.warn(line, WarnUnknownContainer, open+name+end+" 는 모르는 컨테이너 이름 — "+st.containerNameHint(name))
 	}
+}
+
+// dropExposedNames 는 speaker-exposed 가 난 줄의 unknown-container 를 뺀 ws 다 — 같은 줄을 두 번 알리지 않는다.
+func dropExposedNames(ws []Warning) []Warning {
+	exposed := map[int]bool{}
+	for _, w := range ws {
+		if w.Code == WarnSpeakerExposed {
+			exposed[w.Line] = true
+		}
+	}
+	return slices.DeleteFunc(ws, func(w Warning) bool { return w.Code == WarnUnknownContainer && exposed[w.Line] })
 }
 
 // maxNameHints 는 한 문서에서 가까운 이름을 찾아 보는 모르는 이름의 수다. 이름 하나를 아는 이름 수백 개와 견주므로 서로 다른 모르는 이름이 끝없이

@@ -154,7 +154,7 @@ func (p *containerParser) Close(node ast.Node, reader text.Reader, pc parser.Con
 	}
 	if !n.closed && !p.st.indentedClose(n) && (!n.speaker || inSpeaker(n.Parent())) { // 발표자 노트의 것은 speaker-exposed 가 알린다(speakerexposed.go)
 		p.st.warn(p.st.lines.line(n.Pos()), WarnUnclosedContainer,
-			fmt.Sprintf(":::%s 가 닫히지 않아 감싼 블록 끝에서 닫음", n.label()))
+			fmt.Sprintf(":::%s 가 닫히지 않아 감싼 블록 끝에서 닫음", p.st.label(n)))
 	}
 }
 

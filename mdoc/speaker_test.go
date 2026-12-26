@@ -307,7 +307,7 @@ func TestSpeakerWarnTexts(t *testing.T) {
 func TestSpeakerWithheldRaw(t *testing.T) {
 	deep := strings.Repeat("> ", MaxNestingDepth+1) + "깊음\n"
 	for _, open := range []string{":::speaker", "::: {.speaker}", "> :::  speaker {.x}", "    ::: { .Speaker }", ":::box {.a .speaker}", "~~~\n:::speaker\n~~~",
-		":::speakr", "::speaker", "：：：speaker", "## 제목 {.speaker}", "![](a.png){.Speaker}"} {
+		":::speakr", "::: {.a .speakr}", "::speaker", "：：：speaker", "## 제목 {.speaker}", "![](a.png){.Speaker}"} {
 		src := []byte("---\ntitle: 제목\n---\n\n글\n\n" + open + "\n비밀\n:::\n\n" + deep)
 		for _, o := range []Options{{}, {DropNotes: true}, {Speaker: true}} {
 			d, err := Parse(src, o)

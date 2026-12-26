@@ -19,6 +19,7 @@ import (
 // 글이 노트 밖에 놓일 수 없는 까닭(문서 끝까지 이어진 노트 — toDocEnd)만 있으면 본문을 낸다. Speaker 를 켠 렌더(저자의 창)는 본문을 그대로 낸다.
 // 찾는 것:
 //
+//	이름을 잘못 적은 노트  speaker 와 가까운 모르는 이름의 상자(:::speakr·:::Speaker·::: {.speakr}) — 보통 상자로 열려 글이 그대로 나간다(missedSpeaker)
 //	열리지 않은 노트     여는 줄로 보이는데 발표자 노트로 열리지 않은 줄 — 문단 바로 다음 줄, 여는 줄에 붙은 글, 읽지 못한 속성, 4칸 들여쓰기 …
 //	닫히지 않은 노트     닫는 줄에 닿기 전에 감싼 목록 항목·인용이 끝나거나 문서가 끝났다
 //	노트 안의 상자       열리지 않았거나, 닫는 줄에 닿기 전에 감싼 블록과 함께 끝났다 — 그 상자의 닫는 줄이 노트를 닫는다
@@ -90,9 +91,20 @@ func namesSpeaker(l []byte, brace int) bool {
 	return slices.ContainsFunc(bytes.FieldsFunc(l, func(r rune) bool { return !isClassRune(r) && r != '`' }), func(w []byte) bool { return speakerWord(string(w)) })
 }
 
-// speakerWord 는 이름 w 가 speaker 이거나 그것을 잘못 적은 것인지다(대소문자·뒤에 붙은 글자, typo.go 의 기준으로 가까운 이름).
+// speakerWord 는 이름 w 가 speaker 이거나 그것을 잘못 적은 것인지다(대소문자·뒤에 붙은 글자, typo.go 의 기준으로 가까운 이름). typo.go 는 ASCII 아닌 글자가
+// 든 이름을 견주지 않으므로 먼저 바꾼다 — 전각 글자는 같은 ASCII 글자로, 나머지(ㄴpeaker·speakér)는 어느 글자와도 다른 한 글자(?)로. 문법의 이름
+// 가운데 여기 드는 것은 speaker 하나다(containernames_test.go).
 func speakerWord(w string) bool {
 	const name = "speaker"
+	w = strings.Map(func(r rune) rune {
+		switch {
+		case r >= '！' && r <= '～':
+			return r - '！' + '!'
+		case r >= utf8.RuneSelf:
+			return '?'
+		}
+		return r
+	}, w)
 	if len(w) < len(name)-1 {
 		return false
 	}
@@ -103,10 +115,39 @@ func speakerWord(w string) bool {
 	return near
 }
 
+// themeWord 는 이름 w 가 부르는 쪽이 넘긴 아는 이름(Options.ContainerNames)인지다 — 테마 CSS 의 .speakers 는 저자가 뜻한 상자이지 speaker 의 오타가
+// 아니다. nil 이면 문법의 이름만 아는 이름이다.
+func (st *state) themeWord(w string) bool {
+	return w != "speaker" && slices.Contains(st.opts.ContainerNames, w)
+}
+
+// meansSpeaker 는 컨테이너에 적은 이름 w 가 발표자 노트를 뜻한 것인지다.
+func (st *state) meansSpeaker(w string) bool { return speakerWord(w) && !st.themeWord(w) }
+
+var classWordRe = regexp.MustCompile(`[\p{L}\p{N}_-]+`)
+
+// lineKind 는 원문 줄 l 의 colonKindOf 다. speaker 와 가까운 테마의 이름은 다른 상자의 이름으로 읽는다.
+func (st *state) lineKind(l []byte) colonKind {
+	k := colonKindOf(l)
+	if k == colonSpeaker {
+		k = colonKindOf(classWordRe.ReplaceAllFunc(l, func(w []byte) []byte {
+			if speakerWord(string(w)) && st.themeWord(string(w)) {
+				return []byte("box")
+			}
+			return w
+		}))
+	}
+	return k
+}
+
 var (
 	// quotedAttrRe 는 key="값" 이다. class 말고는 값의 speaker 가 노트를 뜻하지 않는다(title="smart speaker").
 	quotedAttrRe  = regexp.MustCompile(`([\p{L}\p{N}_-]+)\s*=\s*(?:"[^"]*"|'[^']*')`)
-	speakerAttrRe = regexp.MustCompile(`(?i)[{.\s]speaker|class\s*=[^}]*speaker`)
+	speakerAttrRe = regexp.MustCompile(`(?i)class\s*=[^}]*speaker`)
+	// classValueRe 는 {…} 안의 class= 와 그 뒤다 — 따옴표를 빠뜨렸거나 닫지 않았을 수 있어 값의 끝을 가리지 않는다.
+	classValueRe = regexp.MustCompile(`(?i)class\s*=[^}]*`)
+	// attrWordRe 는 {…} 안의 .class 와 점을 빠뜨린 낱말이다.
+	attrWordRe = regexp.MustCompile(`[{.\s][\p{L}\p{N}_-]+`)
 	// speakerClassRe 는 읽지 못한 {…} 안의 class speaker 다(speakerClass).
 	speakerClassRe = regexp.MustCompile(`(?i)(?:\.|class\s*=\s*["']?(?:[^"'}]*\s)?)speaker(?:[^\p{L}\p{N}_-]|$)`)
 )
@@ -121,36 +162,31 @@ func withoutValues(s []byte) []byte {
 	})
 }
 
-// speakerAttr 는 {…} 로 시작하는 글 s 가 speaker 를 class 로 붙이려던 것인지다 — {.speaker}·{class="speaker"}·점을 빠뜨린 {speaker}.
+// speakerAttr 는 {…} 로 시작하는 글 s 가 speaker(가까운 이름 포함)를 class 로 붙이려던 것인지다 — {.speaker}·{class="speaker"}·점을 빠뜨린 {speaker}.
 func speakerAttr(s []byte) bool {
-	if !bytes.Contains(bytes.ToLower(s), []byte("speaker")) {
-		return false
-	}
-	return speakerAttrRe.Match(withoutValues(s))
+	s = withoutValues(s)
+	return speakerAttrRe.Match(s) ||
+		slices.ContainsFunc(attrWordRe.FindAll(s, -1), func(w []byte) bool { return speakerWord(string(w[1:])) }) ||
+		slices.ContainsFunc(classWordRe.FindAll(bytes.Join(classValueRe.FindAll(s, -1), []byte(" ")), -1), func(w []byte) bool { return speakerWord(string(w)) })
 }
 
-// missedSpeaker 는 열린 컨테이너 n 이 발표자 노트로 적으려다 속성이 틀린 것인지다 — class="speaker" 는 class 가 아니라 data-class 로 나가고,
-// {#id.speaker} 는 통째로 id 이며, 이름이 있는 컨테이너의 {.Speaker} 는 이름 검사(containernames.go)가 보지 않는다.
-func missedSpeaker(n *Container) bool {
+// missedSpeaker 는 보통 상자로 열린 컨테이너 n 이 발표자 노트로 적으려던 것인지다 — 이름이나 class 가 speaker 의 오타이거나(meansSpeaker), 속성이
+// 틀렸다: class="speaker" 는 class 가 아니라 data-class 로 나가고, {#id.speaker} 는 통째로 id 다. class= 의 값은 낱말마다 본다(class=“speakr”·class=.speakr).
+func (st *state) missedSpeaker(n *Container) bool {
 	if n.speaker {
 		return false
 	}
-	if v, _ := n.Attrs.get("class"); strings.Contains(strings.ToLower(v), "speaker") || strings.Contains(strings.ToLower(n.Attrs.ID), ".speaker") {
-		return true
-	}
-	if n.Name != "" {
-		for _, c := range n.Attrs.Classes {
-			if speakerWord(c) {
-				return true
-			}
-		}
-	}
-	return false
+	class, _ := n.Attrs.get("class")
+	return slices.ContainsFunc(n.classes(), st.meansSpeaker) ||
+		slices.ContainsFunc(strings.Split(n.Attrs.ID, ".")[1:], st.meansSpeaker) ||
+		slices.ContainsFunc(classWordRe.FindAllString(class, -1), func(c string) bool {
+			return st.meansSpeaker(c) || strings.Contains(strings.ToLower(c), "speaker") && !st.themeWord(c)
+		})
 }
 
 // 원문 줄의 쓰임(lineUses) — 겹칠 수 있다.
 const (
-	lineDone  = 1 << iota // 컨테이너를 열거나 닫은 줄, HTML 주석 안의 줄
+	lineDone  = 1 << iota // 컨테이너를 열거나 닫은 줄(노트를 뜻한 보통 상자는 missedSpeaker 가 알린다), HTML 주석 안의 줄
 	lineCode              // 들여쓴 코드나 닫히지 않은 코드 펜스 안의 줄 — 노트를 여는 줄이 저자의 뜻과 달리 들 수 있는 코드다
 	lineFence             // 닫힌 코드 펜스 안의 줄 — 문서의 펜스 짝이 맞으면(oddFence) 보이려고 적은 줄이다
 )
@@ -188,7 +224,12 @@ func (st *state) exposedNotes(doc ast.Node) (out []Warning, leaks bool) {
 
 	for _, c := range st.opened {
 		line := st.lines.line(c.Pos())
-		if note := st.speakerBefore(line); !c.closed && note != nil && note.closed && line <= note.innerEnd {
+		note := st.speakerBefore(line)
+		inside := note != nil && line <= note.innerEnd
+		switch {
+		case !inside && st.missedSpeaker(c):
+			warn(line, true, "발표자 노트의 이름이나 속성을 잘못 적어 보통 상자로 열림 — 글이 본문에 나간다. 여는 줄에 :::speaker 만 적는다(발표자 노트가 아니면 speaker 와 더 다른 이름을 쓴다)")
+		case inside && !c.closed && note.closed:
 			warn(line, true, fmt.Sprintf("발표자 노트(%d줄) 안의 ::: 상자가 닫는 ::: 에 닿기 전에 감싼 블록과 함께 끝남 — 노트를 닫은 %d줄의 ::: 가 이 상자의 것이면 그 뒤의 글이 본문에 나간다. 상자의 닫는 ::: 를 여는 줄과 같은 칸에 둔다", st.lines.line(note.Pos()), note.endLine))
 		}
 	}
@@ -203,7 +244,7 @@ func (st *state) exposedNotes(doc ast.Node) (out []Warning, leaks bool) {
 		if !bytes.Contains(l, []byte("::")) && !bytes.Contains(l, []byte("：")) {
 			continue
 		}
-		if k := colonKindOf(l); k == colonSpeaker || k != colonNone && len(st.speakers) > 0 {
+		if k := st.lineKind(l); k == colonSpeaker || k != colonNone && len(st.speakers) > 0 {
 			cands = append(cands, colonLine{i + 1, k})
 		}
 	}
@@ -321,9 +362,7 @@ func (st *state) oddFence(n *ast.FencedCodeBlock) int {
 func (st *state) lineUses(doc ast.Node) (use []uint8, odd int) {
 	use = make([]uint8, len(st.lines)+2)
 	for _, c := range st.opened {
-		if line := st.lines.line(c.Pos()); !missedSpeaker(c) || st.inSpeakerLines(line) {
-			use[line] |= lineDone
-		}
+		use[st.lines.line(c.Pos())] |= lineDone
 		use[c.endLine] |= lineDone // 닫는 줄이 없으면 0 — 쓰지 않는 자리다
 	}
 	mark := func(n ast.Node, u uint8) {

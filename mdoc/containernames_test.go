@@ -202,9 +202,10 @@ func TestUnknownContainer(t *testing.T) {
 		{"문법의 이름", ":::box\n가\n:::\n\n:::notes\n나\n:::\n", nil},
 		{"넘겨받은 이름", ":::quest\n가\n:::\n", nil},
 		{"모르는 이름", "앞\n\n:::zzz\n가\n:::\n", []string{"3 :::zzz 는 모르는 컨테이너 이름 — " + plain}},
-		{"노트 이름의 오타", ":::speakr\n가\n:::\n\n:::speakers\n나\n:::\n\n:::Speaker\n다\n:::\n\n:::note\n라\n:::\n", []string{
-			"1 :::speakr 는 모르는 컨테이너 이름 — speaker 의 오타?", "5 :::speakers 는 모르는 컨테이너 이름 — speaker 의 오타?",
-			"9 :::Speaker 는 모르는 컨테이너 이름 — speaker 의 오타?", "13 :::note 는 모르는 컨테이너 이름 — notes 의 오타?"}},
+		{"노트 이름의 오타", ":::note\n가\n:::\n\n:::Notes\n나\n:::\n", []string{
+			"1 :::note 는 모르는 컨테이너 이름 — notes 의 오타?", "5 :::Notes 는 모르는 컨테이너 이름 — notes 의 오타?"}},
+		{"speaker 와 가깝지 않은 이름", ":::spkr\n가\n:::\n\n:::loudspeaker\n나\n:::\n", []string{
+			"1 :::spkr 는 모르는 컨테이너 이름 — " + plain, "5 :::loudspeaker 는 모르는 컨테이너 이름 — " + plain}},
 		{"한글 이름", ":::노트\n가\n:::\n", []string{"1 :::노트 는 모르는 컨테이너 이름 — " + plain}},
 		{"이름이 있으면 class 는 보지 않음", ":::box {.zzz}\n가\n:::\n", nil},
 		{"모르는 이름에 아는 class", ":::zzz {.box}\n가\n:::\n", []string{"1 :::zzz 는 모르는 컨테이너 이름 — " + plain}},
@@ -236,6 +237,13 @@ func TestUnknownContainer(t *testing.T) {
 	// 빈 목록은 넘긴 것이다 — 모든 이름을 모른다
 	if got := unknown(t, ":::box\n가\n:::\n", Options{ContainerNames: []string{}}); len(got) != 1 {
 		t.Errorf("빈 목록: %q", got)
+	}
+}
+
+// 문법의 이름 가운데 speakerWord 에 드는 것은 speaker 하나다 — 더하는 이름이 여기 걸리면 그 상자를 쓴 문서의 본문이 닫힌다(speakerexposed.go).
+func TestGrammarNamesNotNearSpeaker(t *testing.T) {
+	if got := slices.DeleteFunc(ContainerNames(), func(n string) bool { return !speakerWord(n) }); !slices.Equal(got, []string{"speaker"}) {
+		t.Errorf("speaker 를 뜻한 것으로 읽는 문법의 이름 %q", got)
 	}
 }
 
@@ -275,17 +283,17 @@ func TestUnknownContainerHintLimit(t *testing.T) {
 	for i := range maxNameHints - 1 {
 		fmt.Fprintf(&b, ":::zz%d\n:::\n\n", i)
 	}
-	b.WriteString(strings.Repeat(":::speakr\n:::\n\n", 3) + ":::speakeer\n:::\n")
+	b.WriteString(strings.Repeat(":::note\n:::\n\n", 3) + ":::notez\n:::\n")
 	got := unknown(t, b.String(), Options{ContainerNames: ContainerNames()})
 	if len(got) != maxNameHints+3 {
 		t.Fatalf("경고 %d 개, 기대 %d", len(got), maxNameHints+3)
 	}
 	for _, w := range got[maxNameHints-1 : maxNameHints+2] {
-		if !strings.HasSuffix(w, "speaker 의 오타?") {
+		if !strings.HasSuffix(w, "notes 의 오타?") {
 			t.Errorf("상한 안의 이름을 짚지 않음: %s", w)
 		}
 	}
-	if last := got[len(got)-1]; !strings.Contains(last, ":::speakeer") || strings.Contains(last, "오타") {
+	if last := got[len(got)-1]; !strings.Contains(last, ":::notez") || strings.Contains(last, "오타") {
 		t.Errorf("상한을 넘은 이름: %s", last)
 	}
 }
