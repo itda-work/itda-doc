@@ -1,6 +1,6 @@
-// wasm 렌더 입구를 node 에서 돌린다(wasm_test.go). 브라우저처럼 temml.min.js 를 전역 스크립트로 올린 뒤 itda-doc.wasm 을 올리고,
-// 사례 파일의 입력마다 itdaDoc 을 불러 결과를 JSON 으로 쓴다.
-//   node run.cjs <wasm_exec.js> <temml.min.js> <itda-doc.wasm> <cases.json> <out.json>
+// wasm 렌더 입구를 node 에서 돌린다(wasm_test.go). 브라우저처럼 temml.min.js 를 전역 스크립트로 올린 뒤 itda-markdown.wasm 을 올리고,
+// 사례 파일의 입력마다 itdaMarkdown 을 불러 결과를 JSON 으로 쓴다.
+//   node run.cjs <wasm_exec.js> <temml.min.js> <itda-markdown.wasm> <cases.json> <out.json>
 //
 // wasm 에 node 의 진짜 fs 를 주지 않는다 — wasm_exec.js 의 기본 받침(쓰기는 console, 나머지는 ENOSYS — 브라우저와 같다)을 쓴다.
 // 그래서 wasm 이 파일을 읽으려 하면 node 에서도 실패해 「파일 접근 없음」이 이 시험에 묶인다. 이 스크립트 자신의 파일 읽기·쓰기는
@@ -37,9 +37,9 @@ const temmlModes = {
   const go = new Go();
   const { instance } = await WebAssembly.instantiate(nodeFS.readFileSync(wasmPath), go.importObject);
   go.run(instance); // main 은 select{} 로 머문다 — 기다리지 않는다
-  for (let i = 0; i < 100 && !globalThis.itdaDoc; i++) await new Promise((r) => setTimeout(r, 10));
-  if (!globalThis.itdaDoc) throw new Error("itdaDoc 이 올라오지 않음");
-  const doc = globalThis.itdaDoc;
+  for (let i = 0; i < 100 && !globalThis.itdaMarkdown; i++) await new Promise((r) => setTimeout(r, 10));
+  if (!globalThis.itdaMarkdown) throw new Error("itdaMarkdown 이 올라오지 않음");
+  const doc = globalThis.itdaMarkdown;
   const cases = JSON.parse(nodeFS.readFileSync(casesPath, "utf8"));
   const out = { renders: [], css: [], themes: doc.themes(), version: doc.version };
   for (const c of cases.renders) {

@@ -10,14 +10,14 @@ import (
 	"testing"
 )
 
-// 게시 강의 용어사전(glossary.js — itda-doc#135)의 맞춤 규칙·긋는 곳·팝업·여는 곳·팝업 안 키(실제 share.js keyHandler 까지) 사례 수(testdata/glossary.cjs).
+// 게시 강의 용어사전(glossary.js — itda-markdown#135)의 맞춤 규칙·긋는 곳·팝업·여는 곳·팝업 안 키(실제 share.js keyHandler 까지) 사례 수(testdata/glossary.cjs).
 const glossaryCases = 200
 
 func TestGlossary(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}

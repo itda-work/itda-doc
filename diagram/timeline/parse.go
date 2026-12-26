@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // ---- 원본 엔티티 전처리(mermaid@12.2.0 utils.ts encodeEntities · Diagram.fromText 재현 — 리뷰 2회차 [1])

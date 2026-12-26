@@ -74,7 +74,7 @@ func (n *Alert) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"Type": n.AlertType}, nil)
 }
 
-// AlertHeading 은 알림 표시와 같은 줄에 적은 제목이다(> [!NOTE] 제목 — itda-doc#169). Alert 의 첫 자식이고, 자식은 그 줄의
+// AlertHeading 은 알림 표시와 같은 줄에 적은 제목이다(> [!NOTE] 제목 — itda-markdown#169). Alert 의 첫 자식이고, 자식은 그 줄의
 // 인라인이다(서식이 산다). 제목이 없는 알림에는 이 노드가 없다. 종류 이름(참고·팁 …)은 여기 들지 않는다 — 렌더가 붙인다.
 type AlertHeading struct{ ast.BaseBlock }
 
@@ -126,7 +126,7 @@ var KindTOCNav = ast.NewNodeKind("TOCNav")
 func (n *TOCNav) Kind() ast.NodeKind         { return KindTOCNav }
 func (n *TOCNav) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// TodosNav 는 빈 :::todos 자리다(itda-doc#74, todos.go). 그릴 때 남은 할 일 모음을 채운다.
+// TodosNav 는 빈 :::todos 자리다(itda-markdown#74, todos.go). 그릴 때 남은 할 일 모음을 채운다.
 type TodosNav struct{ ast.BaseBlock }
 
 var KindTodosNav = ast.NewNodeKind("TodosNav")

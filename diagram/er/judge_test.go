@@ -9,7 +9,7 @@ import (
 	"testing"
 	"unicode"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 독립 판정기(itda-hyve#409 ④ 처음부터 — sequence ③ TestJudgeBoundaryProperties 꼴). 허용 꼴과 원본 lexer 의 함정을 이 파일 안에

@@ -400,7 +400,7 @@ const hidden = w => w.body.classList.contains("pr-overlay-hidden");
   H.stop();
 }
 
-// ---- 7. 두 화면 발표(itda-doc#95 — present.js 머리 주석 「두 화면 발표」): onState·audience 열기·show 덮어쓰기
+// ---- 7. 두 화면 발표(itda-markdown#95 — present.js 머리 주석 「두 화면 발표」): onState·audience 열기·show 덮어쓰기
 const chartFig = n => { const f = new El("figure"); f.className = "chart"; if (n) f.dataset.step = String(n); return f; };
 // snap 은 덮개 아래 모든 요소의 클래스·데이터를 한 글로 적는다 — 같은 show 를 두 번 불러 DOM 이 바뀌지 않았는지 본다.
 const snap = r => { const out = []; const walk = e => { out.push(e.tag + "." + e.className + JSON.stringify(e.dataset) + e._text); e.kids.forEach(walk); }; walk(r); return out.join("|"); };
@@ -553,7 +553,7 @@ for (const via of ["onExit", "onSlide"]) {
   ok("audience 끝: 발표 밖(원본 단추)의 위임 클릭은 지금처럼 ask 로 간다", opened.length === 1, opened.length);
 }
 
-// ---- 10. 펜만 판서(itda-doc#100 — present.js 머리 주석 「펜만 판서」): penOnly 면 판서는 pointerType "pen" 만 받는다. 판서 도구가 켜진 동안 펜이 아닌
+// ---- 10. 펜만 판서(itda-markdown#100 — present.js 머리 주석 「펜만 판서」): penOnly 면 판서는 pointerType "pen" 만 받는다. 판서 도구가 켜진 동안 펜이 아닌
 // 누르기(손가락·마우스, 그 호환 mousedown·click)는 장을 넘기지 않고 먹고, 도구를 끄면 누르기 = 다음이다. 손가락 밀기는 호스트 몫이라 발표가 판정하지 않고,
 // 호스트는 inkHeld() 로 펜 입력 진행을 묻는다. 옵션이 없으면 지금 그대로다. mousedown 은 실제 MouseEvent 꼴(pointerType 없음 — fire)이다.
 // swipeBy 는 손가락 하나의 밀기다 — 실제 웹뷰처럼 밀기 뒤에는 mousedown 을 보내지 않는다.
@@ -706,7 +706,7 @@ function swipeBy(target, x0, x1, ev) {
   const eaten = drag(w, s0(), line(100, 200, 6), fin);
   ok("손가락 모드: 손가락 끌기는 획이고 장이 넘어가지 않는다", page(w, 2).length === 1 && P.idx === 2 && eaten, { n: page(w, 2).length, idx: P.idx });
   // 두 손가락: 첫 손가락이 쥔 동안 둘째 포인터는 획을 만들지 않는다. 그리던 획에 뒤늦게 닿은 둘째 손가락(손바닥 — 획을 시작한 지 PINCH_JOIN_MS 뒤)은
-  // 집기가 아니라 첫 획을 끊지도 버리지도 않는다(itda-doc#161 — 함께 닿은 두 손가락의 집기는 present_zoom.cjs 가 본다)
+  // 집기가 아니라 첫 획을 끊지도 버리지도 않는다(itda-markdown#161 — 함께 닿은 두 손가락의 집기는 present_zoom.cjs 가 본다)
   fire(s0(), "pointerdown", { ...fin, buttons: 1, clientX: 100, clientY: 300 });
   world.clock += 400;
   fire(s0(), "pointerdown", { pointerType: "touch", pointerId: 3, buttons: 1, clientX: 600, clientY: 300 });
@@ -790,7 +790,7 @@ function swipeBy(target, x0, x1, ev) {
   H.stop();
 }
 
-// ---- 10-3. 판서 입력의 터치 기본 동작 취소(itda-doc#157 — ink.js onTouchStart): 도구가 켜졌고 쉬는 화면이 아니며 덱 안·BLOCKED 밖에서 시작한 접촉의
+// ---- 10-3. 판서 입력의 터치 기본 동작 취소(itda-markdown#157 — ink.js onTouchStart): 도구가 켜졌고 쉬는 화면이 아니며 덱 안·BLOCKED 밖에서 시작한 접촉의
 // touchstart 를 취소한다. 펜(stylus)은 늘, 손가락은 penOnly 가 거짓일 때만. touchmove 는 시작에서 취소한 접촉만. 리스너는 창(붙잡기 단계)에 있고 stop 에서 뗀다.
 // touchEv 는 창의 리스너에 터치 이벤트를 준다(가짜 DOM 은 붙잡기·거품을 가르지 않는다 — 창 리스너만 부른다). 돌려주는 값은 기본 동작이 취소되었는가다.
 function touchEv(w, type, changed, ev) {
@@ -906,7 +906,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   H.stop();
 }
 
-// ---- 10-4. 레이저 누르기의 클릭 억제는 그 누르기 자신의 접촉에만 묶인다(itda-doc#157 리뷰 2회차 — ink.js pairTouch·press.quiet).
+// ---- 10-4. 레이저 누르기의 클릭 억제는 그 누르기 자신의 접촉에만 묶인다(itda-markdown#157 리뷰 2회차 — ink.js pairTouch·press.quiet).
 // 같은 접촉의 pointerdown 과 touchstart 는 종류(pen ↔ stylus, touch ↔ direct)와 시작 좌표로 짝짓는다. 다른 접촉의 취소는 진행 중인 누르기의 억제를
 // 바꾸지 않고, 짝을 못 지은 누르기는 지금처럼 뒤따르는 click 을 먹는다. 가짜 DOM 은 실기의 이벤트 순서를 모사하지 않는다 — 두 순서를 다 준다.
 {
@@ -1015,7 +1015,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   H.stop();
 }
 
-// ---- 10-5. 누르기의 판정은 한 번 정하면 그대로고, 클릭 억제 깃발은 세운 누르기의 것이다(itda-doc#157 리뷰 3회차 — ink.js press.state·present.js eats).
+// ---- 10-5. 누르기의 판정은 한 번 정하면 그대로고, 클릭 억제 깃발은 세운 누르기의 것이다(itda-markdown#157 리뷰 3회차 — ink.js press.state·present.js eats).
 {
   const w = world(), { P, H } = w;
   open(w, { inkKey: "touch-owner" }); // penOnly 없음 — 손가락 판서 허용
@@ -1169,7 +1169,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   H.stop();
 }
 
-// ---- 11. 장 넘김 전환(itda-doc#99 — present.css .t-*·present.js TRANSITIONS·OUT_MS): 가짜 DOM 은 CSS 를 그리지 않으므로 보이는 장을
+// ---- 11. 장 넘김 전환(itda-markdown#99 — present.css .t-*·present.js TRANSITIONS·OUT_MS): 가짜 DOM 은 CSS 를 그리지 않으므로 보이는 장을
 // 클래스로 본다(present.css: pr-cur·pr-out 이면 보인다). 어느 전환이든 넘긴 직후에는 지금 장(pr-cur 하나) + 바로 앞 장(pr-out) 둘 이하,
 // 정리 타이머 뒤에는 지금 장 하나다 — 겹쳐 남은 장·빈 화면이 없다. 움직임 길이(지연 포함 ≤ OUT_MS)는 present_test.go 가 CSS 글로 본다.
 {
@@ -1272,7 +1272,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   }
 }
 
-// ---- 11. 전환 중 판서 입력(itda-doc#105 — present.js settleTransition): 펜·형광펜·지우개·레이저 누름이 오면 진행 중인 전환을 곧바로 끝낸 뒤
+// ---- 11. 전환 중 판서 입력(itda-markdown#105 — present.js settleTransition): 펜·형광펜·지우개·레이저 누름이 오면 진행 중인 전환을 곧바로 끝낸 뒤
 // 좌표를 잰다. 가짜 DOM 의 getBoundingClientRect 는 고정값이라, 덱 상자를 재는 순간에 아직 움직이는 장(pr-in·pr-out)이 있었는가를 적어 본다.
 // 실제 WebKit 의 화면 좌표 비교는 저장소 밖 탐침이 했다(시험에 넣지 않는다 — 외부 런타임).
 {
@@ -1335,7 +1335,7 @@ const fingerAt = (target, id, x, y) => ({ target, identifier: id, touchType: "di
   H.stop();
 }
 
-// ---- 12. 판서 받아 그리기(itda-doc#108 — ink.js view·present.js 머리 주석 「판서 받기」): relay 묶음·레이저를 받아 다른 표면의 장 위에
+// ---- 12. 판서 받아 그리기(itda-markdown#108 — ink.js view·present.js 머리 주석 「판서 받기」): relay 묶음·레이저를 받아 다른 표면의 장 위에
 // 발표자와 같은 층·경로로 그린다. 그리기는 rAF 에 모아 한 번이다. 가짜 DOM 은 그리지 않으므로 층·경로 속성·canvas 명령을 본다(실제 그림은 저장소 밖 탐침).
 const runRaf = w => { const r = w.raf.splice(0); r.forEach(g => g()); return r.length; };
 // tipAlpha 는 그려진 끝 빛(방사 그라디언트 채우기)의 알파 배율이다 — 가운데 색 알파 / 0.95(inkshape LASER_TIP). 끝 빛이 없으면 0.
@@ -1432,7 +1432,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   v.laser(0, 300, 200, false);
   runRaf(w);
   const sp = spotOf(pages[0]);
-  // itda-doc#158: 끝은 진한 원 두 겹이 아니라 방사 그라디언트 빛 하나(반지름 12 화면 px 를 배율로 나눈 값)다
+  // itda-markdown#158: 끝은 진한 원 두 겹이 아니라 방사 그라디언트 빛 하나(반지름 12 화면 px 를 배율로 나눈 값)다
   const tipOk = p => p.op === "fill" && p.color && p.color.radial && p.color.radial[5] === 6 && p.color.stops.length === 4 && p.color.stops[3][1].endsWith(", 0)");
   ok("view: 레이저는 지금 장의 .ink-laser-page canvas 에 끝 빛(방사 그라디언트 채우기 하나)을 그린다", sp && sp.ctx.paints.length === 1 && tipOk(sp.ctx.paints[0]), sp && sp.ctx.paints);
   const LAYERS = w.win.ItdaInkShape.LASER_LAYERS, tailOf = ps => ps.filter(p => p.op === "stroke");
@@ -1449,7 +1449,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   ok("view: 청중 화면이 다른 장이면 레이저를 지운다", sp.ctx.paints.length === 0, sp.ctx.paints);
   cur = 0; black = true; v.wake(); runRaf(w);
   ok("view: 쉬는 화면(검은 화면)이면 레이저를 지운다", sp.ctx.paints.length === 0);
-  // itda-doc#158 5차: 레이저 없음(i = -1)을 받으면 끝 빛은 곧바로 지우지 않고 그 자리에서 LASER_TIP_FADE(300ms) 동안 옅어진다
+  // itda-markdown#158 5차: 레이저 없음(i = -1)을 받으면 끝 빛은 곧바로 지우지 않고 그 자리에서 LASER_TIP_FADE(300ms) 동안 옅어진다
   const c0 = world.clock;
   black = false; v.laser(-1, 0, 0, false); runRaf(w);
   ok("view: 레이저 없음을 받은 순간 끝 빛은 그대로 그 자리에 있다(옅어지기 시작)", tipAlpha(sp.ctx.paints) === 1 && sp.ctx.paints.find(p => p.op === "fill").color.radial[0] === 330, sp.ctx.paints);
@@ -1496,7 +1496,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   runRaf(w);
   ok("view: reset() 은 모두 비운다", pages.every(p => inkOf(p).length === 0) && v.ids(0).length === 0);
 }
-// itda-doc#158 레이저 빛줄기(inkshape.js paintLaser — 발표자 drawLaser·청중 drawSpot 이 함께 쓴다): 이음매 점·각진 선 없이 한 경로의 곡선으로 잇는다
+// itda-markdown#158 레이저 빛줄기(inkshape.js paintLaser — 발표자 drawLaser·청중 drawSpot 이 함께 쓴다): 이음매 점·각진 선 없이 한 경로의 곡선으로 잇는다
 {
   const w = world(), S = w.win.ItdaInkShape, LAYERS = S.LASER_LAYERS.length, LINE = S.LASER_LINE, HOLD = S.LASER_HOLD;
   // paint 는 발표자·청중처럼 laserKeep 을 거친 점을 그린다
@@ -1578,7 +1578,7 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
   ok("청중: 발표자 열기에는 inkView 를 붙이지 않는다(받은 판서를 발표자 장에 그리지 않는다)", !v.mounted() && P.slides.every(s => inkOf(s).length === 0));
   H.stop();
 }
-// 받는 경계(itda-doc#108 1회차 리뷰 [1]·[2]·[4]·[5]): 큰 묶음·상한·지운 획 예산·레이저 꼬리. 상한에 닿으면 조용히 버리지 않고 apply 가 "reset" 을 돌려준다.
+// 받는 경계(itda-markdown#108 1회차 리뷰 [1]·[2]·[4]·[5]): 큰 묶음·상한·지운 획 예산·레이저 꼬리. 상한에 닿으면 조용히 버리지 않고 apply 가 "reset" 을 돌려준다.
 {
   const w = world(), { I } = w;
   const pts = n => { const a = new Array(n * 2); for (let j = 0; j < n; j++) { a[2 * j] = j % 1000; a[2 * j + 1] = Math.floor(j / 1000) % 700; } return a; };
@@ -1669,13 +1669,13 @@ const inkKids = pg => pg.kids.filter(k => /(^| )ink-/.test(k.className)).length;
     v.laser(-1, 0, 0, false);
     world.clock += 1600;
     v.laser(0, 300, 10, true);
-    ok("경계[5]: 붙은 동안도 받을 때 다 사라진 획을 뺀다(획 1.5초 — itda-doc#158 laserKeep)", v.held().trail === 1, v.held());
+    ok("경계[5]: 붙은 동안도 받을 때 다 사라진 획을 뺀다(획 1.5초 — itda-markdown#158 laserKeep)", v.held().trail === 1, v.held());
     v.laser(-1, 0, 0, false);
     world.clock += 2000;
     for (let i = 0; i < 200; i++) { world.clock += 10; v.laser(0, i, 20, true); }
     ok("경계[5]: 이어지는 획(2초)은 수명(1.5초)보다 오래된 점도 빼지 않는다", v.held().trail === 200, v.held());
     for (let i = 0; i < 50; i++) v.laser(0, 400 + i, 30, false);
-    ok("경계[5]: 선 거짓 점(누르지 않은 움직임)은 꼬리로 쌓지 않는다(itda-doc#158)", v.held().trail === 200, v.held());
+    ok("경계[5]: 선 거짓 점(누르지 않은 움직임)은 꼬리로 쌓지 않는다(itda-markdown#158)", v.held().trail === 200, v.held());
     for (let i = 0; i < 1000; i++) { world.clock += 10; v.laser(0, i % 500, 10, true); }
     ok("경계[5]: 쉬지 않고 오는 한 획도 개수 상한(240)을 넘지 않는다", v.held().trail === 240, v.held());
     for (let i = 0; i < 1000; i++) v.laser(0, i % 500, 10, true);
@@ -2042,7 +2042,7 @@ async function laserTurnCases(pump) {
   await pump();
   key(pw, "l", "KeyL");
   const LAYERS = pw.win.ItdaInkShape.LASER_LAYERS.length, lp = () => rootOf(pw).querySelector(".ink-laser").ctx.paints, strokesOf = ps => ps.filter(p => p.op === "stroke");
-  // itda-doc#158: 누르지 않고 움직이면(호버) 자취 없이 끝 빛만 — 발표자도 청중도
+  // itda-markdown#158: 누르지 않고 움직이면(호버) 자취 없이 끝 빛만 — 발표자도 청중도
   fire(pw.P.slides[0], "pointermove", { clientX: 60, clientY: 60 });
   await pump();
   fire(pw.P.slides[0], "pointermove", { clientX: 80, clientY: 70 });
@@ -2104,7 +2104,7 @@ async function laserTurnCases(pump) {
   vv.laser(1, 300, 300, true);
   ok("레이저 넘김: 꺼짐 뒤 다른 장의 첫 점은 앞 장 꼬리를 비운다(꼬리 = 새 점 하나)", vv.held().trail === 1, vv.held());
   w.raf.length = 0;
-  // itda-doc#158: 발표자와 청중은 같은 laserKeep·paintLaser 로 그린다 — 같은 점(발표자는 누른 자리부터 끈 점, 청중은 그 점들을 선 참으로 받음)이면
+  // itda-markdown#158: 발표자와 청중은 같은 laserKeep·paintLaser 로 그린다 — 같은 점(발표자는 누른 자리부터 끈 점, 청중은 그 점들을 선 참으로 받음)이면
   // 명령의 차례·색·끝 모양·경로 명령 이름이 같고, 굵기와 좌표는 같은 비율(두 화면의 배율 차)이다
   {
     const qw = world();
@@ -2128,7 +2128,7 @@ async function laserTurnCases(pump) {
     aw2.raf.length = 0;
   }
 }
-// itda-doc#158 5차: 끝 빛은 레이저를 쓸 때만 보인다 — 누르는 동안은 그대로, 떼면 LASER_TIP_FADE(300ms) 동안 옅어지고, 누르지 않은 움직임은
+// itda-markdown#158 5차: 끝 빛은 레이저를 쓸 때만 보인다 — 누르는 동안은 그대로, 떼면 LASER_TIP_FADE(300ms) 동안 옅어지고, 누르지 않은 움직임은
 // LASER_TIP_IDLE(1000ms) 가만 있으면 옅어진다. 다 사라지면 레이저 없음(-1)을 보내고 청중도 그 자리에서 옅어진다. 떠남·취소·blur 는 곧바로 숨긴다.
 async function laserTipCases(pump) {
   world.clock = 10000;
@@ -2372,7 +2372,7 @@ async function repeatCases(pump) {
   H.jump(2);
   tap(w, cur().querySelector(".page-body a"), C);
   ok("레이저: 가운데 링크 클릭은 링크", opened.length === 3 && P.idx === 2, opened);
-  // 리뷰 1회차 P2(itda-doc#157): 클릭 억제(lbEat)는 그 누르기에서 파생된 click 에만 든다.
+  // 리뷰 1회차 P2(itda-markdown#157): 클릭 억제(lbEat)는 그 누르기에서 파생된 click 에만 든다.
   // 마우스 레이저 끌기 뒤 따르는 click 은 먹는다 — 취소한 터치(펜) 레이저 누르기 뒤 별개 단추의 mousedown 없는 click 은 첫 번부터 간다
   const barBtn = root.querySelector(".pr-ink-bar").querySelector("button");
   ok("레이저 끌기(마우스): 뒤따르는 click 은 먹는다", drag(w, cur().querySelector("p"), line(400, 300, 6)) && P.idx === 2, P.idx);
@@ -2567,7 +2567,7 @@ async function repeatCases(pump) {
   H.stop();
 }
 
-// ---- 16. 노트 표지 점(itda-doc#126 — present.js 머리 주석 「노트 표지 점」·paintHint): 지금 장에 노트가 있고 노트 칸이 닫혀 있을 때만 .on 이다.
+// ---- 16. 노트 표지 점(itda-markdown#126 — present.js 머리 주석 「노트 표지 점」·paintHint): 지금 장에 노트가 있고 노트 칸이 닫혀 있을 때만 .on 이다.
 // 노트 없는 장·노트 열림·한눈에 보기·검은 화면·크게 보기에서는 숨고, 장 넘김(next·prev·jump·show·거꾸로 단계)을 따라간다. 점 누르기·Enter·Space 는
 // 노트를 열고(P.showNotes) 장을 넘기지 않으며 판서 획이 되지 않는다. 청중 열기에는 점이 없고, stop 뒤 남지 않는다.
 // 판정은 클래스(.on)·aria-hidden·tabindex·P.showNotes·P.idx 다(CSS 모양·움직임은 TestPresentNoteHintCSS 가 규칙 글로 본다).
@@ -2692,7 +2692,7 @@ async function repeatCases(pump) {
   H.jump(2);
   ok("표지 점: 포커스가 점에 없으면 숨어도 blur 를 부르지 않는다", (H.jump(3), blurs === 1), blurs);
   H.jump(2);
-  // 리뷰 [4]: 레이저를 켠 채 점 위로 움직이면 레이저 커서를 그리지 않는다(ink.js BLOCKED). 비교 — 슬라이드 위에서는 커서(끝 빛 채우기 하나 — itda-doc#158)를 그린다
+  // 리뷰 [4]: 레이저를 켠 채 점 위로 움직이면 레이저 커서를 그리지 않는다(ink.js BLOCKED). 비교 — 슬라이드 위에서는 커서(끝 빛 채우기 하나 — itda-markdown#158)를 그린다
   key(w, "l", "KeyL");
   const lc = () => rootOf(w).querySelector(".ink-laser").ctx.paints.filter(p => p.op === "fill").length;
   fire(P.slides[2], "pointermove", { clientX: 300, clientY: 300 });
@@ -2726,7 +2726,7 @@ async function repeatCases(pump) {
   H.stop();
 }
 
-// ---- 16b. 노트·목차 닫기 단추(itda-doc#159 — present.js 머리 주석 「닫기 단추」·closeBtn): 머리 끝의 × 는 setNotes(false)·setToc(false) 와 같다.
+// ---- 16b. 노트·목차 닫기 단추(itda-markdown#159 — present.js 머리 주석 「닫기 단추」·closeBtn): 머리 끝의 × 는 setNotes(false)·setToc(false) 와 같다.
 // 누르기는 넘김(오른쪽 가장자리 자리여도)·판서 획·머리 끌기가 아니고, 포커스를 받지 않고 남기지도 않는다. 닫은 뒤 N·T 로 다시 연다.
 // 청중 열기에는 노트·목차가 없어 단추도 없다. 판정은 P.showNotes·P.showToc·뿌리 클래스·P.idx·획 수·끌기 리스너다.
 {
@@ -2893,7 +2893,7 @@ async function repeatCases(pump) {
   ok("보관: load 하면 그 키의 미리보기 층을 뗀다", pv.every(pg => !pg.kids.some(k => k.classList.contains("ink-preview"))));
 }
 
-// ---- 18. 모든 장 지우기(itda-doc#162 — ink.js 「모든 장 지우기」): 「전부 지우기」 짧은 탭·X 는 이 장, 길게 누르기(터치·펜)·⇧X 는 막대 안 확인 뒤 모든 장.
+// ---- 18. 모든 장 지우기(itda-markdown#162 — ink.js 「모든 장 지우기」): 「전부 지우기」 짧은 탭·X 는 이 장, 길게 누르기(터치·펜)·⇧X 는 막대 안 확인 뒤 모든 장.
 // 취소·4초 만료·Esc·도구 바꿈은 아무것도 지우지 않는다. 판서가 없으면 확인을 띄우지 않는다. 되돌리기·다시 실행은 한 번에 모든 장. 중계는 장마다 ["c", 장] 한 묶음(k clear)이고
 // 청중(view)도 같은 결과다. 길게 누른 뒤의 click 은 먹는다. 판서 도구와 섞이지 않는다
 async function clearAllCases() {
@@ -3026,7 +3026,7 @@ async function clearAllCases() {
   pw.H.stop();
 }
 
-// ---- 19. 호스트 입력(itda-doc#182 — ink.js 머리 주석 「호스트 입력」 feed): 호스트가 다른 입력 장치의 획을 시작·점 추가·끝·지우기로 넣는다.
+// ---- 19. 호스트 입력(itda-markdown#182 — ink.js 머리 주석 「호스트 입력」 feed): 호스트가 다른 입력 장치의 획을 시작·점 추가·끝·지우기로 넣는다.
 // 모델만(붙기 전·뗀 뒤) · 틀린 값 · 상한 · 되돌리기·다시 실행과 erase 의 범위 · watch · dump·load·drop · 붙은 발표의 따로 그리는 canvas(포인터 획과 동시 진행) ·
 // 지우개 중 · 쉬는 화면·보이지 않는 장 · relay 연산 차례와 view 가 같은 그림을 만드는가.
 async function feedCases() {

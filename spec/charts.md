@@ -1,6 +1,6 @@
 # 마크다운 차트 — 표를 차트로 그리는 안내서
 
-Itda Doc 문서에서 GFM 표를 차트로 그리는 사람을 위한 안내서다. 그리는 쪽은 Itda Doc 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 색을 바꾸는 쪽(테마)은 [문서 테마 안내서](themes.md)를 본다.
+Itda Markdown 문서에서 GFM 표를 차트로 그리는 사람을 위한 안내서다. 그리는 쪽은 Itda Markdown 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 색을 바꾸는 쪽(테마)은 [문서 테마 안내서](themes.md)를 본다.
 이 안내서의 예제는 모두 견본 [`spec/samples/charts-guide.md`](samples/charts-guide.md)에 그대로 들어 있고, 그림은 그 견본을 앱으로 렌더한 것이다(14장).
 
 <!-- syntax:charts:begin -->
@@ -645,8 +645,8 @@ GitHub·VS Code 미리보기·Obsidian 은 `:::chart` 를 모른다. 여는 줄�
 ## 13. 확인하는 법
 
 ```sh
-itda-doc check spec/samples/charts-guide.md                                   # 경고가 있으면 "파일:줄: 코드 [심각도] 메시지", 종료 코드 1
-itda-doc render -page -theme classic spec/samples/charts-guide.md > charts.html   # 표지·테마 CSS 가 든 단일 HTML
+itda-markdown check spec/samples/charts-guide.md                                   # 경고가 있으면 "파일:줄: 코드 [심각도] 메시지", 종료 코드 1
+itda-markdown render -page -theme classic spec/samples/charts-guide.md > charts.html   # 표지·테마 CSS 가 든 단일 HTML
 ```
 
 저장소에서는 테스트가 이 안내서와 코드를 맞춰 본다(`go test ./mdoc/ -run ChartGuide`): 3장의 종류 표와 5장의 상한 표(표지

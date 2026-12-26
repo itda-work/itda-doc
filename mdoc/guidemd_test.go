@@ -63,7 +63,7 @@ func sameSet(t *testing.T, what string, doc, code []string) {
 }
 
 // pkgFiles 는 이 패키지의 시험 아닌 Go 파일을 읽는다. go test -overlay 로 바꿔 끼운 파일은
-// ITDA_DOC_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 를 따른다(컴파일과 같은 소스를 본다 —
+// ITDA_MARKDOWN_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 를 따른다(컴파일과 같은 소스를 본다 —
 // 뮤테이션 시험이 디스크의 옛 원문을 읽지 않게).
 func pkgFiles(t *testing.T) []*ast.File {
 	t.Helper()
@@ -107,19 +107,19 @@ func pkgFilesIn(t *testing.T, fset *token.FileSet) []*ast.File {
 // 환경변수가 있는데 파일을 읽거나 풀지 못하면 죽인다 — 조용히 nil 을 돌려주면 컴파일 소스와 이 검사가
 // 읽는 소스가 어긋나 뮤티이션이 잡히지 않는다(리뷰 R1 검증 범위).
 func overlayReplace(t *testing.T) map[string]string {
-	p := os.Getenv("ITDA_DOC_TEST_OVERLAY")
+	p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY")
 	if p == "" {
 		return nil
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 	}
 	var ov struct {
 		Replace map[string]string `json:"Replace"`
 	}
 	if json.Unmarshal(b, &ov) != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 	}
 	return ov.Replace
 }

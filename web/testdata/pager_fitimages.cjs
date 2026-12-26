@@ -1,4 +1,4 @@
-// pager.js 의 containSize·fitImages(itda-doc#97)를 최소 DOM 대역으로 돌린다(pager_test.go). 인자: pager.js 경로.
+// pager.js 의 containSize·fitImages(itda-markdown#97)를 최소 DOM 대역으로 돌린다(pager_test.go). 인자: pager.js 경로.
 // sizeRow(가로 배치)도 그 부분을 떼어 같이 본다. 대역의 첫 CSS 상자는 아래 img() 주석대로 브라우저를 흉내 낸다(테두리만큼 부모를 넘는 content-box).
 // 실제 레이아웃(브라우저의 flex·object-fit)은 selftest·화면 판정이 본다.
 "use strict";
@@ -203,7 +203,7 @@ for (const bd of [0, 1, 6]) {
   const H = ctx.sizeRow(rowP(506.671875, imgs, 0), 300);
   ok("sizeRow 테두리 없음: 예전 값", H === Math.floor((506.671875 - 18.6667) / 6.4), H);
 }
-// 가로 배치 그림의 여백(itda-doc#180 — img 의 margin, base.css p.fit-row img): 여백까지 넣은 바깥 줄이 문단 폭 안이고, 가장 큰 세로 몫
+// 가로 배치 그림의 여백(itda-markdown#180 — img 의 margin, base.css p.fit-row img): 여백까지 넣은 바깥 줄이 문단 폭 안이고, 가장 큰 세로 몫
 // (테두리·안쪽 여백·위아래 margin) + 캡션 줄이 높이 h 안이다 — 여백을 빼지 않으면 margin-x=24pt 가 줄을 넘친다.
 function rowImgM(nw, nh, bd, pad, bb, [mt, mr, mb, ml]) {
   const im = rowImg(nw, nh, bd, pad, bb);
@@ -229,7 +229,7 @@ for (const [mnm, marg] of [["margin-x=24pt", [0, 32, 0, 32]], ["margin-y=40pt", 
 }
 
 // .fit 그림 상자(placeFit — 맨 위 블록의 figure.fig-fit): figure 의 위아래 margin(그림 여백 --fig-mt·--fig-mb 가 계산 스타일로 들어온다)을
-// 놓이는 자리에서 빼고 그림 상자 높이를 고른다 — 상자 + 위아래 여백이 본문 아래를 넘지 않는다(itda-doc#180: margin-y=40pt 가 넘치면 안 된다).
+// 놓이는 자리에서 빼고 그림 상자 높이를 고른다 — 상자 + 위아래 여백이 본문 아래를 넘지 않는다(itda-markdown#180: margin-y=40pt 가 넘치면 안 된다).
 {
   const a = src.indexOf("  function placeFit("), z = src.indexOf("  // rowImages 는");
   if (a < 0 || z < a) { console.log("FAIL pager.js 에서 placeFit 부분을 찾지 못함"); process.exit(1); }

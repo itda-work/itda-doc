@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/web"
 )
 
-// 할 일 표 머리(강조색 면) 안 인라인(itda-doc#41). 이 시험은 문자열과 토큰 값만 묶는다 — 규칙이 실제로 그 요소에 걸리는지, 각주 번호가 상자 안에
+// 할 일 표 머리(강조색 면) 안 인라인(itda-markdown#41). 이 시험은 문자열과 토큰 값만 묶는다 — 규칙이 실제로 그 요소에 걸리는지, 각주 번호가 상자 안에
 // 놓이는지 같은 배치·계산값은 저장소 시험에 브라우저가 없어 묶지 못하고 렌더한 계산값·PNG 로 확인한다.
 var actionsHeadTokens = []string{
 	"--link: currentColor", "--link-hover-ink: currentColor", "--link-hover-bg: transparent", "--link-hover-line: currentColor",
@@ -61,7 +61,7 @@ func TestActionsHeadInlineBaseCSS(t *testing.T) {
 		}
 	}
 	// code 의 box-shadow 는 base 에서 할 일 표 머리 규칙 한 곳만 선언한다 — 다른 자리에 선언이 생기면(none 이어도) 특이도로 회사 테마의
-	// .page-body code 장식을 지운다(일반 표·결재란 머리, itda-doc#41 리뷰 1회차 [1])
+	// .page-body code 장식을 지운다(일반 표·결재란 머리, itda-markdown#41 리뷰 1회차 [1])
 	// 선택자 전체를 견주고 규칙 수를 센다 — 접두사만 보면 같은 머리로 시작해 목록으로 다른 자리까지 넓힌 규칙을 놓친다(리뷰 2회차 [3])
 	const shadowSel = ":where(.actions th:not(.approval th) code:not(pre code))"
 	shadowRules := 0

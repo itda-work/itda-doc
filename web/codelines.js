@@ -1,4 +1,4 @@
-// 코드 블록 줄 감싸기(window.ItdaCodeLines — itda-doc#172 기본판, 원본은 데스크톱 itda-hyve 의 같은 이름 파일, itda-hyve#435).
+// 코드 블록 줄 감싸기(window.ItdaCodeLines — itda-markdown#172 기본판, 원본은 데스크톱 itda-hyve 의 같은 이름 파일, itda-hyve#435).
 // 공유 화면·웹 뷰어(share.js — 호스트 부품 CodeLines)가 쓴다. 같은 자리(_/codelines.js)를 스스로 내는 호스트는 자기 파일을 쓴다.
 // 펜스 코드 블록(2줄 이상)의 pre > code 안을 줄마다 <span class="ln" data-n="k">…줄 글자…줄바꿈</span> 으로 감싸고, pre 에 has-ln 클래스와
 // data-ln-digits(번호 자릿수 — 5 까지)를 단다. 번호 글자는 CSS(::before content: attr(data-n), base.css)가 그린다 —
@@ -11,7 +11,7 @@
 // 이어진다. textContent 는 감싸기 전과 바이트까지 같다(마지막 줄이 끝 줄바꿈을 품는다 — 조각의 「줄들 + 끝 줄바꿈 하나」와 같은 꼴).
 // 번호 제외: 1줄 블록(끝 줄바꿈 하나만 있는 것 포함)·노트(아래 noteOf) — 줄 강조(data-hl)가 있으면 번호 없이 감싼다.
 // 감싸기 제외: 그림이 된 mermaid·수식(pre 가 아님), .raw-source(안전 모드 원문), code 없는 pre, 이미 감싼 pre(멱등). 복사 단추(codecopy.js —
-// itda-doc#160)의 조각 잇기(sameBlock)는 조각 textContent 의 줄 수에 기대는데 감싸기는 글자를 바꾸지 않아 그대로다. 발표 덱(present.js)은
+// itda-markdown#160)의 조각 잇기(sameBlock)는 조각 textContent 의 줄 수에 기대는데 감싸기는 글자를 바꾸지 않아 그대로다. 발표 덱(present.js)은
 // 쪽의 클론이라 따라온다.
 // 단 나누기(itda-hyve#487): mdoc 이 펜스 줄 cols=2|3 을 pre[data-cols] 로 내면 base.css 가 감싼 code 를 CSS 다단으로 흘린다 —
 // 줄 span 이 단 경계에서 잘리지 않게 하는 단위라, 노트가 아닌 2줄 이상 cols 블록은 줄 번호를 꺼도(numbers:false) 감싸고

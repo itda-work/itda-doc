@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/internal/timingtest"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
 )
 
 // 1.10 그림(mermaid 흐름도) — 문서 안의 자리: figure·캡션·data-line, 그리지 못하면 코드 블록 그대로와 줄 번호 경고.

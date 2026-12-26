@@ -9,7 +9,7 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// 남은 할 일 모음 :::todos 와 todo-left 경고(itda-doc#74 — 경고는 [!TODO] 알림만 센다).
+// 남은 할 일 모음 :::todos 와 todo-left 경고(itda-markdown#74 — 경고는 [!TODO] 알림만 센다).
 //
 // 모으는 대상은 알림 > [!TODO] 와 체크하지 않은 할 일 목록 항목(- [ ])이다 — 체크한 - [x] 는 뺀다. 노트(:::notes·:::speaker) 안의 것은
 // 목차(headings.go inNotes)처럼 DropNotes 와 상관없이 뺀다. 각주 정의 안의 것도 뺀다(walkTodos). 모음 자리(TodosNav) 자신은 대상이 아니다.

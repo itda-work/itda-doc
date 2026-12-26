@@ -13,14 +13,14 @@ import (
 	"testing"
 )
 
-// 웹 뷰어(web/viewer, itda-work/itda-hyve#577 2b)의 node 로 볼 수 있는 것: 로더(itda-doc.js)가 옵션 오류를 throw 하는지, 뷰어 원천
+// 웹 뷰어(web/viewer, itda-work/itda-hyve#577 2b)의 node 로 볼 수 있는 것: 로더(itda-markdown.js)가 옵션 오류를 throw 하는지, 뷰어 원천
 // (viewer.js viewerSource)을 share.js pickSource 가 고르고 그 원천이 wasm 으로 그린 View 를 화면 api 로 넘기는지(상대 경로 그림·경고 목록·
 // 테마 CSS·원격 그림 스위치 포함), 빌드(scripts/build-web.sh)가 싣는 견본이 오류 없이 그려지는지. 브라우저 동작(화면·인쇄)은 보지 않는다.
 func TestViewerLoaderAndSource(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 뷰어 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 뷰어 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 뷰어 검사를 건너뜀")
 	}
@@ -32,9 +32,9 @@ func TestViewerLoaderAndSource(t *testing.T) {
 		t.Fatal("go 명령을 찾지 못함")
 	}
 	dir := t.TempDir()
-	wasm := filepath.Join(dir, "itda-doc.wasm")
+	wasm := filepath.Join(dir, "itda-markdown.wasm")
 	args := []string{"build", "-o", wasm}
-	if ov := os.Getenv("ITDA_DOC_TEST_OVERLAY"); ov != "" {
+	if ov := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY"); ov != "" {
 		args = append(args, "-overlay", ov)
 	}
 	build := exec.Command(gobin, append(args, ".")...)
@@ -42,7 +42,7 @@ func TestViewerLoaderAndSource(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("wasm 빌드 실패: %v\n%s", err, out)
 	}
-	// 글꼴은 wasm 에 들어가지 않는다(themes/themes_js.go, itda-doc#48) — 웹 뷰어의 글꼴은 정적 파일(web/fonts)이다
+	// 글꼴은 wasm 에 들어가지 않는다(themes/themes_js.go, itda-markdown#48) — 웹 뷰어의 글꼴은 정적 파일(web/fonts)이다
 	if n := bytes.Count([]byte(readFile(t, wasm)), []byte("wOF2")); n != 0 {
 		t.Errorf("wasm 안에 woff2 서명(wOF2)이 %d 개", n)
 	}

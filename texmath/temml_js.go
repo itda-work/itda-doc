@@ -24,7 +24,7 @@ import (
 //
 // globalThis.temml 과 그 renderToString 은 평범한 값이어야 한다. 읽기(getter·Proxy)에서 던지면 syscall/js 의 Get 이 잡지 않아
 // (wasm_exec.js valueGet 에는 try/catch 가 없다 — valueCall·valueInvoke 에만 있다) Go panic 이 아니라 JS 예외가 wasm 을 풀며
-// 나가고, 아래 recover 도 돌지 않아 itdaDoc.render 호출자에게 JS 예외가 던져진다.
+// 나가고, 아래 recover 도 돌지 않아 itdaMarkdown.render 호출자에게 JS 예외가 던져진다.
 func temml(tex string, display bool) (out string, err error) {
 	// renderToString 이 던지면 syscall/js 의 Invoke 는 js.Error 로 panic 한다 — 받아서 네이티브 판의 parseError 와 같은 문장
 	// 고르기로 돌린다(jsError). 받지 않으면 panic 이 mdoc 을 뚫고 나가 문서 전체가 오류가 된다. 속성 읽기(Get)가 던지는 것은

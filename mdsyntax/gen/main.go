@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/itda-work/itda-doc/mdsyntax/extract"
+	"github.com/itda-work/itda-markdown/mdsyntax/extract"
 )
 
 func main() {

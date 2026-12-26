@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // 문서 조립. mdoc 이 낸 본문 앞에 표지(또는 제목 블록)와 목차를 붙여 "문서 흐름" HTML 하나로 만든다.

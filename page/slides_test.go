@@ -39,7 +39,7 @@ func TestSlideView(t *testing.T) {
 	}
 }
 
-// dashboard: 는 모르는 키다(itda-work/itda-doc#184) — 경고 없이 쪽 문서로 보이고, 제목 속성 at·span·to 도 일반 속성이다.
+// dashboard: 는 모르는 키다(itda-work/itda-markdown#184) — 경고 없이 쪽 문서로 보이고, 제목 속성 at·span·to 도 일반 속성이다.
 func TestDashboardUnknownKey(t *testing.T) {
 	ts, err := BuiltinThemes()
 	if err != nil {

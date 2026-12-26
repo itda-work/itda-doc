@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // 발표자 노트(mdoc/speaker.go)의 글은 렌더 옵션 Speaker 를 켰을 때만 View.Speaker 에 있고(끄면 json 에 칸 자체가 없다), 여는 줄(SpeakerLines)은 늘

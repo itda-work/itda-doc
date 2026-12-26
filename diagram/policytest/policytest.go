@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // EntityTable 은 모든 문맥(라벨·접근성)에서 같은 기대를 갖는 엔티티 조각이다(Want 가 nil 이면 그 줄은 원문 + 경고). 캡션

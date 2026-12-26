@@ -6,7 +6,7 @@ import (
 )
 
 // 두 엔진 판(temml.go — goja, temml_js.go — 브라우저 JS)이 함께 쓰는 것. 옵션과 오류 고르기를 여기 한 곳에 둔다 —
-// 판마다 따로 적으면 같은 수식이 판에 따라 다르게 그려지거나 다른 경고가 된다(동일성 시험: cmd/itda-doc-wasm/wasm_test.go).
+// 판마다 따로 적으면 같은 수식이 판에 따라 다르게 그려지거나 다른 경고가 된다(동일성 시험: cmd/itda-markdown-wasm/wasm_test.go).
 
 // temmlOptions 는 Temml renderToString 의 옵션이다.
 // macros 를 주지 않는다 — 렌더마다 새 매크로 표라 \gdef 도 그 수식 밖으로 나가지 않는다.

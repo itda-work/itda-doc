@@ -1,11 +1,11 @@
-// 코드 블록 줄 감싸기(codelines.js — itda-doc#172 기본판, 원본 시험은 데스크톱 itda-hyve#435 의 같은 이름 파일)를 최소 DOM 대역으로 돌린다
+// 코드 블록 줄 감싸기(codelines.js — itda-markdown#172 기본판, 원본 시험은 데스크톱 itda-hyve#435 의 같은 이름 파일)를 최소 DOM 대역으로 돌린다
 // (codelines_test.go). 인자: codelines.js 경로, pager.js 에서 뗀 splitPre 원문 경로, share.js 경로(뒤 둘은 Go 가 넘긴다 — 변이 시험의 overlay 를 따른다).
 // 줄 감싸기(code 안을 줄마다 span.ln[data-n]으로 — textContent 는 감싸기 전과 바이트까지 같다), 여러 줄에 걸친
 // 강조 토큰의 줄 나눔(클래스 구조 보존)과 줄바꿈 글자의 소속(요소 밖 \n 은 줄 span 직속), 멱등, 제외 대상(1줄·끝 줄바꿈
 // 하나뿐·빈 블록·raw-source·노트 — 원본 컨테이너 .notes 와 노트 칸 .sn-body·.pr-notes-body·code 없는 pre),
 // 번호 자릿수 속성(5 자리 상한), wrap 반환 수, 복제 비용(줄마다 강조 span 이 있어도 cloneNode 수는 노드+줄 수에
 // 선형 — itda-hyve#435 리뷰 [2]), 단 나누기·줄 강조·diff 표지·블록 번호 끄기·줄 흐리기·console 프롬프트.
-// itda-doc 에서 더한 것: 쪽 나눔은 pager.js 의 실제 splitPre 로 자른다(원본 시험은 복제 알고리즘을 흉내 냈다), 의뢰서의 깨지는 입력
+// itda-markdown 에서 더한 것: 쪽 나눔은 pager.js 의 실제 splitPre 로 자른다(원본 시험은 복제 알고리즘을 흉내 냈다), 의뢰서의 깨지는 입력
 // (번호 끈 문서의 2줄 블록에 dim=2 만), share.js 가 내는 호스트 부품 이름(pick "CodeLines")과 render 의 wrap 호출(번호 끔 값 읽기)을
 // share.js 원문에서 떼어 그대로 부른 뒤 쪽 나눔까지 잇는 종단에 가까운 사례. 실제 화면 위치(번호 칸·띠)는 브라우저로 본다 — 미검증.
 "use strict";
@@ -554,7 +554,7 @@ const shape = p => p.querySelector("code").els().map(s => [s.getAttribute("class
   eq("흐리기: 번호 켬 — has-ln·has-dim", [q.classList.contains("has-ln"), q.classList.contains("has-dim"), cls(q.querySelector("code").els())], [true, true, ["ln", "ln dim", "ln"]]);
 }
 
-// ---- 깨지는 입력(itda-doc#172 의뢰서): 줄 번호를 끈 문서(numbers:false)의 2줄 블록에 dim=2 만 — 번호 없이 감싸고 2번째 줄만 흐린다.
+// ---- 깨지는 입력(itda-markdown#172 의뢰서): 줄 번호를 끈 문서(numbers:false)의 2줄 블록에 dim=2 만 — 번호 없이 감싸고 2번째 줄만 흐린다.
 // 감싼 뒤 textContent 는 감싸기 전과 바이트까지 같다(Chroma 강조 span 이 든 꼴도).
 {
   const cls = sp => sp.map(s => s.getAttribute("class"));
@@ -610,7 +610,7 @@ const shape = p => p.querySelector("code").els().map(s => [s.getAttribute("class
     JSON.stringify(gpText(e)) === JSON.stringify(["$ ", "$ "]) && e.classList.contains("has-ln") && e.querySelector("code").textContent === be, { g: gpText(e) });
 }
 
-// ---- 종단에 가까운 길(itda-doc#172): share.js 를 codelines.js 와 같은 창에 싣고, share.js 가 호스트 부품을 찾는 pick(window, "CodeLines")이
+// ---- 종단에 가까운 길(itda-markdown#172): share.js 를 codelines.js 와 같은 창에 싣고, share.js 가 호스트 부품을 찾는 pick(window, "CodeLines")이
 // 이 기본판을 고르는지, render 안의 감싸기 줄(「if (CodeLines) CodeLines.wrap(flow, …)」 — View.code.line_numbers 를 읽는다)을 원문에서 떼어
 // 그대로 부른 뒤 실제 splitPre 로 쪽을 나눠도 번호·강조·흐리기가 조각마다 이어지는지 본다. render 의 나머지(쪽 그리기·슬라이드 조립)는 부르지 않는다.
 {

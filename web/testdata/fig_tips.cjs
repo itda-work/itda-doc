@@ -1,4 +1,4 @@
-// 그림 설명 툴팁·크게 보기(itda-doc#121 — share.js figTarget·figText·figFocus·figTipPlace·figTips) 시험. Go 시험(figtip_test.go)이
+// 그림 설명 툴팁·크게 보기(itda-markdown#121 — share.js figTarget·figText·figFocus·figTipPlace·figTips) 시험. Go 시험(figtip_test.go)이
 // pager.js·slides.js·share.js 경로를 넘긴다. DOM·크게 보기 부품(ItdaLightbox)은 작은 흉내다 — 상태·이벤트(누가 받고 누가 막는지)만 본다.
 // 실제 배치·좌표·인쇄·화면 읽기 프로그램은 브라우저로 본다.
 "use strict";

@@ -13,14 +13,14 @@ import (
 // 장 배율·장 맞춤(itda-hyve#1116): slides.js 가 슬라이드를 여는 제목의 data-scale·class fit 으로 그 장의 쪽에만 --slide-body-scale 을 걸고, .fit 이면
 // 한 장·잘림 0 이 되는 가장 큰 배율(하한 0.6, 하한에서도 안 들면 하한 배율로 「(계속)」, 나눌 수 없는 블록은 잘린 채)을 고르며, 배율 속성이 바뀐
 // 장만 이어 만들기에서 다시 만드는지 가짜 DOM 위 실제 build 를 node 로 돌려 본다(testdata/slide_scale.cjs — 쪽 수·잘림은 블록 높이 × 배율의
-// 대역이다. 실제 줄 바꿈·글자 크기는 브라우저·hyve selftest 가 본다). 소스는 askSource 로 읽는다(ITDA_DOC_TEST_OVERLAY 뮤테이션이 닿게).
+// 대역이다. 실제 줄 바꿈·글자 크기는 브라우저·hyve selftest 가 본다). 소스는 askSource 로 읽는다(ITDA_MARKDOWN_TEST_OVERLAY 뮤테이션이 닿게).
 const slideScaleCases = 41
 
 func TestSlideBodyScale(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}

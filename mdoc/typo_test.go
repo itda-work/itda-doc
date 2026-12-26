@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// frontmatter 모르는 키의 오타 경고(itda-doc#14, typo.go).
+// frontmatter 모르는 키의 오타 경고(itda-markdown#14, typo.go).
 
 func typoWarns(ws []Warning) []Warning {
 	var out []Warning

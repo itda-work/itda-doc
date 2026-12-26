@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/page"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/page"
 )
 
 const (
@@ -205,7 +205,7 @@ func TestThemes(t *testing.T) {
 	}
 }
 
-// themes 는 어휘 밖 group 을 가진 테마 줄 끝에 경고를 붙인다 — 테마는 쓸 수 있는 채로(itda-doc#24).
+// themes 는 어휘 밖 group 을 가진 테마 줄 끝에 경고를 붙인다 — 테마는 쓸 수 있는 채로(itda-markdown#24).
 func TestThemesGroupWarning(t *testing.T) {
 	dir := t.TempDir()
 	for name, js := range map[string]string{

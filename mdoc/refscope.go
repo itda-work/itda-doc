@@ -7,7 +7,7 @@ import (
 	"github.com/yuin/goldmark/util"
 )
 
-// 노트 안 참조 정의의 범위(itda-doc#89).
+// 노트 안 참조 정의의 범위(itda-markdown#89).
 //
 // goldmark 은 링크·그림 참조 정의(`[이름]: 주소 "제목"`)를 블록 파싱 중 문단이 닫힐 때(LinkReferenceParagraphTransformer, 100) 문서 전역
 // parser.Context 에 넣고, 인라인 파싱 때 `]` 에서 pc.Reference 로 찾는다. 그래서 :::notes 안의 정의가 노트 밖 참조에 쓰여 그 제목이 본문

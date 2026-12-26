@@ -1,4 +1,4 @@
-/* 게시 강의 화면의 용어사전(itda-work/itda-hyve#1084, itda-doc#135) — glossary.js 의 밑줄(span.itda-term)과 풀이 팝업(.itda-gloss-pop).
+/* 게시 강의 화면의 용어사전(itda-work/itda-hyve#1084, itda-markdown#135) — glossary.js 의 밑줄(span.itda-term)과 풀이 팝업(.itda-gloss-pop).
    밑줄은 text-decoration 만 쓴다 — 글자 자리·줄 높이를 바꾸지 않아 쪽 나눔·진행 위치·판서 자리가 그대로다.
    발표 덱(#present — 본문 쪽을 복제한다)과 인쇄·PDF 에는 밑줄·팝업이 없다. 색은 화면 틀 변수(--ui-*)를 쓰고 없으면 기본값. */
 .itda-term {

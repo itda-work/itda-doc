@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/web"
 )
 
 // 아는 ::: 컨테이너 이름(itda-work/itda-docs#92). 문법의 이름, 문서 기본 모양(web/base.css), 테마 묶음의 모든 테마 CSS 가 선택자로 쓰는 class 를

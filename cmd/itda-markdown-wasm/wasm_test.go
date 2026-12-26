@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/page"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/page"
 )
 
 // 브라우저용 입구와 네이티브의 동일성(itda-work/itda-hyve#577 D8): 이 패키지를 GOOS=js GOARCH=wasm 으로 한 번 빌드해 node 에서 올리고
@@ -22,8 +22,8 @@ import (
 // View JSON 과 비교한다. 렌더 시각인 version 만 뺀다. 네이티브는 goja 로, wasm 은 JS Temml 로 수식을 그리므로 수식 경로(옵션·sanitize·
 // 오류 고르기)가 두 판에서 같은지 여기서 묶인다. 테마 목록·테마 CSS 도 함께 본다.
 //
-// node 가 없으면 건너뛰고, ITDA_DOC_STRICT=1(just test·CI)이면 실패한다(web/pager_test.go 와 같다). 뮤테이션 시험은
-// go test -overlay <json> 과 함께 ITDA_DOC_TEST_OVERLAY=<json> 을 주면 wasm 빌드에도 같은 overlay 를 넘긴다.
+// node 가 없으면 건너뛰고, ITDA_MARKDOWN_STRICT=1(just test·CI)이면 실패한다(web/pager_test.go 와 같다). 뮤테이션 시험은
+// go test -overlay <json> 과 함께 ITDA_MARKDOWN_TEST_OVERLAY=<json> 을 주면 wasm 빌드에도 같은 overlay 를 넘긴다.
 
 type renderCase struct {
 	Name   string `json:"name"`
@@ -96,7 +96,7 @@ func cases(t *testing.T) []renderCase {
 		renderCase{Name: "원격 그림 기본", Src: "# 제목\n\n![그림](https://example.com/a.png)\n"},
 		renderCase{Name: "노트 빼기", Src: "---\nslides: true\n---\n\n# 하나\n\n본문 $a+b$\n\n:::notes\n노트 $c^2$\n:::\n", Opts: map[string]any{"dropNotes": true}, drop: true},
 		renderCase{Name: "모르는 테마", Src: "---\ntheme: nope\n---\n\n본문\n"},
-		// 폴더 기본값(folderMeta — 웹 뷰어의 폴더 열기, itda-doc#27): 먼 폴더 → 가까운 폴더 순. 테마 출처·적용 목록·폴더 slides 안내·값 경고
+		// 폴더 기본값(folderMeta — 웹 뷰어의 폴더 열기, itda-markdown#27): 먼 폴더 → 가까운 폴더 순. 테마 출처·적용 목록·폴더 slides 안내·값 경고
 		folderCase("폴더 기본값(객체 옵션)", "# 제목\n\n본문\n", false, []mdoc.FolderMeta{
 			{Rel: "../_metadata.yml", YAML: []byte("theme: mono\norganization: 잇다\nlist-style: gaejosik\n")},
 			{Rel: "_metadata.yml", YAML: []byte("slides:\n  ratio: \"4:3\"\npaper-size: a5\n")},
@@ -211,8 +211,8 @@ func goEnv(t *testing.T, gobin, key string) string {
 func TestWasmMatchesNative(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" { // just test·CI
-			t.Fatal("node 가 없어 wasm 동일성 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" { // just test·CI
+			t.Fatal("node 가 없어 wasm 동일성 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 wasm 동일성 검사를 건너뜀")
 	}
@@ -224,9 +224,9 @@ func TestWasmMatchesNative(t *testing.T) {
 		t.Fatal("go 명령을 찾지 못함")
 	}
 	dir := t.TempDir()
-	wasm := filepath.Join(dir, "itda-doc.wasm")
+	wasm := filepath.Join(dir, "itda-markdown.wasm")
 	args := []string{"build", "-o", wasm}
-	if ov := os.Getenv("ITDA_DOC_TEST_OVERLAY"); ov != "" {
+	if ov := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY"); ov != "" {
 		args = append(args, "-overlay", ov)
 	}
 	build := exec.Command(gobin, append(args, ".")...)

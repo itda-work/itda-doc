@@ -1,6 +1,6 @@
 # 문서 테마 만들기 — 회사 테마 안내서
 
-Itda Doc 문서의 테마를 만드는 사람을 위한 안내서다. 테마를 읽고 그리는 쪽은 Itda Doc 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 문법은 [markdown.md](markdown.md)다.
+Itda Markdown 문서의 테마를 만드는 사람을 위한 안내서다. 테마를 읽고 그리는 쪽은 Itda Markdown 을 그리는 구현(예: Itda Hyve Docs 의 문서 창)이다. 문법은 [markdown.md](markdown.md)다.
 견본 회사 테마: [`themes/samples/acme/`](../themes/samples/acme/).
 
 테마는 **폴더 하나**다. 문서에는 뜻만 적고(제목·표·`:::box`), 모양은 테마가 정한다. 테마는 CSS 로 모양만 바꾸고,
@@ -10,7 +10,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 
 앱에 테마 만들기 화면이 있으면 이름·바탕 테마·강조색·로고·조직 이름으로 아래 폴더를 만들어 준다(`page.CreateUserTheme`).
 
-손으로 만들기: 사용자 테마 폴더(자리는 앱이 정한다 — `itda-doc` 명령은 `-themes DIR`)의 `acme/theme.json` 하나면 된다.
+손으로 만들기: 사용자 테마 폴더(자리는 앱이 정한다 — `itda-markdown` 명령은 `-themes DIR`)의 `acme/theme.json` 하나면 된다.
 
 ```json
 {
@@ -76,7 +76,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 
 `group` 은 쓰임새가 아니라 성격·무드로 고른다. 값은 아래 다섯 가운데 하나이고, 표의 차례가 테마 고르기에서 묶음을 보이는 차례다
 (`page.ThemeGroups`). 표 밖의 값(`"fun"`)은 거부하지 않는다 — 테마는 그대로 쓸 수 있고 묶음 없음(`Theme.Group == ""`)이 되며
-경고 문장이 남는다. 경고는 `itda-doc themes`(그 테마 줄 끝의 `경고: …`, `cmd/itda-doc/main.go`)와 `Theme.GroupWarning()`
+경고 문장이 남는다. 경고는 `itda-markdown themes`(그 테마 줄 끝의 `경고: …`, `cmd/itda-markdown/main.go`)와 `Theme.GroupWarning()`
 (`page/themegroup.go`)으로 본다. 내장 테마에서는 그 경고가 `BuiltinThemeProblems` 의 문제다. 값은 대소문자·공백까지 그대로 맞춰 본다
 (`"Vivid"`·`" vivid"` 는 표 밖의 값이다).
 
@@ -164,7 +164,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 | `--h4-size` | h4~h6 크기 | `10.5pt` |
 | `--table-size` | 표 글자 크기 | `9.5pt` |
 | `--table-head-bg` | 표 머리 바탕 · 화면의 정렬 머리 칸 포커스·올림 표시는 이 바탕과 창 모양에 상관없이 남색 `#1e3a8a`·흰색 두 겹이라 한 겹이 이 바탕과 3:1 이상이다(비텍스트 색 대비 1.4.11 식 — 앱 창 CSS 의 `th.sortable`, 테마가 `th` 의 `outline`·`box-shadow` 를 덮으면 미검증) | `#eef2f8` |
-| `--table-head-ink` | 표 머리 글자색(머리 칸 안 인라인 코드는 그 칸의 글자색을 물려받고 — 보통 이 색, 머리 안 링크면 링크 색 — 상자는 그 글자색을 옅게 깐다. `web/base.css`, itda-doc#19) | `var(--ink)` |
+| `--table-head-ink` | 표 머리 글자색(머리 칸 안 인라인 코드는 그 칸의 글자색을 물려받고 — 보통 이 색, 머리 안 링크면 링크 색 — 상자는 그 글자색을 옅게 깐다. `web/base.css`, itda-markdown#19) | `var(--ink)` |
 | `--table-border` | 표 칸 선 | `var(--rule)` |
 | `--table-top-rule` | 표 맨 위 선 | `1.2pt solid var(--accent)` |
 | `--table-cell-pad` | 칸 안 여백 | `3.5pt 6pt` |
@@ -378,7 +378,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 **표의 짧은 낱말**: 낱말을 쪼개지 않아도 들어갈 것으로 어림한 표에 `table[data-words="s|m|l"]`(필요한 너비의 단계), 그 안에서 쪼개도 되는 칸에 `data-word-break`(값 `room` 은 자리가 모자랄 것 같아 푼 칸), 줄을 바꾸지 않을 칸에 `data-word-nowrap`(값 `line` 은 여러 낱말이 든 짧은 칸)이 붙고(`mdoc/tablewords.go`), `base.css` 가 지키는 칸은 `overflow-wrap: break-word`, 쪼개도 되는 칸은 `min-width: 8em`(값 `room` 은 `5em` — 낱말이 두 줄에 들 너비), 줄을 바꾸지 않을 칸은 `white-space: nowrap` 으로 그린다. 모두 특이도 0 이라 테마의 `th`·`td` 규칙이 이긴다.
 쪽·슬라이드에서는 쪽 나눔기가 테마의 글자 크기·칸 여백까지 든 실제 너비를 재어, 자리가 있으면 `room` 칸도 지키고 넘치는 표는 `data-word-nowrap`, 그래도 넘치면 `data-words` 를 뗀다(`web/pager.js` `fitQueueWords`). 이어보기와 스크립트 없는 HTML 은 내장 테마의 표 글자·칸 여백(1.2~1.8em)에 맞춘 어림뿐이라, `--table-size`·`--table-cell-pad` 를 더 크게 잡은 테마에서는 열이 많은 표가 본문보다 넓어질 수 있다 — 그때는 테마에서 `td, th { overflow-wrap: anywhere; min-width: 0; white-space: normal; }` 로 끈다.
 
-**자기 어휘**: `:::이름` 은 `<div class="이름">` 으로 나간다. 테마의 `theme.css` 가 `.이름` 을 선택자로 쓰면 그 테마의 어휘가 되고, 아는 이름이라 `unknown-container` 오류([입구 안내서](markdown.md) 6장)가 나지 않는다. 아는 이름은 문서가 고른 테마가 아니라 읽어 들인 테마 묶음 전체에서 모은다(`page/containernames.go`) — 테마를 바꿔 봐도 경고가 같고, 다른 테마에서는 보통 문단으로 보인다. 그 테마를 읽어 들이지 않은 곳에서는 오류다(`itda-doc check` 는 `-themes` 로 폴더를 준다). `theme.json` 이나 주석·글자열·`url()` 안에만 나오는 이름은 세지 않는다.
+**자기 어휘**: `:::이름` 은 `<div class="이름">` 으로 나간다. 테마의 `theme.css` 가 `.이름` 을 선택자로 쓰면 그 테마의 어휘가 되고, 아는 이름이라 `unknown-container` 오류([입구 안내서](markdown.md) 6장)가 나지 않는다. 아는 이름은 문서가 고른 테마가 아니라 읽어 들인 테마 묶음 전체에서 모은다(`page/containernames.go`) — 테마를 바꿔 봐도 경고가 같고, 다른 테마에서는 보통 문단으로 보인다. 그 테마를 읽어 들이지 않은 곳에서는 오류다(`itda-markdown check` 는 `-themes` 로 폴더를 준다). `theme.json` 이나 주석·글자열·`url()` 안에만 나오는 이름은 세지 않는다.
 자기 어휘의 이름은 `notes`·`speaker` 와 한두 글자만 다르거나 `speaker` 로 시작하게 짓지 않는다(`note`·`speakers`·`speaker-card` 등) — 아는 이름이 되면 노트 이름의 오타를 잡지 못한다. `speaker` 와 가까운 이름은 그 테마를 읽어 들이지 않은 곳에서 발표자 노트의 오타로 읽혀, 공유·내보내기에 본문 대신 안내만 나간다([발표 안내서](slides.md) 5장). 예(견본 `acme`):
 
 ```markdown
@@ -432,7 +432,7 @@ HTML 구조·스크립트·원격 파일은 담지 못한다.
 
 회사 테마의 `template.md` 는 **새 문서 ▾** 메뉴에 테마 이름으로 보인다(「우리 회사 양식」). 내장 테마에는 없다 — 서식은 앱의 서식 갤러리가 맡는다(`TestBuiltinThemesHaveNoTemplate`).
 `extends` 로 물려받은 테마에 `template.md` 가 있으면 그것을 물려받는다(`page/theme.go`, `TestTemplateInheritsFromCompanyTheme`).
-바탕(`extends`)이 내장 테마인 회사 테마는 이 판부터 새 문서 메뉴에 보이지 않는다 — 전에는 바탕의 서식을 물려받아 보였다. 자기 `template.md` 를 두면 보인다(itda-doc#28).
+바탕(`extends`)이 내장 테마인 회사 테마는 이 판부터 새 문서 메뉴에 보이지 않는다 — 전에는 바탕의 서식을 물려받아 보였다. 자기 `template.md` 를 두면 보인다(itda-markdown#28).
 frontmatter 에 `theme: <이 테마>` 와 채울 자리를, 본문에 그 문서의 흔한 구성을 둔다.
 64KB 까지. 서식은 경고 없이 렌더돼야 한다(견본 회사 테마 `acme` 의 서식은 `TestSampleCompanyTheme`(`page/usertheme_test.go`)이 확인한다).
 
@@ -457,9 +457,9 @@ frontmatter 에 `theme: <이 테마>` 와 채울 자리를, 본문에 그 문서
 ## 10. 확인하는 법
 
 ```sh
-itda-doc themes -themes ~/테마                                       # 내장·사용자 테마 목록 — 쓸 수 없는 테마는 까닭과 함께
-itda-doc check -themes ~/테마 견본.md                                # 그 테마로 렌더한 경고
-itda-doc render -page -themes ~/테마 -theme acme 견본.md > acme.html  # 표지·차례·테마 CSS 가 든 단일 HTML
+itda-markdown themes -themes ~/테마                                       # 내장·사용자 테마 목록 — 쓸 수 없는 테마는 까닭과 함께
+itda-markdown check -themes ~/테마 견본.md                                # 그 테마로 렌더한 경고
+itda-markdown render -page -themes ~/테마 -theme acme 견본.md > acme.html  # 표지·차례·테마 CSS 가 든 단일 HTML
 ```
 
 - 쓸 수 없는 테마는 까닭과 함께 목록에 남는다(`page.Themes` 의 `Broken`). 앱은 그 까닭을 테마 메뉴에 보일 수 있다.
@@ -550,5 +550,5 @@ macOS 의 앱은 시스템 WebKit(WKWebView)으로 그린다. 앱이 옛 macOS(�
   새 색이 되고 옅은 면·제목 번호(표 머리 바탕·요약문 바탕·표지의 옅은 띠·절 번호)는 바탕 테마의 색(클래식이면 옅은 남색)이 남아 두 색이 섞인다.
   섞이지 않게 하려면 바탕의 `derived` 토큰(예: classic 의 `--accent-2`·`--accent-3`·`--accent-soft`·`--lead-bg`)에 새 강조색으로 계산한 값을 `tokens` 에 함께 적는다
   (정적 값을 직접 준 토큰은 물려받은 식이 덮지 않는다). "회사 테마 만들기" 는 이것을 저절로 한다.
-- 옛 엔진을 흉내 내 볼 수 있다(시험·개발 전용 숨은 환경변수, macOS 에서만 — 줄 때만 영향, `page.FakeOldWebKit`): `ITDA_DOC_OLD_WEBKIT=scope`(@scope 모름) · `relcolor`(상대 색 모름) · `all`.
+- 옛 엔진을 흉내 내 볼 수 있다(시험·개발 전용 숨은 환경변수, macOS 에서만 — 줄 때만 영향, `page.FakeOldWebKit`): `ITDA_MARKDOWN_OLD_WEBKIT=scope`(@scope 모름) · `relcolor`(상대 색 모름) · `all`.
   이 값을 읽어 CSS 꼴을 고르는 것은 `page` 를 쓰는 앱이다.

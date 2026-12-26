@@ -4,8 +4,8 @@ import (
 	"math"
 	"sort"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 배치 상수(viewBox 단위, 글자 14 기준). 클래스 상자는 원본 v3 classBox 의 꼴 — 이름 칸(주석 «이름» 줄 + 굵은 이름)·

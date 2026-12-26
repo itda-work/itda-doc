@@ -654,7 +654,7 @@ function longPress(w, b) { dispatch(w, b, "pointerdown", touch); runTimers(); } 
     w.H.stop();
   }
 
-  // ---- 7. 터미널에 입력(setDraft — itda-doc#168). 5차(사용자 결정 2026-12-03): 발표 기기의 덱·노트에도 단다 — 덱 사본에는 문서 쪽 단추가
+  // ---- 7. 터미널에 입력(setDraft — itda-markdown#168). 5차(사용자 결정 2026-12-03): 발표 기기의 덱·노트에도 단다 — 덱 사본에는 문서 쪽 단추가
   // 따라오고 노트 칸은 present.js arm 이 단다. 누르기는 장 넘김·판서·가장자리 넘김으로 새지 않고, 결과는 발표 상태 칸에도 보인다.
   // 자격은 복사 단추와 같다(지난 장·검은 화면의 덱은 아니다, 검은 화면 위 노트는 쓴다). 청중 화면에서는 넘기지 않는다. 가려진 원문 단추도 넘기지 않는다
   const dbtn = (w, i) => w.P.slides[i].querySelector("button.itda-codedraft");

@@ -126,7 +126,7 @@ func (st *state) transform(doc *ast.Document) {
 	st.collectTodos(doc, todoIDs) // 알림 판정 뒤, 제목 id 앞 — 할 일 id 를 먼저 정해 제목 id 가 비킨다(todos.go)
 	st.processHeadings(headings, doc)
 	st.slideSplits(doc) // 제목·그림 판정 뒤 — 슬라이드 경계와 분할 그림이 정해졌다(itda-hyve#550)
-	st.imageBoxes(doc)  // 그림·가로 배치·분할 판정 뒤 — 그림 여백이 놓일 자리가 정해졌다(itda-doc#180, imagebox.go)
+	st.imageBoxes(doc)  // 그림·가로 배치·분할 판정 뒤 — 그림 여백이 놓일 자리가 정해졌다(itda-markdown#180, imagebox.go)
 	for _, l := range links {
 		st.link(l)
 	}
@@ -485,7 +485,7 @@ func hasChild[T ast.Node](n ast.Node) bool {
 var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo|question)\](?:[ \t]+(\S.*))?$`)
 
 // alert 는 첫 줄이 [!NOTE] 로 시작하는 인용을 알림으로 바꾼다. 표시는 지우고, 표시 뒤 같은 줄에 글이 있으면(빈칸으로 띄운다)
-// 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-doc#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
+// 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-markdown#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
 // rawInline(인라인 HTML 거르기) 뒤에 부른다.
 func (st *state) alert(q *ast.Blockquote) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
@@ -608,7 +608,7 @@ type imageInfo struct {
 	noAlt bool
 	// yt 는 목적지가 YouTube 동영상 주소인 그림이다(youtube.go) — 대표 그림 + 링크 블록으로 낸다. 링크 안의 그림은 아니다(사용자 링크가 이긴다).
 	yt *ytVideo
-	// 그림 여백(itda-doc#180, imagebox.go): 처음엔 이미지 속성의 변, imageBoxes 뒤에는 문서 값과 합친 변이다. boxAt 은 변수를 다는
+	// 그림 여백(itda-markdown#180, imagebox.go): 처음엔 이미지 속성의 변, imageBoxes 뒤에는 문서 값과 합친 변이다. boxAt 은 변수를 다는
 	// 자리(boxAtFigure·boxAtRow) — "" 이면 여백을 내지 않는다.
 	margin, padding boxSides
 	boxAt           string
@@ -1115,7 +1115,7 @@ func (st *state) figure(p *ast.Paragraph) *Figure {
 	return f
 }
 
-// imgLink 는 그림 하나만 감싼 링크 하나뿐인 문단(링크 단 그림 한 줄 — [![](a.png)](url))에 class img-link 를 단다(itda-doc#97).
+// imgLink 는 그림 하나만 감싼 링크 하나뿐인 문단(링크 단 그림 한 줄 — [![](a.png)](url))에 class img-link 를 단다(itda-markdown#97).
 // 판정은 분할 패널 후보(slotImage)의 문단 꼴과 같다 — 빈 글자는 세지 않는다. 문단(노드 종류)은 그대로 두고 HTML 출력의 class 만 더한다:
 // base.css 가 이 문단의 그림에 그림 테두리(--img-border)를 두른다(figure 와 같은 대접 — 문장 속 그림이 아니다). 사용자가 쓰는 어휘가 아니다.
 func (st *state) imgLink(p *ast.Paragraph) {

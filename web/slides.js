@@ -9,7 +9,7 @@
 //   - 분할 그림(mdoc 이 패널로 표시한 맨 위 블록 — data-slide-panel, itda-hyve#550)은 묶음의 패널로 빼 슬라이드 한쪽을 위아래 끝까지 채운다(takeSlot)
 //   - 배경 그림(mdoc 이 배경으로 표시한 맨 위 블록 — data-slide-bg, itda-hyve#569)은 묶음의 배경으로 빼 슬라이드 전체(제목 띠 포함)를 채운다(takeSlot)
 //   - .fit 그림만 든 문단(mdoc 이 class fit-row 를 단 맨 위 문단, itda-hyve#569)은 같은 높이로 가로에 늘어놓는다(rowCaptions·pager.js placeFit)
-// 목차(nav.toc)와 할 일 모음(nav.todos, :::todos — itda-doc#74)은 슬라이드에 넣지 않는다. :::notes 는 슬라이드에서 빼 슬라이드 노트로 모은다(슬라이드·PDF 에는 안 보인다 —
+// 목차(nav.toc)와 할 일 모음(nav.todos, :::todos — itda-markdown#74)은 슬라이드에 넣지 않는다. :::notes 는 슬라이드에서 빼 슬라이드 노트로 모은다(슬라이드·PDF 에는 안 보인다 —
 // 미리보기의 노트 칸·발표 N 칸만 쓴다, itda-hyve#344). 노트는 원문에서 놓인 자리의 장에 붙는다(groups·notePage, itda-hyve#518).
 // 발표자 노트(:::speaker)는 여기 오는 HTML 에 빈 노트 자리(class notes, data-line 만)로만 있다 — 글은 호스트가 따로 받아 장마다의 노트 줄(build 의
 // noteLines)로 장에 나누고 노트 칸에 넘긴다(placeNotes 의 speaker).
@@ -97,7 +97,7 @@
   }
 
   // takeLeadIn 은 슬라이드를 여는 제목 h 바로 앞 형제가 머리표(:::eyebrow — 테마 자기 어휘, 내장 graphite)이고 그것이 열린 묶음 cur 의 마지막 블록이면
-  // cur 에서 떼어 돌려준다(없으면 null, itda-doc#92). 머리표는 그 제목의 장으로 넘어가 제목 위에 놓인다 — 내용 장은 머리(.slide-head) 안 제목 앞(headBox),
+  // cur 에서 떼어 돌려준다(없으면 null, itda-markdown#92). 머리표는 그 제목의 장으로 넘어가 제목 위에 놓인다 — 내용 장은 머리(.slide-head) 안 제목 앞(headBox),
   // 구역 장은 큰 번호와 제목 사이(sectionHead). 공통 코드가 머리표를 특별히 다루는 것은 이 꼴 하나다 — 제목 앞이 아닌 .eyebrow 는 보통 블록이다.
   // 떼어 낸 뒤 cur 가 비면 걸러지는 묶음이 된다(노트는 이웃 묶음으로 옮긴다 — groups 끝).
   function takeLeadIn(h, cur) {
@@ -290,7 +290,7 @@
   // markFigures 는 쪽을 나누기 전 슬라이드 본문의 그림에 슬라이드 전용 class 를 단다(itda-hyve#550 — base.css 가 .page.slide 안에서만 고른다):
   //   no-cap  캡션(figcaption) 없는 사진 그림(img 하나) — 높이 상한이 본문 높이(캡션 자리 60px 를 남기지 않는다)
   //   fig-fit .fit 그림 하나뿐인 figure — 맨 위 블록이면 쪽 나눔기가 남은 높이를 채운다(pager.js placeFit), 다단 칸·목록 안이면 CSS 만
-  // .fit 그림의 width 는 쓰지 않는다(자리를 채우는 것이 뜻이다) — style 글자에서 width 선언만 지우고 그림 여백 변수(--fig-*, itda-doc#180 —
+  // .fit 그림의 width 는 쓰지 않는다(자리를 채우는 것이 뜻이다) — style 글자에서 width 선언만 지우고 그림 여백 변수(--fig-*, itda-markdown#180 —
   // 가로 배치 그림은 img 에 단다)는 남긴다. 쪽 나눔기(pager.js adoptWidths)보다 먼저 불리므로 CSSOM 이 아니라 글자로 고친다 — CSP 가 style
   // 속성을 막는 화면에서는 CSSOM 이 비어 있다. 차트·mermaid 그림(figure.chart·diagram)은 제 규칙 그대로다.
   function markFigures(f) {
@@ -520,7 +520,7 @@
       const cls = "slide k-" + g.kind + (g.title && g.kind !== "section" ? " has-head" : "") +
         (g.panel ? " has-panel panel-" + g.panel.side + " split-" + g.panel.split.replace(":", "-") : "") +
         (g.bg ? " has-bg " + (g.bg.fill ? "bg-fill" : "bg-contain") + (g.bg.block.querySelector("figcaption") ? " bg-cap" : "") : "");
-      // bg-cap: 캡션(figcaption)이 있는 배경 장 — base.css 가 본문 아래 끝을 캡션 위로 올린다(itda-doc#128). 쪽 class 라 나누기 전에 걸려
+      // bg-cap: 캡션(figcaption)이 있는 배경 장 — base.css 가 본문 아래 끝을 캡션 위로 올린다(itda-markdown#128). 쪽 class 라 나누기 전에 걸려
       // 나눔(pager.js 가 .page-body 높이를 잰다)이 줄어든 본문 높이로 「(계속)」을 정한다
       // 머리(제목) 높이를 재어 본문 위치를 정한다 — 두 줄 제목도 본문을 가리지 않게.
       // 넘쳐 여러 장이 된 묶음의 머리에는(첫 장 포함) 「(계속 k/n)」 표지가 붙어 긴 제목은 한 줄 더 내려갈 수 있다(itda-hyve#482). 묶음의 쪽마다 같은 높이를 써야
@@ -612,7 +612,7 @@
       for (const im of pg.querySelectorAll("img")) if (!im.complete || !im.naturalWidth) ok = false;
       target.insertBefore(pg, sub);
       decorate(pg, o);
-      // 패널·.fit 그림의 상자를 그림 크기로 줄인다(itda-doc#97 — 테두리가 빈 띠가 아니라 그림에 붙게). 패널·fit-sized 높이가 다 정해진 뒤라 여기서
+      // 패널·.fit 그림의 상자를 그림 크기로 줄인다(itda-markdown#97 — 테두리가 빈 띠가 아니라 그림에 붙게). 패널·fit-sized 높이가 다 정해진 뒤라 여기서
       window.ItdaPager.fitImages(pg);
     }
     sub.remove();

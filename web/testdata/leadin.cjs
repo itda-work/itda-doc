@@ -1,4 +1,4 @@
-// 제목 앞 머리표(:::eyebrow, itda-doc#92): slides.js 의 groups 가 제목 바로 앞 형제인 .eyebrow 를 그 제목의 묶음(lead)으로 넘기는지,
+// 제목 앞 머리표(:::eyebrow, itda-markdown#92): slides.js 의 groups 가 제목 바로 앞 형제인 .eyebrow 를 그 제목의 묶음(lead)으로 넘기는지,
 // pager.js 의 leadIn 이 그 꼴만 고르는지 node 로 돌린다(leadin_test.go). 인자: slides.js·pager.js 경로. 실제 배치(머리 높이·쪽 경계)는 브라우저 PNG 로 본다.
 "use strict";
 const fs = require("fs");

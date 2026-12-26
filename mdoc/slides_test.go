@@ -38,7 +38,7 @@ func TestSlidesMeta(t *testing.T) {
 		{"slides:\n  ratio: \"4:3\"\n  level: 2\n  transition: slide\n  incremental: true", &SlidesMeta{Ratio: "4:3", Level: 2, Transition: "slide", Incremental: true}, 0},
 		{"slides:\n  ratio: 16/9", &SlidesMeta{Ratio: "16:9"}, 0},
 		{"slides:\n  ratio: \"21:9\"\n  level: 9\n  transition: flip\n  incremental: 예\n  theme: dark", &SlidesMeta{}, 5},
-		// 장 넘김 전환(itda-doc#99): zoom·push·cover 를 받는다. flip 은 1차 범위 밖이라 모르는 값
+		// 장 넘김 전환(itda-markdown#99): zoom·push·cover 를 받는다. flip 은 1차 범위 밖이라 모르는 값
 		{"slides:\n  transition: zoom", &SlidesMeta{Transition: "zoom"}, 0},
 		{"slides:\n  transition: push", &SlidesMeta{Transition: "push"}, 0},
 		{"slides:\n  transition: cover", &SlidesMeta{Transition: "cover"}, 0},
@@ -77,7 +77,7 @@ func TestSlidesMeta(t *testing.T) {
 	}
 }
 
-// 모르는 전환은 frontmatter 값 경고이고, 문구가 받는 값 여섯(스키마 열거와 같은 차례)을 모두 적는다(itda-doc#99)
+// 모르는 전환은 frontmatter 값 경고이고, 문구가 받는 값 여섯(스키마 열거와 같은 차례)을 모두 적는다(itda-markdown#99)
 func TestSlidesTransitionWarning(t *testing.T) {
 	r := render(t, "---\ntitle: t\nslides:\n  transition: flip\n---\n\n본문\n")
 	if len(r.Warnings) != 1 {

@@ -121,7 +121,7 @@ const (
 	WarnRawHTML            = "raw-html"             // 렌더하지 않은 HTML
 	WarnFrontmatterInvalid = "frontmatter-invalid"  // YAML 이 깨져 본문으로 렌더함
 	WarnFrontmatterValue   = "frontmatter-value"    // 아는 키의 값 형식이 틀려 무시함
-	WarnFrontmatterTypo    = "frontmatter-typo"     // 아는 키와 아주 가까운 모르는 키 — 오타일 수 있음, 값은 Extra 에 그대로(typo.go, itda-doc#14)
+	WarnFrontmatterTypo    = "frontmatter-typo"     // 아는 키와 아주 가까운 모르는 키 — 오타일 수 있음, 값은 Extra 에 그대로(typo.go, itda-markdown#14)
 	WarnUnsafeURL          = "unsafe-url"           // 막은 링크·이미지 주소
 	WarnRemoteImage        = "remote-image"         // 불러오지 않은 원격 이미지
 	WarnBadAttribute       = "bad-attribute"        // 알아보지 못한 {…} 속성
@@ -138,9 +138,9 @@ const (
 	WarnIndentedClose      = "indented-close"       // 닫히지 않은 ::: 안의 4칸 이상 들여쓴 닫는 줄 — 그 컨테이너의 unclosed-container 대신, Fix 를 싣는다(indentclose.go, itda-hyve#494)
 	WarnFolderSlidesUnused = "folder-slides-unused" // 폴더 _metadata.yml 의 slides 설정을 문서에 slides: 가 없어 쓰지 않음 — 렌더는 그대로(inherit.go folderSlidesUnused, itda-hyve#543)
 	WarnKPIAmbiguous       = "kpi-ambiguous"        // :::kpi 안에 정의 목록과 3열 표가 함께 — 정의 목록이 KPI, 표는 그대로(kpi.go)
-	WarnTodoLeft           = "todo-left"            // 남은 [!TODO] 알림(노트 안 제외)이 있음 — 개수를 알림, - [ ] 항목은 세지 않음, 렌더는 그대로(todos.go collectTodos, itda-doc#74)
-	WarnTodosBody          = "todos-body"           // :::todos 안에 글이 있어 모음 대신 보통 상자로 그림(todos.go todosContainers, itda-doc#74)
-	WarnNoteRefScope       = "note-ref-scope"       // 노트 밖 참조가 슬라이드 노트 안의 참조 정의에만 맞아 정의 없는 글자로 둠 — 노트 안 정의는 그 노트 안에서만(refscope.go, itda-doc#89)
+	WarnTodoLeft           = "todo-left"            // 남은 [!TODO] 알림(노트 안 제외)이 있음 — 개수를 알림, - [ ] 항목은 세지 않음, 렌더는 그대로(todos.go collectTodos, itda-markdown#74)
+	WarnTodosBody          = "todos-body"           // :::todos 안에 글이 있어 모음 대신 보통 상자로 그림(todos.go todosContainers, itda-markdown#74)
+	WarnNoteRefScope       = "note-ref-scope"       // 노트 밖 참조가 슬라이드 노트 안의 참조 정의에만 맞아 정의 없는 글자로 둠 — 노트 안 정의는 그 노트 안에서만(refscope.go, itda-markdown#89)
 	WarnFigureNoDesc       = "figure-no-desc"       // 그린 그림에 글 설명이 없음 — accDescr 없는 mermaid·캡션 없는 차트·대체 글 없는 이미지. Options.RequireFigureDesc 를 켠 렌더에서만, 렌더는 그대로(itda-work/itda-hyve#845)
 	// 코드 블록 src=(itda-hyve#880, codesrc.go) — 불러오지 못한 블록은 그 자리에 오류 칸, 경고 줄은 여는 펜스 줄
 	WarnCodeSrcUnchecked   = "code-src-unchecked"   // 문서 경로 없이 렌더해(Options.ReadInclude 가 nil) src 를 확인하지 못함 — 오류 칸

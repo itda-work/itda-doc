@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/texmath"
+	"github.com/itda-work/itda-markdown/texmath"
 )
 
 // 수식 안내서(spec/math.md)를 코드와 맞춘다 — 상한 표는 상수와, 지원 범위 표의 예는 그려지는지,

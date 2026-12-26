@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// 알림 [!TODO] 와 할 일 모음 :::todos, todo-left 경고(itda-doc#74 — todos.go).
+// 알림 [!TODO] 와 할 일 모음 :::todos, todo-left 경고(itda-markdown#74 — todos.go).
 
 func codesOf(r Result, code string) []Warning {
 	var out []Warning
@@ -24,7 +24,7 @@ func TestTodoAlert(t *testing.T) {
 	notContains(t, r.HTML, "[!", "<blockquote", ` id="todo-`) // 모음 자리가 없으면 id 를 달지 않는다
 	contains(t, render(t, "> [!todo]\n> a").HTML, "markdown-alert-todo")
 	contains(t, render(t, "> [!TODO]글\n> a").HTML, "<blockquote") // 표시에 글이 붙으면 인용
-	// 제목이 있으면(itda-doc#169) 모음의 항목 글은 본문 첫 줄이 아니라 제목이다
+	// 제목이 있으면(itda-markdown#169) 모음의 항목 글은 본문 첫 줄이 아니라 제목이다
 	r = render(t, "> [!TODO] 단가 `확정`\n> 자세한 글\n\n:::todos\n:::\n")
 	contains(t, r.HTML, `<p class="markdown-alert-title">할 일 · <span class="markdown-alert-heading">단가 <code>확정</code></span></p>`,
 		`<li class="todos-alert"><a href="#todo-1"><span class="todos-text">단가 확정</span></a></li>`)

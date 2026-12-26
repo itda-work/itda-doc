@@ -107,7 +107,7 @@
   --lead-bg: transparent;
 
   --alert-note: #2f6fdb; --alert-tip: #1f8a4c; --alert-important: #7c4dcc; --alert-warning: #b7791f; --alert-caution: #c53030;
-  --alert-todo: #57677a; /* 할 일(작성자 메모) — 다섯 알림과 구별되는 청회색, itda-doc#74 */
+  --alert-todo: #57677a; /* 할 일(작성자 메모) — 다섯 알림과 구별되는 청회색, itda-markdown#74 */
   --alert-question: #0f7b8a; /* 질문(독자에게 던지는 물음) — 청록, itda-hyve#1128 */
   --alert-bg-alpha: 8%;
 
@@ -292,7 +292,7 @@ body.paper-a4-landscape { --page-w: 297mm; --page-h: 210mm; }
 .page-body kbd { font-family: var(--font-mono); font-size: 0.85em; border: 0.75pt solid var(--kbd-line, var(--rule)); border-bottom-width: 1.5pt; border-radius: 2pt; padding: 0 3pt; }
 .page-body hr { border: 0; border-top: 0.75pt solid var(--rule); margin: 10pt 0; }
 .page-body img { max-width: 100%; max-height: var(--img-max-h, 200mm); }
-/* 그림 테두리(itda-doc#97): 흰 바탕 스크린샷이 쪽과 섞이지 않게 테마의 가는 선(--rule)을 바탕 쪽으로 옅게 두른다. 문장 속이 아닌 그림만 고른다:
+/* 그림 테두리(itda-markdown#97): 흰 바탕 스크린샷이 쪽과 섞이지 않게 테마의 가는 선(--rule)을 바탕 쪽으로 옅게 두른다. 문장 속이 아닌 그림만 고른다:
      - 그림만 있는 문단 — mdoc 이 figure 로 바꾼다(mdoc/transform.go figure)
      - 링크 단 그림 한 줄([![](a.png)](url)) — mdoc 이 그 문단에 class img-link 를 단다(transform.go imgLink — 막은 링크면 p > img)
      - 슬라이드 가로 배치(p.fit-row 의 그림)와 분할 패널(.slide-panel 의 그림 — cover 인 img-fill 은 뺀다)
@@ -301,7 +301,7 @@ body.paper-a4-landscape { --page-w: 297mm; --page-h: 210mm; }
    자리를 채우는 그림(패널·.fit)은 상자가 그림보다 커서 선이 빈 띠를 감싸므로 pager.js fitImages 가 상자를 그림 크기로 줄인다.
    이 규칙의 선은 --img-border: none 으로 끈다. 특이도는 :where 로 (0,1,0)·(0,0,1)이라 테마 CSS 의 그림 규칙이 고르는 그림에서는 그 규칙이 이긴다.
    내장 테마는 이 대상 img 의 border·padding 을 직접 덮지 않고 기본 테두리 모양을 --img-border·--img-radius 로만 정한다
-   — 대상마다 모양이 갈리지 않게(itda-doc#101, 시험 themes TestBuiltinNoImageBorderRule) */
+   — 대상마다 모양이 갈리지 않게(itda-markdown#101, 시험 themes TestBuiltinNoImageBorderRule) */
 .page-body :where(figure > img, p.img-link > img, p.img-link > a > img, .page.slide .page-body > p.fit-row > img, .page.slide .page-body > p.fit-row > a > img),
 :where(.page.slide > .slide-panel) img:where(:not(.img-fill, a.yt *)) { border: var(--img-border); border-radius: var(--img-radius); }
 .page-body ul, .page-body ol { margin: 0 0 var(--paragraph-gap); }
@@ -401,14 +401,14 @@ h1 > .header-section-number::after { content: "."; }
   background: color-mix(in srgb, var(--c) var(--alert-bg-alpha), var(--paper)); border-radius: 0 3pt 3pt 0; }
 .markdown-alert > :last-child { margin-bottom: 0; }
 .markdown-alert-title { font-weight: 700; color: var(--c); margin: 0 0 2pt !important; font-size: 0.95em; }
-/* 알림 제목(> [!NOTE] 제목, itda-doc#169 — mdoc/render.go alertHeading): 종류 이름·사이 점은 종류 색 그대로, 제목 글은 본문 색.
+/* 알림 제목(> [!NOTE] 제목, itda-markdown#169 — mdoc/render.go alertHeading): 종류 이름·사이 점은 종류 색 그대로, 제목 글은 본문 색.
    제목만 있고 본문이 없는 알림은 제목 줄 아래 여백을 없앤다 */
 .markdown-alert-heading { color: var(--ink); letter-spacing: normal; }
 .markdown-alert-title:last-child { margin-bottom: 0 !important; }
 .markdown-alert-tip { --c: var(--alert-tip); } .markdown-alert-important { --c: var(--alert-important); }
 .markdown-alert-warning { --c: var(--alert-warning); } .markdown-alert-caution { --c: var(--alert-caution); }
 .markdown-alert-todo { --c: var(--alert-todo); } .markdown-alert-question { --c: var(--alert-question); }
-/* 남은 할 일 모음(:::todos, itda-doc#74 — mdoc/todos.go). 할 일 알림과 같은 색 막대, 항목마다 제목 경로(흐린 글자)와 첫 줄 글 */
+/* 남은 할 일 모음(:::todos, itda-markdown#74 — mdoc/todos.go). 할 일 알림과 같은 색 막대, 항목마다 제목 경로(흐린 글자)와 첫 줄 글 */
 nav.todos { margin: 9pt 0; padding: 4pt 11pt; border-left: 3pt solid var(--alert-todo); }
 nav.todos ul { list-style: none; padding: 0; margin: 0; }
 nav.todos li { margin: 0; padding: 2pt 0; }
@@ -419,12 +419,12 @@ nav.todos .todos-empty { color: var(--muted); margin: 0; }
 
 /* 그림·표 캡션 — 번호는 CSS 카운터(설계 1.7). 쪽 상자들의 공통 조상(#pages)에서 센다. */
 .pages { counter-reset: fig tbl; }
-/* 그림 여백(itda-doc#180): mdoc 이 단독 그림의 figure 에 정한 변만 --fig-mt·--fig-mr·--fig-mb·--fig-ml(바깥)·--fig-pt·--fig-pr·--fig-pb·--fig-pl(안)을
+/* 그림 여백(itda-markdown#180): mdoc 이 단독 그림의 figure 에 정한 변만 --fig-mt·--fig-mr·--fig-mb·--fig-ml(바깥)·--fig-pt·--fig-pr·--fig-pb·--fig-pl(안)을
    단다(이미지 속성 margin·padding 과 frontmatter image-margin·image-padding 을 변 단위로 합친 값 — mdoc/imagebox.go). 변수가 없는 변은 지금 테마 여백
    그대로다. 가로 배치 그림은 img 에 단다(아래 「가로 배치」). figure 가 margin 을 가지므로 width=N% 는 여백을 뺀 너비 기준이다 */
 .page-body figure { margin: var(--fig-mt, 10pt) var(--fig-mr, 0) var(--fig-mb, 10pt) var(--fig-ml, 0); text-align: center; }
 .page-body figure img { display: block; margin: 0 auto; }
-/* 링크 단 그림 한 줄(p.img-link)은 여백을 정했을 때만 mdoc 이 class img-box 와 변수를 그 문단에 단다(itda-doc#180 추가 결정 1) — 정하지 않은 변은
+/* 링크 단 그림 한 줄(p.img-link)은 여백을 정했을 때만 mdoc 이 class img-box 와 변수를 그 문단에 단다(itda-markdown#180 추가 결정 1) — 정하지 않은 변은
    보통 문단 여백(위 「.page-body p」의 0 0 --paragraph-gap)이다. img-box 가 없는 img-link 는 지금 그대로다.
    분할 패널·배경 자리로 옮겨진 블록(.slide-panel·.slide-bg — .page-body 밖)에는 이 규칙과 아래 img-pad 가 닿지 않는다(추가 결정 2) */
 .page-body p.img-link.img-box { margin: var(--fig-mt, 0) var(--fig-mr, 0) var(--fig-mb, var(--paragraph-gap)) var(--fig-ml, 0); }
@@ -766,7 +766,7 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   padding: 7pt 10pt; border-radius: 3pt; margin: 8pt 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
 .page-body pre code { background: none; padding: 0; font-size: inherit; }
 /* 표 머리 안 인라인 코드: 글자색은 머리 글자색(--table-head-ink, 머리 안 링크면 그 링크 색)을 따르고, 상자는 그 글자색을 옅게 깐다 —
-   진한 머리(bold·spine)에서 옅은 --code-bg 위 흰 글자가 되지 않게(itda-doc#19). 특이도 (0,1,2)라 본문 링크 안 코드 규칙
+   진한 머리(bold·spine)에서 옅은 --code-bg 위 흰 글자가 되지 않게(itda-markdown#19). 특이도 (0,1,2)라 본문 링크 안 코드 규칙
    (.page-body a code)과 같고 뒤에 있어 이긴다. color-mix 를 모르는 엔진은 상자 없이 글자만이다 */
 .page-body th code { color: inherit; background: var(--head-code-bg, transparent); }
 @supports (color: color-mix(in srgb, black 16%, transparent)) {
@@ -1080,7 +1080,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 :where(body.list-gongmun .page-body ol.ol-d8:not(nav ol, .footnotes ol)) { padding-left: max(var(--list-indent-gongmun), 6.38em); }
 :where(body.list-gongmun .page-body ol.ol-d9:not(nav ol, .footnotes ol)) { padding-left: max(var(--list-indent-gongmun), 7.04em); }
 
-/* 회의록·절차 어휘(표준 어휘 — itda-doc#28): decisions(결정 사항 상자, 항목마다 ✔)·actions(할 일 표)·steps(절차 단계 — 번호 원 +
+/* 회의록·절차 어휘(표준 어휘 — itda-markdown#28): decisions(결정 사항 상자, 항목마다 ✔)·actions(할 일 표)·steps(절차 단계 — 번호 원 +
    세로 줄)·result(단계의 결과 한 줄). 모든 테마에서 이 기본 모양이고, 색은 --accent·--accent-soft·--accent-ink·--rule 만 쓴다.
    선택자 전체가 :where() 라 특이도 0(::before·::after 만 0,0,1) — 테마 CSS 가 같은 속성을 정하면 언제나 이긴다(compact·spine 은
    제 모양으로 덮는다). 위의 번호 목록 들여쓰기(.ol-d*·공문 사다리)도 특이도 0 이라 그보다 뒤에 둔다 — 열 단계 넘는 :::steps 에서
@@ -1093,7 +1093,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 :where(.decisions li) { position: relative; padding-left: max(15pt, 1.35em); font-weight: 600; }
 :where(.decisions li)::before { content: "✔"; position: absolute; left: 0; top: 0; color: var(--accent); font-weight: 800; }
 :where(.actions) { --table-head-bg: var(--accent); --table-head-ink: var(--accent-ink); --table-top-rule: none; margin: 8pt 0 10pt; }
-/* 할 일 표 머리(강조색 면) 안 인라인(itda-doc#41): 면 위에서 읽히게 머리 글자색을 따른다.
+/* 할 일 표 머리(강조색 면) 안 인라인(itda-markdown#41): 면 위에서 읽히게 머리 글자색을 따른다.
    - 링크·각주·가리킴: currentColor — --table-head-ink 나 --accent-ink 를 박지 않아 compact 처럼 color 를 직접 정한 테마, 어두운 --accent-ink 의
      kakao, 그리고 mark·kbd 안(그 안 글자색)까지 한 값으로 맞는다. 가리킴은 면을 깔지 않고 밑줄(--link-hover-line)만 굵어진다
    - code: 투명 바탕 + 글자색 안쪽 테두리. 다른 머리처럼 글자색 16% 를 깔면 빠듯한 면에서 대비가 깨진다(swiss 흰 / #e72e39 4.33:1, 면 그대로면 4.88:1)
@@ -1103,7 +1103,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
    회사 테마는 .page-body mark 같은 제 규칙이나 .actions th 의 같은 토큰으로 덮는다. 단 .actions 에 --link 를 두면 이 규칙이 th 에서 다시 정해 닿지 않는다.
    결재란 머리(투명 바탕)에는 걸지 않는다. 다른 자리의 진한 표 머리는 테마의 일이다(bold·spine 의 theme.css).
    code 의 안쪽 테두리만은 box-shadow 를 여기서 선언한다 — base 에 경쟁할 선언이 없고, .page-body th code 에 두면 일반 표·결재란 머리까지 선언이 생겨
-   회사 테마의 .page-body code 장식을 지운다(itda-doc#41 리뷰 1회차). 특이도 0 이라 회사 테마의 box-shadow 규칙이나 .actions th 의 --head-code-line 이 덮는다 */
+   회사 테마의 .page-body code 장식을 지운다(itda-markdown#41 리뷰 1회차). 특이도 0 이라 회사 테마의 box-shadow 규칙이나 .actions th 의 --head-code-line 이 덮는다 */
 :where(.actions th:not(.approval th)) { --link: currentColor; --link-hover-ink: currentColor; --link-hover-bg: transparent; --link-hover-line: currentColor;
   --mark-ink: var(--ink); --del-ink: currentColor; --kbd-line: currentColor; --head-code-bg: transparent; --head-code-line: inset 0 0 0 0.75pt currentColor; }
 :where(.actions th:not(.approval th) code:not(pre code)) { box-shadow: var(--head-code-line); }
@@ -1143,9 +1143,9 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 .page.slide .diagram-svg { width: 100%; }
 /* 슬라이드 그림 배치(itda-hyve#550). 클래스는 mdoc(img-fit·img-left·img-right·img-fill)과 slides.js(no-cap·fig-fit·has-panel·panel-*·split-*)가
    달고, pager.js 가 맨 위 .fit 그림의 상자 높이(fit-sized)를 건다. 장을 만든 뒤 pager.js fitImages 가 .fit img 상자를 그림 비율대로 줄인다
-   (테두리가 그림에 붙게 — itda-doc#97, 위 「그림 테두리」 주석). 모두 .page.slide 안에서만 고른다 — 문서(A4·이어보기)는 보통 그림.
+   (테두리가 그림에 붙게 — itda-markdown#97, 위 「그림 테두리」 주석). 모두 .page.slide 안에서만 고른다 — 문서(A4·이어보기)는 보통 그림.
    패널·장식·머리·본문·바닥은 쪽의 직접 자식(>)으로만 고른다 — 본문 안 사용자 컨테이너(:::slide-panel 등)는 걸리지 않는다.
-   높이 상한에서 빼는 몫은 슬라이드 figure 위아래 여백(--fig-mt·--fig-mb, 없으면 6pt + 6pt = 16px — itda-doc#180)이고, 캡션이 있으면 캡션 자리
+   높이 상한에서 빼는 몫은 슬라이드 figure 위아래 여백(--fig-mt·--fig-mb, 없으면 6pt + 6pt = 16px — itda-markdown#180)이고, 캡션이 있으면 캡션 자리
    44px 를 더 뺀다(여백 기본값과 합쳐 60px — pager.js --img-max-h 와 같다). padding(img-pad)은 border-box 라 상한 안에 든다.
    figure 밖 .fit(다단 칸·링크 단 줄)은 변수가 없어 지금처럼 16px 다. */
 .page.slide .page-body figure.no-cap > img { max-height: calc(var(--body-h, 200mm) - var(--fig-mt, 6pt) - var(--fig-mb, 6pt)); }
@@ -1202,7 +1202,7 @@ a.yt.yt-ph { display: block; width: min(100%, 480px); aspect-ratio: 16 / 9; marg
 a.yt.yt-ph > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; visibility: hidden; }
 a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolute; left: 8px; right: 8px; bottom: 8px; color: #d0d0d0; font: 11px/1.3 var(--font-body);
   text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 그림 안 여백(itda-doc#180)을 정한 자리표시(mdoc 이 class yt-pad — 대표 그림 img 는 숨으므로 img-pad 대신): 보이는 상자인 링크에 padding 을
+/* 그림 안 여백(itda-markdown#180)을 정한 자리표시(mdoc 이 class yt-pad — 대표 그림 img 는 숨으므로 img-pad 대신): 보이는 상자인 링크에 padding 을
    변수로 걸고, 그 띠는 종이색·안쪽(content-box)만 자리표시의 어두운 바탕이다. 주소 글자는 padding 안쪽으로 민다. border-box 라 너비 상한 안에
    들고, 16:9 는 padding 을 포함한 바깥 상자 비율이다. 분할 패널·배경으로 옮겨진 블록(.page-body 밖)에는 닿지 않는다 */
 .page-body a.yt.yt-ph.yt-pad { box-sizing: border-box; padding: var(--fig-pt, 0) var(--fig-pr, 0) var(--fig-pb, 0) var(--fig-pl, 0);
@@ -1237,7 +1237,7 @@ a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolut
    아래 여백이 큰 테마에서는 캡션이 바닥글에서 그만큼 떨어져 뜬다(예: 52pt 면 56pt — 겹치지는 않는다) */
 .page.slide > .slide-bg figcaption { position: absolute; z-index: 1; right: var(--slide-pad-x); bottom: calc(var(--slide-pad-bottom) + 4pt); max-width: 50%; margin: 0;
   font-size: calc(11pt * var(--slide-scale)); color: var(--muted); text-align: right; line-height: 1.3; }
-/* 캡션이 있는 배경 장(slides.js 가 쪽에 bg-cap)은 본문 아래 끝을 캡션 위로 올린다(itda-doc#128) — 아래 여백(26pt)이 캡션 자리(30pt 위)보다
+/* 캡션이 있는 배경 장(slides.js 가 쪽에 bg-cap)은 본문 아래 끝을 캡션 위로 올린다(itda-markdown#128) — 아래 여백(26pt)이 캡션 자리(30pt 위)보다
    낮아 바닥까지 찬 본문 끝줄이 캡션과 겹쳤다. 캡션 아래 끝(위 식, 여백 + 4pt) + 한 줄 높이(11pt × 0.9 × 1.3 ≈ 13pt) + 간격 5pt. 두 줄로 꺾인
    캡션은 첫 줄이 본문 끝줄과 같은 높이에 올 수 있다. 쪽 class 라 쪽 나눔이 이 bottom 으로 본문 높이를 잰다(:has() 는 옛 WebKit 이 몰라 쓰지 않는다) */
 .page.slide.bg-cap .page-body { bottom: calc(var(--slide-pad-bottom) + 22pt); }
@@ -1271,7 +1271,7 @@ a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolut
 .page.slide .page-body > p.fit-row > br { display: none; }
 .page.slide .page-body > p.fit-row > a { display: block; line-height: 0; }
 .page.slide .page-body > p.fit-row img.img-fit { display: block; width: auto; height: calc(var(--body-h, 200mm) * 0.3); max-width: none; max-height: none; object-fit: contain; }
-/* 가로 배치 그림의 여백(itda-doc#180): mdoc 이 정한 변만 img 에 --fig-m*·--fig-p* 로 단다(기본 0 — 줄 위아래 여백은 문단의 6pt). 슬라이드는
+/* 가로 배치 그림의 여백(itda-markdown#180): mdoc 이 정한 변만 img 에 --fig-m*·--fig-p* 로 단다(기본 0 — 줄 위아래 여백은 문단의 6pt). 슬라이드는
    sizeRow 가 그림마다 margin 을 폭·높이 예산에서 뺀다(위 슬라이드 규칙의 max-width: none 이 특이도로 이긴다). 슬라이드 밖(문서 보기)의 가로 배치
    문단은 보통 문단이라 sizeRow 가 돌지 않는다 — 최대 너비에서 좌우 margin 을 빼 width=100% 같은 그림도 바깥 상자(margin 포함)가 문단 폭을
    넘지 않게 한다(padding 은 img-pad 의 border-box 라 이 안에 든다). 변수가 없으면 calc(100% - 0px - 0px) = 지금의 .page-body img 상한 100% */

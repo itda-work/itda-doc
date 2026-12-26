@@ -3,7 +3,7 @@ package page
 import (
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // RenderViewOpts 로 게시용 검사(mdoc.Options.RequireFigureDesc)를 넘기면 View.Warnings 에 figure-no-desc 가 실린다(itda-work/itda-hyve#845).

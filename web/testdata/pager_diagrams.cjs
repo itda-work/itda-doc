@@ -44,7 +44,7 @@ for (const v of ["2", "0:1", "1:0", "0.0:1", "10.01:1", "1:10.01", "100:1", "1.2
   ok(JSON.stringify(v) + ": 상자 없음", Object.keys(f.svg.style).length === 0, f.svg.style);
 }
 
-// 그림 여백 변수(itda-doc#180): mdoc 이 figure·가로 배치 img 의 style 에 단 --fig-m*·--fig-p*(정한 변만, % 없는 길이)를 adoptWidths 가 style 속성을
+// 그림 여백 변수(itda-markdown#180): mdoc 이 figure·가로 배치 img 의 style 에 단 --fig-m*·--fig-p*(정한 변만, % 없는 길이)를 adoptWidths 가 style 속성을
 // 지운 뒤(CSP) CSSOM 으로 다시 걸고 data-fig-box 에 남긴다. width 와 함께 와도 둘 다 받는다. 틀린 꼴(% ·음수·모르는 변수·다른 선언)은 버린다.
 function styled(style) {
   const at = { style };

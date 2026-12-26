@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/diagram/policytest"
+	"github.com/itda-work/itda-markdown/diagram/policytest"
 )
 
 // TestC1ObserveTable 은 diagrams-design.md 2장 「C1 제어 문자 — 현재 동작, 지원 약속 아님」 표(c1-observe)의 행 이름이

@@ -286,7 +286,7 @@ for (const [name, cell] of [["수식", () => el("math", { "data-h": "1000" }, "x
     ts.map(x => rowsOf(x).map(r => r.textContent.length)));
   check("8 잘림 없음", P.overflow === 0, P.overflow);
 }
-// 10. 옵션(splitTallRows) 없이 부르면 높은 행을 나누지 않는다 — 변경 전(itda-doc 884c311)과 같이 넘친 행은 잘린 채(overflow-clipped), .cont 행 없음,
+// 10. 옵션(splitTallRows) 없이 부르면 높은 행을 나누지 않는다 — 변경 전(itda-markdown 884c311)과 같이 넘친 행은 잘린 채(overflow-clipped), .cont 행 없음,
 //     긴 칸 글은 그 잘린 요소에 그대로 있다. 묶음 1·2·7 과 같은 입력이다.
 for (const [name, mk, pre] of [
   ["긴 칸", () => table(["시간", "멘트"], [["1분", words(400, "w") + " 끝표식"], ["2분", "짧음"]])],

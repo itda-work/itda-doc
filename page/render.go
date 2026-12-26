@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // 원문 → View 조립. 파일 읽기·감시·그림 내주기는 앱 몫이라 여기 없다.
