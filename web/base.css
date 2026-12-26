@@ -979,9 +979,22 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 .page-body .title-meta { display: grid; grid-template-columns: max-content 1fr; column-gap: 6mm; row-gap: 1pt; font-size: 9.5pt; margin: 8pt 0 0; }
 .page-body .title-meta dt { color: var(--muted); font-weight: 400; } .title-meta dd { margin: 0; }
 
-/* 쪽 나눔 표시는 화면에 보이지 않는다(쪽이 곧 나눔). 멈춤(. . .)·발표자 노트는 문서(A4)·슬라이드 어디에도 보이지 않는다
-   (문서에서는 화면이 쪽 나눔 전에 빼고, 슬라이드에서는 노트를 따로 모은다). */
+/* 쪽 나눔 표시는 화면에 보이지 않는다(쪽이 곧 나눔). 멈춤(. . .)·노트(슬라이드 노트, 발표자 노트의 빈 자리)는 문서(A4)·슬라이드 어디에도
+   보이지 않는다(문서에서는 화면이 쪽 나눔 전에 빼고, 슬라이드에서는 노트를 따로 모은다). */
 .page-break, .pause, .page-body .notes { display: none; }
+
+/* 노트 칸(호스트 창 틀의 .slide-note) 안 발표자 노트 구역(slides.js placeNotes 의 speaker) — 이름표(.sn-speaker-label)와 테두리로 아래의 슬라이드
+   노트와 가른다. 테두리·바탕은 놓인 칸의 글자색(currentColor)에서 만든다 — 밝은 칸·어두운 칸의 값을 따로 두지 않는다(color-mix 를 모르는 엔진은 글자색
+   테두리에 바탕 없음).
+   칸이 세로 flex 이고 높이가 정해졌으면(오른쪽 배치) 구역만 있을 때는 칸 높이까지, 슬라이드 노트가 뒤에 있으면 칸 높이의 60% 까지 차지하고 글이
+   그 안에서 굴러간다 — 긴 발표자 노트가 슬라이드 노트를 밀어내지 않는다. 높이가 내용을 따르는 칸(아래 배치)에서는 % 상한이 걸리지 않아 다 보인다. */
+.sn-speaker { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; box-sizing: border-box; margin: 0 0 0.8em; padding: 0.5em 0.8em 0.6em;
+  border: 1px solid; border-left-width: 3px; border-color: color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px;
+  background: color-mix(in srgb, currentColor 6%, transparent); }
+.sn-speaker:not(:last-child) { flex: none; max-height: 60%; }
+.sn-speaker:last-child { margin-bottom: 0; }
+.sn-speaker > .sn-speaker-label { flex: none; margin: 0 0 0.35em; font-size: 0.86em; font-weight: 700; line-height: 1.35; }
+.sn-speaker > .sn-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
 
 /* ---- 이어보기(쪽 나눔 없는 보기 꼴). 쪽 상자(.page)를 하나만, 높이 없이 쓴다 — 테마 CSS 는 @scope (.page) 안에 갇혀 있어
    쪽 상자 안이어야 쪽 보기와 같은 색·글꼴·표·알림·차트가 된다(가두기·contain: paint·창 틀 보호를 그대로 둔다).

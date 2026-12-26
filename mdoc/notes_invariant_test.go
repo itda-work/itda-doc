@@ -371,7 +371,7 @@ func tocIDs(items []TOCItem) string {
 	return strings.Join(parts, ", ")
 }
 
-// TestNotesHeadingsOutOfTOC 는 발표자 노트 안 제목이 DropNotes 와 상관없이 목차·절 번호·기준 단계에서 빠지는지다(itda-doc#15,
+// TestNotesHeadingsOutOfTOC 는 슬라이드 노트 안 제목이 DropNotes 와 상관없이 목차·절 번호·기준 단계에서 빠지는지다(itda-doc#15,
 // headings.go inNotes). 노트 안 제목은 id 를 받되 본문 제목과 겹치지 않고, 제목의 {.notes}(노트 아님)는 목차에 남는다.
 // 본문 제목이 자동 id 를 먼저 받아 목차 id 도 노트를 내든 빼든 같다(itda-doc#20) — 노트 안에 직접 적은 {#id} 만 예외다.
 func TestNotesHeadingsOutOfTOC(t *testing.T) {

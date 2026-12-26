@@ -286,7 +286,7 @@ func TestContainerCloseInnermost(t *testing.T) {
 			if r.HTML != c.want {
 				t.Errorf("HTML\n got %q\nwant %q", r.HTML, c.want)
 			}
-			if !reflect.DeepEqual(r.Warnings, c.warns) {
+			if !reflect.DeepEqual(r.Warnings, withSeverity(c.warns)) {
 				t.Errorf("경고 %+v, 기대 %+v", r.Warnings, c.warns)
 			}
 		})

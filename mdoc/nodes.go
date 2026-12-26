@@ -1,6 +1,10 @@
 package mdoc
 
-import "github.com/yuin/goldmark/ast"
+import (
+	"slices"
+
+	"github.com/yuin/goldmark/ast"
+)
 
 // 이 패키지가 더하는 AST 노드. 모두 렌더러(render.go)가 그린다.
 
@@ -14,8 +18,13 @@ type Container struct {
 	closed bool
 	// closeNext 는 넘긴 닫는 줄을 표시로 받아(container.go Open) 다음 줄에서 닫힌다는 것이다.
 	closeNext bool
-	// endLine 은 닫는 줄의 원문 줄(1부터)이다. 닫는 줄로 닫히지 않았으면 0 — 블록 범위 읽기(TopBlockAt)만 쓴다.
+	// endLine 은 닫는 줄의 원문 줄(1부터)이다. 닫는 줄로 닫히지 않았으면 0 — 블록 범위 읽기(TopBlockAt)와 발표자 노트의 안쪽 줄(speaker.go)이 쓴다.
 	endLine int
+	// speaker 는 발표자 노트(:::speaker·{.speaker})인지다. 여는 줄에서 정하고(container.go Open), 노트 정리(transform.go notes)가 이름을
+	// notes 로 바꾼 뒤에도 남는다. innerEnd·cuts 는 발표자 노트만 채운다 — 안쪽 끝 줄과 Continue 가 받은 줄마다의 자리(speaker.go).
+	speaker  bool
+	innerEnd int
+	cuts     []lineCut
 }
 
 var KindContainer = ast.NewNodeKind("Container")
@@ -28,6 +37,21 @@ func (n *Container) classes() []string {
 		cs = append(cs, n.Name)
 	}
 	return append(cs, n.Attrs.Classes...)
+}
+
+// isNote 는 노트인지다 — 슬라이드 노트(class notes)와 발표자 노트(class speaker). 노트 판정은 모두 이 함수로 한다(transform.go notes·
+// headings.go inNotes·todos.go·refscope.go nearestNotes·notes_at.go). 둘이 겹치면 발표자 노트다(speaker 칸).
+func (n *Container) isNote() bool { return n.speaker || slices.Contains(n.classes(), "notes") }
+
+// label 은 경고 문구에 쓰는 이름이다. 발표자 노트의 여는 줄에 적은 다른 이름은 옮기지 않는다.
+func (n *Container) label() string {
+	switch {
+	case n.speaker:
+		return "speaker"
+	case n.Name == "":
+		return "{…}"
+	}
+	return n.Name
 }
 
 func (n *Container) Kind() ast.NodeKind { return KindContainer }

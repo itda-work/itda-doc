@@ -105,17 +105,29 @@ func TestRenderPage(t *testing.T) {
 	}
 }
 
-// check 는 경고를 "파일:줄: 코드 메시지" 로 내고, 경고가 있으면 errWarnings(종료 코드 1)다. 경고 없는 견본은 nil.
+// check 는 경고를 "파일:줄: 코드 [심각도] 메시지" 로 내고, 경고가 있으면 심각도와 상관없이 errWarnings(종료 코드 1)다. 경고 없는 견본은 nil.
 func TestCheck(t *testing.T) {
 	out, err := runCLI(t, "check", report)
 	if !errors.Is(err, errWarnings) {
 		t.Fatalf("경고 있는 문서의 오류: %v", err)
 	}
-	if !strings.Contains(out, report+":97: remote-image ") {
+	if !strings.Contains(out, report+":97: remote-image [warning] ") {
 		t.Errorf("경고 줄 꼴:\n%s", out)
 	}
 	if out, err := runCLI(t, "check", chartsGuide); err != nil || out != "" {
 		t.Errorf("견본에 경고: %v\n%s", err, out)
+	}
+	p := filepath.Join(t.TempDir(), "a.md")
+	for src, want := range map[string]string{
+		":::speakr\n가\n:::\n": p + ":1: unknown-container [error] :::speakr 는 모르는 컨테이너 이름 — speaker 의 오타?\n",
+		"> [!TODO]\n> 남은 일\n": p + ":1: todo-left [info] ",
+	} {
+		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := runCLI(t, "check", p); !errors.Is(err, errWarnings) || !strings.HasPrefix(out, want) || strings.Count(out, "\n") != 1 {
+			t.Errorf("%q: %v\n%s기대 %s", src, err, out, want)
+		}
 	}
 }
 

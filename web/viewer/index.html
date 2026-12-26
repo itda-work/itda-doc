@@ -59,10 +59,10 @@
     <select id="sample" class="vsel" title="견본 열기" aria-label="견본"><option value="">견본…</option></select>
     <select id="theme" class="vsel" title="테마(이 화면에서만)" aria-label="테마"><option value="">문서의 테마</option></select>
   </div>
-  <!-- 발표자 노트: 노트가 있는 슬라이드 보기에서만 보인다(share.js paintNotesSwitch). 막대에는 「노트」 단추 하나, 위치·글자 크기는 그 아래 뜨는 판(#notes-pop — share.html 과 같다) -->
-  <div class="group notes-switch" id="notes-switch" role="group" aria-label="발표자 노트" hidden>
-    <button type="button" class="gbtn notes-btn" id="notes-btn" title="발표자 노트 — 위치·글자 크기" aria-label="발표자 노트" aria-controls="notes-pop" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span class="notes-k">노트</span><svg class="ic notes-chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
-    <div class="notes-pop" id="notes-pop" role="group" aria-label="발표자 노트 위치·글자 크기" hidden>
+  <!-- 슬라이드 노트: 노트가 있는 슬라이드 보기에서만 보인다(share.js paintNotesSwitch). 막대에는 「노트」 단추 하나, 위치·글자 크기는 그 아래 뜨는 판(#notes-pop — share.html 과 같다) -->
+  <div class="group notes-switch" id="notes-switch" role="group" aria-label="슬라이드 노트" hidden>
+    <button type="button" class="gbtn notes-btn" id="notes-btn" title="슬라이드 노트 — 위치·글자 크기" aria-label="슬라이드 노트" aria-controls="notes-pop" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-notes"/></svg><span class="notes-k">노트</span><svg class="ic notes-chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+    <div class="notes-pop" id="notes-pop" role="group" aria-label="슬라이드 노트 위치·글자 크기" hidden>
       <div class="notes-row"><span class="notes-row-k" id="notes-pos-k">위치</span>
         <span class="group notes-pos" role="group" aria-labelledby="notes-pos-k">
           <button class="gbtn" data-notes="off" title="노트 끔">끔</button>

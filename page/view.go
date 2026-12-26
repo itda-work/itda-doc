@@ -43,8 +43,12 @@ type View struct {
 	editorTokens []mdoc.EditorCodeBlock // renderView 내부 결과; App.Render에서만 공개(EditorCodeBlocks)
 	Header       Slots                  `json:"header"`
 	Footer       Slots                  `json:"footer"`
-	H1Break      bool                   `json:"h1_break"`
-	H1Always     bool                   `json:"h1_always"`
+	// Speaker 는 발표자 노트(:::speaker)의 글이다 — 렌더 옵션 Speaker 를 켰을 때만 있다(mdoc.Result.Speaker). HTML 에는 어느 옵션으로도 없다.
+	Speaker []mdoc.SpeakerNote `json:"speaker,omitempty"`
+	// SpeakerLines 는 발표자 노트의 여는 줄이다(mdoc.Result.SpeakerLines — 옵션과 상관없이 채운다). json 에는 싣지 않는다 — 묶기가 뺀 수를 알릴 때 쓴다.
+	SpeakerLines []int `json:"-"`
+	H1Break      bool  `json:"h1_break"`
+	H1Always     bool  `json:"h1_always"`
 	// ListStyle 은 목록 기호 사다리다(itda-hyve#141): "" · "gaejosik" · "gongmun" · "gaejosik gongmun". 화면이 body 의
 	// list-<값> 클래스로 건다. 문서의 list-style, 없으면 테마의 것(plain 은 "").
 	ListStyle string `json:"list_style"`

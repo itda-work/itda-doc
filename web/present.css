@@ -151,7 +151,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 현재 시각(present.js 머리 주석 「발표자 보조」 — 기본 꺼짐, 켜면 #present.pr-clock-on) — 경과 시간 옆 */
 .pr-clock { display: none; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; color: rgba(255, 255, 255, 0.82); }
 #present.pr-clock-on .pr-clock { display: inline; }
-/* 발표자 노트 — N 으로 편다. 기본은 슬라이드 위에 떠 있는 카드(청중과 함께 읽으므로 짙은 바탕에 밝은 글자로 대비를 크게 둔다),
+/* 슬라이드 노트 — N 으로 편다. 기본은 슬라이드 위에 떠 있는 카드(청중과 함께 읽으므로 짙은 바탕에 밝은 글자로 대비를 크게 둔다),
    머리 단추로 고르면 오른쪽에 붙인 칸(.pr-dock). 카드 자리·높이는 present.js layoutCard 가 --pr-card-x·y·h 로 건다(화면 안에 가둔다) */
 .pr-notes { position: absolute; width: var(--pr-notes-w, 34%); box-sizing: border-box; padding: 22px 26px; overflow: auto; display: none; z-index: 7;
   font: calc(var(--note-fs, 17) * 1px)/1.65 var(--ui-font); color: #eef1f5; -webkit-user-select: text; user-select: text; }

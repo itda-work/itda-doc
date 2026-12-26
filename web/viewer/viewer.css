@@ -110,7 +110,7 @@ body.look-slides #pages .page { border-radius: 2px; }
 #pages:empty { display: none; }
 .stage { position: absolute; left: -40000px; top: 0; visibility: hidden; padding: 0; display: block; }
 
-/* ---- 발표자 노트 칸(slides.js placeNotes·layoutNotes) — #pages 의 형제 상자(#notes)라 transform 을 타지 않는다. 크기·글자·선은 화면 픽셀이고 자리는 layoutNotes 가 잡는다 */
+/* ---- 슬라이드 노트 칸(slides.js placeNotes·layoutNotes) — #pages 의 형제 상자(#notes)라 transform 을 타지 않는다. 크기·글자·선은 화면 픽셀이고 자리는 layoutNotes 가 잡는다 */
 #notes { position: absolute; left: 0; top: 0; }
 .slide-note { position: absolute; box-sizing: border-box; font: calc(var(--note-fs, 14) * 1px)/1.6 var(--ui-font); color: #1f2937; background: #fbfbf8;
   border: 1px solid #e3e1d8; border-radius: 6px; padding: 0.9em 1.1em; overflow-wrap: anywhere; color-scheme: light; }

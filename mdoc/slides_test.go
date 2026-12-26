@@ -136,12 +136,25 @@ func TestSlideLevel(t *testing.T) {
 		if got := render(t, c.src).SlideLevel; got != c.want {
 			t.Errorf("%q → %d, 기대 %d", c.src, got, c.want)
 		}
+		// 발표자 노트를 맨 위 블록 사이 어디에 몇 개 두어도 같다
+		for _, note := range []string{":::speaker\n# 말\n\n말\n:::\n\n", "::: {.speaker}\n:::\n\n:::speaker\n말\n:::\n\n"} {
+			parts := strings.SplitAfter(c.src, "\n\n")
+			for i := range len(parts) + 1 {
+				if i > 0 && strings.HasPrefix(c.src, ":::box") && i < 3 {
+					continue // 상자 안 — 맨 위가 아니다
+				}
+				src := strings.Join(parts[:i], "") + "\n" + note + strings.Join(parts[i:], "")
+				if r := render(t, src); r.SlideLevel != c.want || len(r.Warnings) > 0 {
+					t.Errorf("%q → %d, 노트가 없으면 %d %+v", src, r.SlideLevel, c.want, r.Warnings)
+				}
+			}
+		}
 	}
 }
 
 var notesClassRe = regexp.MustCompile(`class="[^"]*\bnotes\b`)
 
-// TestHeadingNotesClass 는 제목의 {.notes} 가 노트가 아닌지다(itda-hyve#344 — 발표자 노트는 :::notes 컨테이너만): DropNotes 와 상관없이
+// TestHeadingNotesClass 는 제목의 {.notes} 가 노트가 아닌지다(itda-hyve#344 — 슬라이드 노트는 :::notes 컨테이너만): DropNotes 와 상관없이
 // 제목은 보통 제목으로 남고(글자·id·번호·목차·각주), class 의 notes 만 경고와 함께 빠진다. 다른 class 는 남는다.
 func TestHeadingNotesClass(t *testing.T) {
 	src := "---\nnumber-sections: true\n---\n\n# 공개\n\n## 첫째 {.notes #first-id}\n\n### 둘째 {.x .notes}\n\n## 셋째[^n] {.notes}\n\n[^n]: 제목 각주\n"

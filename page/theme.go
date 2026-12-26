@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"unicode/utf8"
 
@@ -165,6 +166,9 @@ type Themes struct {
 	broken map[string]string
 	// Rev 는 불러올 때마다 오르는 번호다. 화면이 테마 CSS 를 다시 받을지 이것으로 안다.
 	Rev int64
+	// names 는 아는 ::: 컨테이너 이름이다(containerNames — 처음 부를 때 한 번 채운다).
+	names     []string
+	namesOnce sync.Once
 }
 
 // ThemeInfo 는 화면의 테마 고르기에 보일 것이다.

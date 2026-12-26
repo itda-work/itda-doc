@@ -67,8 +67,13 @@ func sameSet(t *testing.T, what string, doc, code []string) {
 // 뮤테이션 시험이 디스크의 옛 원문을 읽지 않게).
 func pkgFiles(t *testing.T) []*ast.File {
 	t.Helper()
+	return pkgFilesIn(t, token.NewFileSet())
+}
+
+// pkgFilesIn 은 pkgFiles 와 같되 자리를 fset 에 적는다.
+func pkgFilesIn(t *testing.T, fset *token.FileSet) []*ast.File {
+	t.Helper()
 	rep := overlayReplace(t)
-	fset := token.NewFileSet()
 	names, _ := filepath.Glob("*.go")
 	var out []*ast.File
 	for _, n := range names {

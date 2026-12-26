@@ -32,7 +32,7 @@ const usage = `itda-doc — Itda Doc 마크다운 문서를 그리고 검사한�
 
 쓰는 법:
   itda-doc render [-theme NAME] [-themes DIR] [-page] FILE   HTML 을 stdout 에(-page 면 표지·차례·테마 CSS 까지 든 단일 HTML)
-  itda-doc check [-themes DIR] FILE...                       경고를 "파일:줄: 코드 메시지" 로, 하나라도 있으면 종료 코드 1
+  itda-doc check [-themes DIR] FILE...                       경고를 "파일:줄: 코드 [심각도] 메시지" 로, 하나라도 있으면 종료 코드 1
   itda-doc syntax [TOPIC]                                    문법 안내 주제 목록, 또는 한 주제의 글(all 이면 모두)
   itda-doc themes [-themes DIR]                              내장·사용자 테마 목록(쓸 수 없는 테마는 까닭과 함께)
 `
@@ -185,7 +185,7 @@ func pageHTML(v page.View, base string, t *page.Theme) string {
 }
 
 func cmdCheck(args []string, stdout, stderr io.Writer) error {
-	fs := newFlags("check", "문서의 경고를 \"파일:줄: 코드 메시지\" 로 보인다(경고가 있으면 종료 코드 1)", stderr)
+	fs := newFlags("check", "문서의 경고를 \"파일:줄: 코드 [심각도] 메시지\" 로 보인다(심각도는 error·warning·info, 경고가 있으면 종료 코드 1)", stderr)
 	themesDir := fs.String("themes", "", "함께 읽을 사용자 테마 폴더")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -214,7 +214,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) error {
 		}
 		for _, w := range res.Warnings {
 			warned = true
-			fmt.Fprintf(stdout, "%s:%d: %s %s\n", p, w.Line, w.Code, w.Message)
+			fmt.Fprintf(stdout, "%s:%d: %s [%s] %s\n", p, w.Line, w.Code, w.Severity, w.Message)
 		}
 	}
 	if warned {
