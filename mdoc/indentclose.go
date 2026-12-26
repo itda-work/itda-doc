@@ -103,15 +103,11 @@ func (st *state) indentedClose(n *Container) bool {
 		}
 		return ast.WalkContinue, nil
 	})
-	name := n.Name
-	if name == "" {
-		name = "{…}"
-	}
 	until := "감싼 블록 끝까지"
 	if _, ok := n.Parent().(*ast.Document); ok {
 		until = "문서 끝까지"
 	}
-	msg := fmt.Sprintf("%d줄의 `:::` 가 4칸 이상 들여써져 닫는 줄로 읽히지 않음 — %d줄의 :::%s 가 %s 이어짐", line, st.lines.line(n.Pos()), name, until)
+	msg := fmt.Sprintf("%d줄의 `:::` 가 4칸 이상 들여써져 닫는 줄로 읽히지 않음 — %d줄의 :::%s 가 %s 이어짐", line, st.lines.line(n.Pos()), st.label(n), until)
 	if heads > 0 {
 		msg += fmt.Sprintf("(뒤 제목 %d개가 그 안에 들어감)", heads)
 	}

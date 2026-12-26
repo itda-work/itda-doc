@@ -1,4 +1,4 @@
-// 크게 보기 기본판(lightbox.js — itda-doc#174)을 실제 발표(present.js·ink.js·inkshape.js)와 함께 싣는 시험 — lightbox_test.go TestLightboxPresent 가
+// 크게 보기 기본판(lightbox.js — itda-markdown#174)을 실제 발표(present.js·ink.js·inkshape.js)와 함께 싣는 시험 — lightbox_test.go TestLightboxPresent 가
 // 발표 소스 폴더(presentSources — overlay 를 따른다)와 lightbox.js 경로를 넘긴다. 가짜 DOM 은 code_copy_present.cjs 의 것을 옮겼다.
 // 보는 것: 그림·표 누르기 → 열림(onState 의 lightbox 참), 열린 동안 누르기·탭 → 닫기만(넘기지 않는다, 뒤따르는 click 은 먹는다), 장 넘김 → 닫힘,
 // 가장자리 넘김 띠가 크게 보기보다 먼저, 손가락 탭(호환 mousedown)·레이저 탭(ink.js onUp → inkClick)이 마우스와 같은 대상 판정(zoomTarget),

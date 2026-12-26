@@ -1,4 +1,4 @@
-meta: {Present:true Title:수식 견본 — 재무 지표와 통계 Subtitle:$…$ 와 $$…$$ (설계 1.10) Author:[] Date:2026-10-13 Lang:ko TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme:classic Cover:false DocNo:수식-2026-01 Version: Classification: Organization:잇다워크 주식회사 ListStyle: Slides:<nil> Code:<nil> Extra:[]}
+meta: {Present:true Title:수식 견본 — 재무 지표와 통계 Subtitle:$…$ 와 $$…$$ (설계 1.10) Author:[] Date:2026-10-13 Lang:ko TOC:false TOCDepth:3 NumberSections:false PaperSize:a4 Theme:classic Cover:false DocNo:수식-2026-01 Version: Classification: Organization:잇다워크 주식회사 ListStyle: ImageMargin: ImagePadding: Slides:<nil> Code:<nil> Extra:[]}
 toc-placed: false
 toc: h1 #지표의-정의 [] 지표의 정의
   toc: h2 #근의-공식과-행렬 [] 근의 공식과 행렬

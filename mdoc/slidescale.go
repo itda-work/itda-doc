@@ -53,7 +53,7 @@ func clipValue(v string) string {
 
 // slideHeadingAttrs 는 제목 속성의 scale·.fit 을 검사한다(processHeadings 가 속성을 뗀 뒤 부른다). 틀린 scale 값은 경고하고
 // data 에서 뗀다. 슬라이드를 여는 제목이 아닌 곳의 scale·.fit 은 경고만 한다(값·class 는 그대로 나가고 화면이 무시한다).
-// 발표자 노트 안 제목은 슬라이드가 아니므로 같은 경고다.
+// 노트 안 제목은 슬라이드가 아니므로 같은 경고다.
 func (st *state) slideHeadingAttrs(doc ast.Node, hs []*ast.Heading) {
 	lvl := slideLevel(doc)
 	if st.meta.Slides != nil && st.meta.Slides.Level > 0 {

@@ -1,4 +1,4 @@
-// 제목 앞 머리표(.eyebrow — leadIns, itda-doc#92)의 쪽 나눔을 실제 paginate 로 돌린다(leadin_test.go). 머리표는 나누지 않고(atomic) 통째로
+// 제목 앞 머리표(.eyebrow — leadIns, itda-markdown#92)의 쪽 나눔을 실제 paginate 로 돌린다(leadin_test.go). 머리표는 나누지 않고(atomic) 통째로
 // 제목과 함께 다음 쪽으로 간다. 인자: pager.js 경로. 레이아웃 대역: 요소 높이는 data-h(없으면 자식 높이의 합), 쪽 본문은 위 끝 0 부터
 // 자식을 쌓고 높이는 H. 여백·글자 나눔은 흉내 내지 않는다 — 안쪽 블록은 자식 없는 div(나눌 수 없음)로 둔다. 실제 배치는 브라우저 PNG 로 본다.
 "use strict";

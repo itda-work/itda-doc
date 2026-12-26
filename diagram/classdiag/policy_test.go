@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/policytest"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/policytest"
 )
 
 // 정책 B(엔티티·공백)와 출력 관문의 종류별 시험 — 기대는 손으로 적은 표(policytest)이고 결과는 최종 SVG 를 XML 로 읽어 본다.

@@ -33,7 +33,7 @@ function node(tag, attrs = {}, kids = []) {
 let cases = 0;
 const ok = (c, msg) => { cases++; assert.ok(c, msg); };
 
-assert.deepStrictEqual(Array.from(I.POS), ['data-line', 'data-body-line', 'data-table-line', 'data-n'], '위치 속성 목록은 incr.js 한 곳');
+assert.deepStrictEqual(Array.from(I.POS), ['data-line', 'data-body-line', 'data-table-line', 'data-slot-line', 'data-n'], '위치 속성 목록은 incr.js 한 곳');
 
 // 서명: 위치가 통째로 밀린 묶음은 같은 서명, 묶음 안 줄 간격이 바뀌면 다른 서명, 내용이 바뀌면 다른 서명
 const grp = (l0, n0, gap = 2, text = '가') => [node('P', { 'data-line': l0, 'data-n': n0 }, [node('SPAN', { 'data-line': l0 })]),

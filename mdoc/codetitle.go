@@ -45,6 +45,9 @@ type codeInfo struct {
 	// dim 은 줄 흐리기 낱말 dim= 의 값(감싼 {} 를 벗긴 것 — 정규화 전), hasDim 은 낱말이 있었는지다(itda-hyve#1130 — codedim.go).
 	dim    string
 	hasDim bool
+	// marks 는 글자 강조 낱말 mark= 의 값들(적은 차례, 정리 전), hasMark 는 낱말이 있었는지다(itda-hyve#1173 — codemark.go).
+	marks   []string
+	hasMark bool
 }
 
 // guessLang 은 언어 낱말이 없을 때 짐작한 언어다 — src 파일 이름(itda-hyve#880)을 먼저, 못 하면 머리 띠 파일명으로(guessCodeLang).
@@ -66,17 +69,37 @@ func (ci codeInfo) guessLang() string {
 var titleRe = regexp.MustCompile(`(?:^|\s)title=(?:"([^"\n\r]*)"|'([^'\n\r]*)'|([^\s"']*))`)
 
 // titleWord 는 s 에서 title= 낱말의 값을 돌려준다(없으면 ""). 값이 빈 따옴표(title="")면 띠 없음과 같다.
+//
+// mark= 값 안의 title= 은 낱말이 아니다(titleMatches — itda-hyve#1173). mark= 가 없으면 첫 매치 그대로다(기존 출력 불변).
 func titleWord(s string) string {
-	m := titleRe.FindStringSubmatch(s)
-	if m == nil {
+	for _, m := range titleMatches(s) {
+		for k := 2; k+1 < len(m); k += 2 {
+			if m[k] >= 0 && m[k+1] > m[k] {
+				return s[m[k]:m[k+1]]
+			}
+		}
 		return ""
 	}
-	for _, v := range m[1:] {
-		if v != "" {
-			return v
-		}
-	}
 	return ""
+}
+
+// titleMatches 는 s 의 title= 매치들(FindAllStringSubmatchIndex 꼴 — 좌표는 s 그대로)이다. mark= 낱말 범위(codemark.go codeMarkRanges)를
+// 같은 길이의 NUL 로 가린 글에서 찾는다(itda-hyve#1173 리뷰 1회차 [1]) — 원문에서 찾은 뒤 버리면 mark 값 안에서 시작한 매치가 따옴표 짝을
+// mark 밖까지 먹어(mark='a title="x' title="a.txt") 뒤의 진짜 title= 을 다시 찾지 못한다. NUL 은 \s 도 따옴표도 아니라 가린 자리 앞뒤의
+// 낱말 경계는 원문과 같다. titleWord(첫 매치)와 줄 강조 보호 범위(codehl.go hlProtected — 모든 매치)가 이 같은 목록을 쓴다.
+// mark= 낱말 찾기는 다른 낱말의 따옴표 구간을 건너뛰므로 title 값 안의 mark 처럼 보이는 글자(title="a mark=b {1}")는 가리지 않는다.
+func titleMatches(s string) [][]int {
+	marks := codeMarkRanges(s)
+	if len(marks) > 0 {
+		b := []byte(s)
+		for _, r := range marks {
+			for i := r[0]; i < r[1]; i++ {
+				b[i] = 0
+			}
+		}
+		s = string(b)
+	}
+	return titleRe.FindAllStringSubmatchIndex(s, -1)
 }
 
 // sanitizeTitle 은 머리 띠 파일명에서 제어 문자를 지우고 maxCodeTitle 글자를 넘지 않게 자른다(글자 수).
@@ -103,6 +126,8 @@ func sanitizeTitle(s string) string {
 //   - nonumber 낱말(itda-hyve#1024 — hasCodeNoNumber)도 따로 찾는다. 첫 낱말이 정확히 nonumber 면 언어가 아니다(언어 없음).
 //   - fit 낱말(itda-hyve#1116 — slidescale.go)도 nonumber 와 같은 규칙이다(첫 낱말이 정확히 fit 이면 언어 없음).
 //   - dim= 낱말(itda-hyve#1130 — codedim.go codeDimWord)도 따로 찾는다. 첫 낱말이면 = 가 있어 언어가 없다.
+//   - mark= 낱말(itda-hyve#1173 — codemark.go codeMarkValues)도 따로 찾는다. 첫 낱말이면 = 가 있어 언어가 없다. 그 값 안의 title= 은
+//     파일명이 아니다(titleWord).
 //
 // 기존 출력 불변: 언어만 적힌 info string(`go`·`math`·`mermaid`)은 lang 이 그 첫 낱말 그대로다. {…} 가 없으면
 // 언어·파일명 결과는 줄 강조 이전과 같다.
@@ -125,6 +150,7 @@ func parseCodeInfo(info []byte) codeInfo {
 		}
 	}
 	ci.dim, ci.hasDim = codeDimWord(rest)
+	ci.marks, ci.hasMark = codeMarkValues(rest)
 	if v, _, found := srcWord(rest); found {
 		ci.src, ci.hasSrc = v, true
 		// 파일명을 적지 않은 src 블록은 src 의 마지막 이름을 머리 띠에 그린다 — 내려받기 단추가 그 띠에 붙는다(itda-hyve#880)

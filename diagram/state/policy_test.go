@@ -3,7 +3,7 @@ package state
 import (
 	"testing"
 
-	"github.com/itda-work/itda-doc/diagram/policytest"
+	"github.com/itda-work/itda-markdown/diagram/policytest"
 )
 
 // TestCaptionPolicy 는 state 캡션도 다섯 종류와 같은 diagram.Caption 경로인지 CaptionLiteral 의 사례로 본다(2026-10-31 사용자 결정

@@ -23,7 +23,7 @@ package classdiag
 import (
 	"fmt"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 상한. 넘으면 그리지 않고 *Error 다(원문 + 경고). 원문·라벨 상한은 공통(diagram)이고 배치 점 수는 공통 배치의

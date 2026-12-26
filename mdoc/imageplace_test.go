@@ -220,7 +220,7 @@ func TestSlideBackgroundAndRow(t *testing.T) {
 	}
 }
 
-// 링크 단 그림 한 줄(itda-doc#97): 그림 하나만 감싼 링크 하나뿐인 문단에만 class img-link 가 붙는다(base.css 가 그 그림에 그림 테두리를 두른다).
+// 링크 단 그림 한 줄(itda-markdown#97): 그림 하나만 감싼 링크 하나뿐인 문단에만 class img-link 가 붙는다(base.css 가 그 그림에 그림 테두리를 두른다).
 // 문단은 문단 그대로다(figure 가 아니다) — 글이 섞이거나 그림이 둘이거나 링크 안에 글이 있으면 붙지 않는다. 막은 링크도 문단의 class 는 남는다.
 func TestImgLinkClass(t *testing.T) {
 	cases := []struct {

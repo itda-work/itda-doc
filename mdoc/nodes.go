@@ -1,6 +1,10 @@
 package mdoc
 
-import "github.com/yuin/goldmark/ast"
+import (
+	"slices"
+
+	"github.com/yuin/goldmark/ast"
+)
 
 // 이 패키지가 더하는 AST 노드. 모두 렌더러(render.go)가 그린다.
 
@@ -14,8 +18,13 @@ type Container struct {
 	closed bool
 	// closeNext 는 넘긴 닫는 줄을 표시로 받아(container.go Open) 다음 줄에서 닫힌다는 것이다.
 	closeNext bool
-	// endLine 은 닫는 줄의 원문 줄(1부터)이다. 닫는 줄로 닫히지 않았으면 0 — 블록 범위 읽기(TopBlockAt)만 쓴다.
+	// endLine 은 닫는 줄의 원문 줄(1부터)이다. 닫는 줄로 닫히지 않았으면 0 — 블록 범위 읽기(TopBlockAt)와 발표자 노트의 안쪽 줄(speaker.go)이 쓴다.
 	endLine int
+	// speaker 는 발표자 노트(:::speaker·{.speaker})인지다. 여는 줄에서 정하고(container.go Open), 노트 정리(transform.go notes)가 이름을
+	// notes 로 바꾼 뒤에도 남는다. innerEnd·cuts 는 발표자 노트만 채운다 — 안쪽 끝 줄과 Continue 가 받은 줄마다의 자리(speaker.go).
+	speaker  bool
+	innerEnd int
+	cuts     []lineCut
 }
 
 var KindContainer = ast.NewNodeKind("Container")
@@ -28,6 +37,22 @@ func (n *Container) classes() []string {
 		cs = append(cs, n.Name)
 	}
 	return append(cs, n.Attrs.Classes...)
+}
+
+// isNote 는 노트인지다 — 슬라이드 노트(class notes)와 발표자 노트(class speaker). 노트 판정은 모두 이 함수로 한다(transform.go notes·
+// headings.go inNotes·todos.go·refscope.go nearestNotes·notes_at.go). 둘이 겹치면 발표자 노트다(speaker 칸).
+func (n *Container) isNote() bool { return n.speaker || slices.Contains(n.classes(), "notes") }
+
+// label 은 컨테이너 n 을 경고 문구에 쓰는 이름이다. 발표자 노트의 여는 줄에 적은 다른 이름과, 노트의 이름을 잘못 적은 것(:::speaker첫말 — missedSpeaker)은
+// 옮기지 않는다.
+func (st *state) label(n *Container) string {
+	switch {
+	case n.speaker:
+		return "speaker"
+	case n.Name == "", st.missedSpeaker(n):
+		return "{…}"
+	}
+	return n.Name
 }
 
 func (n *Container) Kind() ast.NodeKind { return KindContainer }
@@ -49,7 +74,7 @@ func (n *Alert) Dump(src []byte, level int) {
 	ast.DumpHelper(n, src, level, map[string]string{"Type": n.AlertType}, nil)
 }
 
-// AlertHeading 은 알림 표시와 같은 줄에 적은 제목이다(> [!NOTE] 제목 — itda-doc#169). Alert 의 첫 자식이고, 자식은 그 줄의
+// AlertHeading 은 알림 표시와 같은 줄에 적은 제목이다(> [!NOTE] 제목 — itda-markdown#169). Alert 의 첫 자식이고, 자식은 그 줄의
 // 인라인이다(서식이 산다). 제목이 없는 알림에는 이 노드가 없다. 종류 이름(참고·팁 …)은 여기 들지 않는다 — 렌더가 붙인다.
 type AlertHeading struct{ ast.BaseBlock }
 
@@ -101,7 +126,7 @@ var KindTOCNav = ast.NewNodeKind("TOCNav")
 func (n *TOCNav) Kind() ast.NodeKind         { return KindTOCNav }
 func (n *TOCNav) Dump(src []byte, level int) { ast.DumpHelper(n, src, level, nil, nil) }
 
-// TodosNav 는 빈 :::todos 자리다(itda-doc#74, todos.go). 그릴 때 남은 할 일 모음을 채운다.
+// TodosNav 는 빈 :::todos 자리다(itda-markdown#74, todos.go). 그릴 때 남은 할 일 모음을 채운다.
 type TodosNav struct{ ast.BaseBlock }
 
 var KindTodosNav = ast.NewNodeKind("TodosNav")

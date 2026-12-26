@@ -65,7 +65,6 @@
     "--alert-question": "#111111",
     "--alert-bg-alpha": "0%",
     "--slide-title-color": "var(--ink)",
-    "--tile-radius": "0",
     "--kpi-up": "var(--ink)",
     "--kpi-down": "var(--ink)",
     "--chart-1": "#111111",

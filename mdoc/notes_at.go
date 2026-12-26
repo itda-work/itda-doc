@@ -1,13 +1,12 @@
 package mdoc
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
 )
 
-// Notes 는 발표자 노트 컨테이너 하나의 원문 자리다(줄은 1부터, frontmatter 를 포함한 원문 줄 번호 — TableAt 과 같다).
+// Notes 는 노트 컨테이너(슬라이드 노트 :::notes·발표자 노트 :::speaker) 하나의 원문 자리다(줄은 1부터, frontmatter 를 포함한 원문 줄 번호 — TableAt 과 같다).
 // InnerStart > InnerEnd 면 안쪽에 줄이 없다(여는 줄 바로 다음이 닫는 줄 — InnerStart 는 닫는 줄, InnerEnd 는 여는 줄이다).
 type Notes struct {
 	Open       int    `json:"open"`        // 여는 ::: 줄
@@ -17,8 +16,7 @@ type Notes struct {
 	Inner      string `json:"inner"`       // 안쪽 원문(줄 끝 \n 으로 이어 붙이고 마지막 \n 은 뺀다). 인용·목록 안이면 그 표시까지 원문 그대로다
 }
 
-// NotesAt 은 line 줄이 든 발표자 노트 컨테이너를 찾는다(itda-hyve#763). 판정은 렌더가 class="notes" 를 내는 것과 같은 classes() 이고
-// (transform.go notes), 렌더와 같은 파서·같은 깊이 상한을 쓴다(TableAt 꼴 — 상한을 넘으면 거짓). 노트 안 노트면 가장 안쪽을 고른다.
+// NotesAt 은 line 줄이 든 노트 컨테이너를 찾는다(itda-hyve#763). 판정은 렌더와 같은 isNote 이고(nodes.go), 렌더와 같은 파서·같은 깊이 상한을 쓴다(TableAt 꼴 — 상한을 넘으면 거짓). 노트 안 노트면 가장 안쪽을 고른다.
 // 닫는 줄이 없는 노트는 바꿔 넣을 줄 범위가 정해지지 않으므로 거짓이다 — 그 안의 줄이면 바깥 노트로 올라가지도 않는다.
 func NotesAt(src []byte, line int) (Notes, bool) {
 	src = normalize(src)
@@ -31,7 +29,7 @@ func NotesAt(src []byte, line int) (Notes, bool) {
 	var found *Container
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		c, ok := n.(*Container)
-		if !entering || !ok || !slices.Contains(c.classes(), "notes") {
+		if !entering || !ok || !c.isNote() {
 			return ast.WalkContinue, nil
 		}
 		if st.containsLine(c, line) {

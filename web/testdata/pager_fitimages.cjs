@@ -1,4 +1,4 @@
-// pager.js 의 containSize·fitImages(itda-doc#97)를 최소 DOM 대역으로 돌린다(pager_test.go). 인자: pager.js 경로.
+// pager.js 의 containSize·fitImages(itda-markdown#97)를 최소 DOM 대역으로 돌린다(pager_test.go). 인자: pager.js 경로.
 // sizeRow(가로 배치)도 그 부분을 떼어 같이 본다. 대역의 첫 CSS 상자는 아래 img() 주석대로 브라우저를 흉내 낸다(테두리만큼 부모를 넘는 content-box).
 // 실제 레이아웃(브라우저의 flex·object-fit)은 selftest·화면 판정이 본다.
 "use strict";
@@ -203,6 +203,64 @@ for (const bd of [0, 1, 6]) {
   const H = ctx.sizeRow(rowP(506.671875, imgs, 0), 300);
   ok("sizeRow 테두리 없음: 예전 값", H === Math.floor((506.671875 - 18.6667) / 6.4), H);
 }
+// 가로 배치 그림의 여백(itda-markdown#180 — img 의 margin, base.css p.fit-row img): 여백까지 넣은 바깥 줄이 문단 폭 안이고, 가장 큰 세로 몫
+// (테두리·안쪽 여백·위아래 margin) + 캡션 줄이 높이 h 안이다 — 여백을 빼지 않으면 margin-x=24pt 가 줄을 넘친다.
+function rowImgM(nw, nh, bd, pad, bb, [mt, mr, mb, ml]) {
+  const im = rowImg(nw, nh, bd, pad, bb);
+  Object.assign(im.cs, { marginTop: mt + "px", marginRight: mr + "px", marginBottom: mb + "px", marginLeft: ml + "px" });
+  im.mx = mr + ml; im.my = mt + mb;
+  return im;
+}
+for (const [mnm, marg] of [["margin-x=24pt", [0, 32, 0, 32]], ["margin-y=40pt", [53.33, 0, 53.33, 0]], ["margin 축약 4값", [8, 16, 24, 40]]]) {
+  for (const [bb, pad] of [[false, 0], [true, 10.67]]) {
+    for (const capH of [0, 20]) {
+      for (const [nm, specs] of [["가로 긴 둘", [WIDE, WIDE]], ["세로 긴 셋", [TALL, TALL, TALL]]]) {
+        const imgs = specs.map(([w, hh]) => rowImgM(w, hh, 1, pad, bb, marg));
+        const W = 506.671875, h = 300;
+        ctx.sizeRow(rowP(W, imgs, capH), h);
+        const name = "sizeRow 여백 " + mnm + " " + nm + (pad ? " padding" : "") + (capH ? " 캡션" : "");
+        const total = imgs.reduce((a, im) => a + rowOuterW(im) + im.mx, 0) + 18.6667 * (imgs.length - 1);
+        ok(name + ": 여백까지 바깥 줄이 문단 폭 안", total <= W + 1e-6, [total, W]);
+        const capRow = capH ? capH + 5.33333 : 0;
+        ok(name + ": 여백까지 바깥 높이 + 캡션 줄이 h 안", Math.max(...imgs.map(im => rowOuterH(im) + im.my)) + capRow <= h + 1e-6, [imgs.map(rowOuterH), capRow, h]);
+      }
+    }
+  }
+}
+
+// .fit 그림 상자(placeFit — 맨 위 블록의 figure.fig-fit): figure 의 위아래 margin(그림 여백 --fig-mt·--fig-mb 가 계산 스타일로 들어온다)을
+// 놓이는 자리에서 빼고 그림 상자 높이를 고른다 — 상자 + 위아래 여백이 본문 아래를 넘지 않는다(itda-markdown#180: margin-y=40pt 가 넘치면 안 된다).
+{
+  const a = src.indexOf("  function placeFit("), z = src.indexOf("  // rowImages 는");
+  if (a < 0 || z < a) { console.log("FAIL pager.js 에서 placeFit 부분을 찾지 못함"); process.exit(1); }
+  vm.runInContext(src.slice(a, z), ctx);
+}
+function fitFig(mt, mb) {
+  const cls = new Set();
+  return {
+    tagName: "FIGURE", style: {}, previousElementSibling: null, cs: { marginTop: mt + "px", marginBottom: mb + "px" },
+    classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) },
+  };
+}
+for (const [mnm, mt, mb] of [["기본 6pt", 8, 8], ["margin-y=40pt", 53.33, 53.33], ["margin-top=8pt margin-bottom=60pt", 10.67, 80], ["margin=0", 0, 0]]) {
+  for (const reserveH of [0, 120]) {
+    const BH = 560, BB = 640; // 본문 높이·아래 끝(화면 px)
+    const fig = fitFig(mt, mb);
+    const kids = [];
+    ctx.bodyHeight = BH; ctx.bodyBottom = BB;
+    ctx.body = { appendChild: n => kids.push(n), removeChild: n => kids.splice(kids.indexOf(n), 1) };
+    ctx.deepBottom = () => BB - BH;
+    ctx.fits = () => (BB - BH) + mt + (parseFloat(fig.style.height) || 0) + mb <= BB + 0.5;
+    const queue = reserveH ? [{ classList: { contains: () => false }, cs: { marginTop: "0px", marginBottom: "0px" }, getBoundingClientRect: () => ({ height: reserveH }) }] : [];
+    const placed = ctx.placeFit(fig, queue, true);
+    const hh = parseFloat(fig.style.height);
+    const name = "placeFit " + mnm + (reserveH ? " 뒤 블록 " + reserveH : "");
+    ok(name + ": 놓임", placed === true, placed);
+    ok(name + ": 상자 + 위아래 여백이 본문 안", mt + hh + mb + (reserveH && hh + mt + mb + reserveH <= BH ? reserveH : 0) <= BH + 0.5, [mt, hh, mb, reserveH, BH]);
+    ok(name + ": 남은 자리를 거의 다 씀(1px 내림 안)", mt + hh + mb >= BH - (reserveH && BH - mt - mb - reserveH >= BH * 0.3 ? reserveH : 0) - 1, [mt, hh, mb, reserveH]);
+  }
+}
+
 // 고르는 그림: 쪽의 패널(직접 자식 — 본문 안 사용자 :::slide-panel 은 아니다, cover 는 뺀다)과 본문의 .fit 그림
 ok("선택자", lastSel === ":scope > .slide-panel img:not(.img-fill), .page-body img.img-fit", lastSel);
 

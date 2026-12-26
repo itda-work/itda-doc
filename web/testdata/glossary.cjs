@@ -1,4 +1,4 @@
-// 게시 강의 용어사전(glossary.js — itda-doc#135, itda-hyve#1084)의 맞춤 규칙·긋는 곳·팝업·여는 곳을 가짜 DOM 에서 확인한다.
+// 게시 강의 용어사전(glossary.js — itda-markdown#135, itda-hyve#1084)의 맞춤 규칙·긋는 곳·팝업·여는 곳을 가짜 DOM 에서 확인한다.
 "use strict";
 const fs = require("fs");
 const vm = require("vm");

@@ -8,7 +8,7 @@ import (
 	"testing/fstest"
 )
 
-// files 는 테마의 theme.json·theme.css 만 담는다 — assets/ 는 넣지 않는다(itda-doc#48 대안 c). 웹 뷰어는 테마 CSS 를 blob: 문서로
+// files 는 테마의 theme.json·theme.css 만 담는다 — assets/ 는 넣지 않는다(itda-markdown#48 대안 c). 웹 뷰어는 테마 CSS 를 blob: 문서로
 // 걸어 /_theme/… 글꼴 주소가 풀리지 않으므로 넣어도 쓰지 못한다(itda-hyve docs/field-test/web-viewer-2026-11-05.md 실측).
 // 네이티브 묶음과 파일이 어긋나면 TestJSBundleHasNoFonts(themes_test.go)가 잡는다.
 //

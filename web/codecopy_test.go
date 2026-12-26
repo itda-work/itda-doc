@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// 기본 코드 복사 단추(codecopy.js — itda-doc#160)의 셸 명령 고르기·단추 달기·조각 잇기·누르기(click·Alt·길게 누르기)·클립보드 길·
+// 기본 코드 복사 단추(codecopy.js — itda-markdown#160)의 셸 명령 고르기·단추 달기·조각 잇기·누르기(click·Alt·길게 누르기)·클립보드 길·
 // 누름 전파 막기 사례 수(testdata/code_copy.cjs). 1회차 리뷰 수정분: 줄 번호 없는 중첩 pre 의 실제 splitPre 조각 잇기·빈 프롬프트·
 // 길게 누르기 뒤 새 탭·발표 중 상태 칸·검은 화면·판서 뒤 click·대체 복사의 포커스·선택 되돌리기.
 // 2회차: 쓰기 직전 자격 검사·잡아 둔 발표 root·같은 입력 같은 표지·거꾸로 고른 선택.
@@ -21,10 +21,10 @@ import (
 // 뗀 뒤 0.8초 넘은 click, false·Promise false·throw·reject·undefined 실패, Promise true, 풀기·함수 아님), 쓰기 없음의 눌림 확정 모양·취소,
 // 실패 까닭(코드 글) 24.
 // 단순화(2026-12-02 사용자 결정 — 2회차 리뷰 P2-4·P3): Promise 쓰기의 호출 차례·최신 요청만 알림 2, 같은 환경의 동결된 Error(throw·reject) 2 — 4.
-// 터미널에 입력(setDraft — itda-doc#168, 1차 이름 「터미널 초안에 담기」): 없음·명령 블록에만·단추 꼴·복사 단추 하나·code 글자·멱등·새 arm·풀기·함수 아님,
+// 터미널에 입력(setDraft — itda-markdown#168, 1차 이름 「터미널 초안에 담기」): 없음·명령 블록에만·단추 꼴·복사 단추 하나·code 글자·멱등·새 arm·풀기·함수 아님,
 // 넘긴 글(명령·copyPlan 과 같음·이음과 여러 명령·Alt·길게 누르기)·알림·아이콘, 결과 8 가지, 연타·늦은 실패·늦은 성공 3, 복사와 따로 1,
 // 누름 2, 발표 중·#present 안·발표 뒤 3, 쪽 나눔·노트 조각 3 — 36.
-// 2차(itda-doc#168 — 사용자 결정 2026-12-03, 프롬프트 없는 한 줄 셸 블록): 한 줄·아님 표 22, oneLine 1, $ 블록 그대로 1, 조각 2 — 26.
+// 2차(itda-markdown#168 — 사용자 결정 2026-12-03, 프롬프트 없는 한 줄 셸 블록): 한 줄·아님 표 22, oneLine 1, $ 블록 그대로 1, 조각 2 — 26.
 // 3차(사용자 결정 2026-12-03 — 앱 확인 대화상자, 답 값 true·"cancel"·그 밖): cancel·Promise cancel 2, 비슷한 글은 실패 3,
 // 취소가 앞 × 를 거둠·남은 타이머 2, 취소와 최신만 알림 2 — 9.
 // 5차(사용자 결정 2026-12-03 — 발표 중에도 단추): 「#present 안에 달지 않음」 1 을 빼고, 덱·노트에 닮 1, 덱 넘김·상태 칸 1, 노트 1, 실패 상태 칸 1,
@@ -39,7 +39,7 @@ const codeCopyCases = 273
 // (호환 사건이 단추 밖 — 길게 × 세 도구·탭·노트·앱 쓰기·앱 링크, 반대 방향 click 만 단추) 8, 받아들임 P1-2(문턱 뒤 움직임·리모컨 다음·노트 접기) 3,
 // 2회차 P1 둘째 손가락 2, 주 포인터 하나(다른 종류 주 포인터·둘째 손가락 시작·button 2·떼기 놓친 같은 id) 4, P2-1 키보드 활성화 2,
 // P2-2 남은 펜 누르기 깃발 2, P2-3 문턱 전 자격 상실(공개 단계·청중 화면과 대조·쓰기 없음의 눌림 모양) 5, 창 blur 1 — 27.
-// 터미널에 입력(itda-doc#168 — 5차, 사용자 결정 2026-12-03: 발표 덱·노트에도 단다): 덱 사본·노트에 있음·가려진 원문 안 넘김 2,
+// 터미널에 입력(itda-markdown#168 — 5차, 사용자 결정 2026-12-03: 발표 덱·노트에도 단다): 덱 사본·노트에 있음·가려진 원문 안 넘김 2,
 // 가장자리 띠 안 탭(손가락·펜·레이저·펜만 판서 — 한 번·체크·상태 칸·넘김 없음) 4, 지난 장·새 장·다시 만든 노트·열린 노트·접은 노트·실패 상태 칸·
 // 검은 화면 덱·검은 화면 위 노트·풀기 9, 청중 화면 2 — 17.
 const codeCopyPresentCases = 83
@@ -47,8 +47,8 @@ const codeCopyPresentCases = 83
 func TestCodeCopy(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -89,8 +89,8 @@ func TestCodeCopy(t *testing.T) {
 func TestCodeCopyPresent(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -173,7 +173,7 @@ func TestCodeCopyWiring(t *testing.T) {
 	if !strings.Contains(readText(t, "ink.js"), ".itda-codecopy") {
 		t.Error("ink.js BLOCKED 에 .itda-codecopy 가 없다")
 	}
-	// 터미널에 입력 단추(itda-doc#168): 모양·인쇄 숨김·썸네일·축소본 숨김·발표 노트 칸 색, 판서·넘김·확대 제외.
+	// 터미널에 입력 단추(itda-markdown#168): 모양·인쇄 숨김·썸네일·축소본 숨김·발표 노트 칸 색, 판서·넘김·확대 제외.
 	// 5차(사용자 결정 2026-12-03): 발표 덱·노트에도 단다 — 발표·발표 중 숨김과 덱 복제에서 떼기는 없다(청중·검은 화면은 present.css)
 	for _, want := range []string{
 		"button.itda-codedraft { position: absolute; top: 2px; right: 44px;",

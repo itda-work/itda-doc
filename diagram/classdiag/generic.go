@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 제네릭 ~T~ (itda-hyve#409 ④-3 후속). 원본(mermaid@12.2.0)의 두 자리를 옮긴다.

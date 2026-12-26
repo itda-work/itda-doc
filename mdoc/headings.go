@@ -2,7 +2,6 @@ package mdoc
 
 import (
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -30,7 +29,7 @@ type headingInfo struct {
 	text     string
 	unnumber bool
 	unlisted bool
-	inNotes  bool // 발표자 노트(:::notes) 안 — 목차·번호·기준 단계에서 빠진다(inNotes)
+	inNotes  bool // 노트(:::notes·:::speaker) 안 — 목차·번호·기준 단계에서 빠진다(inNotes)
 	explicit bool // 직접 적은 {#id}
 }
 
@@ -43,7 +42,7 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 	// 컨테이너가 비키면서 같은 id 가 되지 않게. 할 일 id 와 상관없는 제목 id 는 예전처럼 컨테이너 id 를 보지 않는다.
 	ctr := st.containerIDs(doc)
 	used := map[string]bool{}
-	for id := range st.todoIDs {
+	for id := range st.reserved {
 		used[id] = true
 	}
 	infos := make([]*headingInfo, len(hs))
@@ -61,7 +60,7 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 			info.data = a.Data
 			info.unnumber = a.Unnumbered
 			info.unlisted = a.has("unlisted")
-			if a.ID != "" && st.todoIDs[a.ID] {
+			if a.ID != "" && st.reserved[a.ID] {
 				info.id, info.explicit = a.ID, true
 				yield = append(yield, info)
 				yieldLine[info] = line
@@ -81,7 +80,7 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 	// 2) 나머지는 GitHub 규칙으로 id 를 만든다. 겹치면 -1, -2.
 	// next 는 base 마다 다음에 볼 번호다 — 그보다 작은 번호는 이미 쓰였고 쓰인 id 는 계속 쓰인 채라 다시 보지 않는다
 	// (같은 제목 n 개가 n² 번 찾지 않게).
-	// 본문 제목을 모두 매긴 뒤 노트 안 제목을 매긴다(itda-doc#20) — DropNotes 는 노트를 먼저 빼므로, 본문 제목이 먼저 받아야
+	// 본문 제목을 모두 매긴 뒤 노트 안 제목을 매긴다(itda-markdown#20) — DropNotes 는 노트를 먼저 빼므로, 본문 제목이 먼저 받아야
 	// 노트를 내든 빼든 본문 제목의 자동 id 가 같다. 같은 글자면 노트 안 제목이 -N 을 받는다.
 	order := make([]*headingInfo, 0, len(infos))
 	for _, notes := range []bool{false, true} {
@@ -103,7 +102,7 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 		id := base
 		if used[id] {
 			also := map[string]bool(nil)
-			if st.todoIDs[base] {
+			if st.reserved[base] {
 				also = ctr
 			}
 			n := max(next[base], 1)
@@ -129,7 +128,7 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 
 	// 3) 번호와 목차는 문서에서 가장 높은 제목 단계를 1로 센다.
 	// h1 없이 ## 부터 쓴 문서가 "0.1" 이 되지 않게 하려는 것이다(Pandoc 은 0.1 을 낸다).
-	// 발표자 노트 안 제목은 DropNotes 와 상관없이 기준 단계·번호·목차 모두에서 뺀다(itda-doc#15) — 노트를 빼든 내든 목차의
+	// 노트 안 제목은 DropNotes 와 상관없이 기준 단계·번호·목차 모두에서 뺀다(itda-markdown#15) — 노트를 빼든 내든 목차의
 	// 글자·번호·구조·id 가 같다(id 는 위 2) 에서 본문 먼저 받았다 — 노트 안에 직접 적은 {#id} 는 예외로 본문 자동 id 를 비키게 한다).
 	// 노트 안 제목도 id 는 받는다(노트 칸에 그려지고 본문 제목과 겹치지 않아야 한다).
 	top := 7
@@ -168,11 +167,11 @@ func (st *state) processHeadings(hs []*ast.Heading, doc ast.Node) {
 	st.toc = buildTree(flat)
 }
 
-// inNotes 는 제목의 조상 중 발표자 노트 컨테이너가 있는지다 — 노트 안 인용·목록·다른 컨테이너 속 제목도 노트 안이다.
-// 판정은 transform.go notes 와 같은 classes() 의 notes 다(notes 가 먼저 돌아 이름을 notes 로 정리해 둔 뒤다).
+// inNotes 는 제목의 조상 중 노트 컨테이너가 있는지다 — 노트 안 인용·목록·다른 컨테이너 속 제목도 노트 안이다.
+// 판정은 transform.go notes 와 같은 isNote 다(nodes.go).
 func inNotes(h ast.Node) bool {
 	for p := h.Parent(); p != nil; p = p.Parent() {
-		if c, ok := p.(*Container); ok && slices.Contains(c.classes(), "notes") {
+		if c, ok := p.(*Container); ok && c.isNote() {
 			return true
 		}
 	}
@@ -201,16 +200,22 @@ func buildTree(flat []TOCItem) []TOCItem {
 	return out
 }
 
-// dropHeadingNotes 는 제목 class 에서 notes 를 경고와 함께 버린다(itda-hyve#344). 발표자 노트는 :::notes 컨테이너만이라(transform.go
-// notes) 제목이 화면(slides.js 의 .notes 선택자)에서 노트로 분류되지 않게, DropNotes 와 상관없이 늘 뺀다.
+// dropHeadingNotes 는 제목 class 에서 notes·speaker 를 버린다(itda-hyve#344·itda-docs#93). 노트는 ::: 컨테이너만이라(transform.go
+// notes) 제목이 화면(slides.js 의 .notes 선택자)에서 노트로 분류되지 않게, DropNotes 와 상관없이 늘 뺀다. .speaker 의 경고는 노트 밖이면
+// speaker-exposed 가 이미 냈다(speakerexposed.go exposedAttrs).
 func (st *state) dropHeadingNotes(classes []string, line int) []string {
 	out := classes[:0:0]
 	for _, c := range classes {
-		if c == "notes" {
-			st.warn(line, WarnBadAttribute, "제목의 .notes 는 쓰지 않습니다 — 발표자 노트는 :::notes 로 씁니다")
-			continue
+		switch {
+		case c == "notes":
+			st.warn(line, WarnBadAttribute, "제목의 .notes 는 쓰지 않습니다 — 슬라이드 노트는 :::notes 로 씁니다")
+		case strings.EqualFold(c, "speaker"):
+			if st.speakerPass {
+				st.warn(line, WarnBadAttribute, "제목의 .speaker 는 쓰지 않습니다")
+			}
+		default:
+			out = append(out, c)
 		}
-		out = append(out, c)
 	}
 	return out
 }

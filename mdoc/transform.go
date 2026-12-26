@@ -126,7 +126,7 @@ func (st *state) transform(doc *ast.Document) {
 	st.collectTodos(doc, todoIDs) // 알림 판정 뒤, 제목 id 앞 — 할 일 id 를 먼저 정해 제목 id 가 비킨다(todos.go)
 	st.processHeadings(headings, doc)
 	st.slideSplits(doc) // 제목·그림 판정 뒤 — 슬라이드 경계와 분할 그림이 정해졌다(itda-hyve#550)
-	st.boardPlace(doc)  // 제목 속성을 뗀 뒤 — 보드 타일의 at·span 을 검사한다(itda-work/itda-hyve#1038)
+	st.imageBoxes(doc)  // 그림·가로 배치·분할 판정 뒤 — 그림 여백이 놓일 자리가 정해졌다(itda-markdown#180, imagebox.go)
 	for _, l := range links {
 		st.link(l)
 	}
@@ -144,41 +144,77 @@ func (st *state) transform(doc *ast.Document) {
 			if line := st.tableLine(t); line > 0 {
 				t.SetAttributeString("data-table-line", []byte(strconv.Itoa(line)))
 			}
+			st.tableWords(t) // 짧은 낱말을 쪼개지 않을 표·칸 표시(tablewords.go) — 칸 글이 다 정해진 뒤
 			return ast.WalkSkipChildren, nil
 		}
 		return ast.WalkContinue, nil
 	})
 }
 
-// notes 는 발표자 노트 — 이름이나 클래스가 notes 인 컨테이너(render.go container 가 붙이는 class 와 같은 classes() 로 판정한다) —
-// 를 DropNotes 와 상관없이 늘 이름 notes 하나로 두고 다른 속성(class·id·data-*·너비)은 경고와 함께 버린다(itda-hyve#344 2단계 리뷰 5회차 —
-// {.notes .page-break} 가 호스트에서는 쪽 나눔, 공유에서는 노트라 묶음이 갈렸다). 노트는 노트일 뿐 쪽 나눔 같은 구조 표지를 겸하지
-// 않으므로, 렌더 결과의 노트 자리는 늘 `<div class="notes" data-line="N">` 이다. DropNotes 면 자식도 모두 떼어 빈 자리로 남긴다 —
-// 태그·속성이 호스트와 바이트 단위로 같으므로 맨 위 블록의 차례·종류·class 가 같고 slideLevel·쪽 나눔·slides.js 묶음이 노트 공개와
-// 상관없이 같다(리뷰 4회차). 다른 변환 전에 부르므로 노트 안 제목·그림·차트·링크는 수집되지 않고, 노트의 .chart 같은 class 도 변환이
-// 보지 않는다. 제목의 .notes 는 노트가 아니라 processHeadings 가 경고와 함께 버리므로(headings.go dropHeadingNotes) 여기서 보지 않는다.
-// 노트 안의 노트도 같게 정리하고(호스트에 그려지므로), DropNotes 면 바깥의 자식이라 함께 빠진다 — 먼저 모은 뒤 고치므로 걷는 중에
-// 트리를 바꾸지 않는다. 경고는 DropNotes 와 상관없이 같다.
+// notes 는 노트 컨테이너(nodes.go isNote — 렌더가 붙이는 class 와 같은 classes() 로 판정한다)를 DropNotes 와 상관없이 늘 이름 notes 하나로
+// 두고 다른 속성(class·id·data-*·너비)은 경고와 함께 버린다(itda-hyve#344 2단계 리뷰 5회차 — {.notes .page-break} 가 호스트에서는 쪽 나눔,
+// 공유에서는 노트라 묶음이 갈렸다). 노트는 노트일 뿐 쪽 나눔 같은 구조 표지를 겸하지 않으므로, 렌더 결과의 노트 자리는 늘
+// `<div class="notes" data-line="N">` 이다. DropNotes 면 자식도 모두 떼어 빈 자리로 남긴다 — 태그·속성이 호스트와 바이트 단위로 같으므로
+// 맨 위 블록의 차례·종류·class 가 같고 slideLevel·쪽 나눔·slides.js 묶음이 노트 공개와 상관없이 같다(리뷰 4회차). 다른 변환 전에 부르므로
+// 뗀 노트 안 제목·그림·차트·링크는 수집되지 않고, 노트의 .chart 같은 class 도 변환이 보지 않는다. 제목의 .notes 는 노트가 아니라
+// processHeadings 가 경고와 함께 버리므로(headings.go dropHeadingNotes) 여기서 보지 않는다. 노트 안의 노트도 같게 정리하고(호스트에
+// 그려지므로), DropNotes 면 바깥의 자식이라 함께 빠진다 — 먼저 모은 뒤 고치므로 걷는 중에 트리를 바꾸지 않는다. 경고는 DropNotes 와
+// 상관없이 같다.
+//
+// 발표자 노트는 본문 렌더에서 이미 비어 있다 — 안쪽 줄을 지운 원문을 파싱했다(speaker.go maskSpeakers). 여기서는 자식을 한 번 더 떼고,
+// 목록·인용 안에 든 자리에도 data-line 을 단다(화면이 그 줄로 글을 찾는다 — slides.js noteLinesOf. 장에 넣을 때는 makeGroup 이 다른 속성으로
+// 옮긴다 — 보이지 않는 요소다). 발표자 노트의 글을 그리는
+// 렌더(speakerPass)에서는 떼지 않고, 그 안에 든 노트 컨테이너는 상자 없이 글만 남긴다 — 발표자 노트 안의 것은 모두 그 노트의 글이다.
 func (st *state) notes(doc ast.Node) {
 	var found []*Container
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if c, ok := n.(*Container); ok && entering && slices.Contains(c.classes(), "notes") {
+		if c, ok := n.(*Container); ok && entering && c.isNote() {
 			found = append(found, c)
 		}
 		return ast.WalkContinue, nil
 	})
+	if st.speakerPass {
+		for _, c := range found {
+			c.Name, c.Attrs, c.Width = "notes", attrs{}, ""
+			if inSpeaker(c.Parent()) {
+				unwrap(c)
+			}
+		}
+		return
+	}
+	dropped := false
 	for _, c := range found {
-		if !slices.Equal(c.classes(), []string{"notes"}) || c.Attrs.ID != "" || len(c.Attrs.Data) > 0 || c.Attrs.Unnumbered || c.Width != "" {
-			st.warn(st.lines.line(c.Pos()), WarnBadAttribute, "발표자 노트에는 다른 class·id·속성을 붙이지 않습니다 — 버림(쪽 나눔은 --- 로 따로 씁니다)")
+		line := st.lines.line(c.Pos())
+		name, what := "notes", "슬라이드 노트"
+		if c.speaker {
+			name, what = "speaker", "발표자 노트"
+		}
+		if !slices.Equal(c.classes(), []string{name}) || c.Attrs.ID != "" || len(c.Attrs.Data) > 0 || c.Attrs.Unnumbered || c.Width != "" {
+			st.warn(line, WarnBadAttribute, what+"에는 다른 class·id·속성을 붙이지 않습니다 — 버림(쪽 나눔은 --- 로 따로 씁니다)")
 		}
 		c.Name, c.Attrs, c.Width = "notes", attrs{}, ""
-		if st.opts.DropNotes {
+		if c.speaker {
 			c.RemoveChildren(c)
+			c.SetAttributeString("data-line", []byte(strconv.Itoa(line)))
+		} else if st.opts.DropNotes {
+			c.RemoveChildren(c)
+			dropped = true
 		}
 	}
-	if st.opts.DropNotes && len(found) > 0 {
+	if dropped {
 		pruneFootnotes(doc)
 	}
+}
+
+// unwrap 은 n 을 그 자식들로 바꾼다.
+func unwrap(n ast.Node) {
+	p := n.Parent()
+	for c := n.FirstChild(); c != nil; {
+		next := c.NextSibling()
+		p.InsertBefore(p, n, c)
+		c = next
+	}
+	p.RemoveChild(p, n)
 }
 
 // pruneFootnotes 는 노트를 뗀 뒤의 각주를 고친다. goldmark 은 파싱 때 각주 정의를 노트 안에 적었어도 문서 끝 목록(FootnoteList)으로
@@ -449,7 +485,7 @@ func hasChild[T ast.Node](n ast.Node) bool {
 var alertRe = regexp.MustCompile(`(?i)^\[!(note|tip|important|warning|caution|todo|question)\](?:[ \t]+(\S.*))?$`)
 
 // alert 는 첫 줄이 [!NOTE] 로 시작하는 인용을 알림으로 바꾼다. 표시는 지우고, 표시 뒤 같은 줄에 글이 있으면(빈칸으로 띄운다)
-// 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-doc#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
+// 그 줄의 인라인을 제목(AlertHeading)으로 옮긴다(itda-markdown#169). 표시에 글이 붙은 꼴([!NOTE]글·[!NOTE]-)은 인용 그대로다.
 // rawInline(인라인 HTML 거르기) 뒤에 부른다.
 func (st *state) alert(q *ast.Blockquote) {
 	p, ok := q.FirstChild().(*ast.Paragraph)
@@ -572,6 +608,12 @@ type imageInfo struct {
 	noAlt bool
 	// yt 는 목적지가 YouTube 동영상 주소인 그림이다(youtube.go) — 대표 그림 + 링크 블록으로 낸다. 링크 안의 그림은 아니다(사용자 링크가 이긴다).
 	yt *ytVideo
+	// 그림 여백(itda-markdown#180, imagebox.go): 처음엔 이미지 속성의 변, imageBoxes 뒤에는 문서 값과 합친 변이다. boxAt 은 변수를 다는
+	// 자리(boxAtFigure·boxAtRow) — "" 이면 여백을 내지 않는다.
+	margin, padding boxSides
+	boxAt           string
+	// slot 은 슬라이드의 분할 패널·배경 자리를 가진 그림이다(slideSplits 가 맨 위 블록에 data-slide-panel·data-slide-bg 를 단 것).
+	slot bool
 }
 
 // imagePlaceClasses 는 이미지 속성으로 받는 배치 클래스다(itda-hyve#550, .full 은 itda-hyve#569). 그 밖의 클래스·id 는 경고하고 버린다.
@@ -701,6 +743,8 @@ func (st *state) image(img *ast.Image) {
 		}
 	}
 	st.imagePlace(line, info, a)
+	info.margin = st.imageBoxAttrs(line, a, "margin")
+	info.padding = st.imageBoxAttrs(line, a, "padding")
 	if p, ok := a.get("poster"); ok && info.yt != nil {
 		if classifyImage(p) == urlOK {
 			info.yt.poster = p
@@ -710,17 +754,17 @@ func (st *state) image(img *ast.Image) {
 	}
 	unknown := a.ID != "" || a.Unnumbered
 	for _, c := range a.Classes {
-		if !imagePlaceClasses[c] {
+		if !imagePlaceClasses[c] && (st.speakerPass || !strings.EqualFold(c, "speaker")) { // 노트 밖의 .speaker 는 speaker-exposed 가 알렸다(speakerexposed.go)
 			unknown = true
 		}
 	}
 	for _, kv := range a.Data {
-		if kv[0] != "width" && kv[0] != "split" && (kv[0] != "poster" || info.yt == nil) {
+		if kv[0] != "width" && kv[0] != "split" && !isBoxKey(kv[0]) && (kv[0] != "poster" || info.yt == nil) {
 			unknown = true
 		}
 	}
 	if unknown {
-		st.warn(line, WarnBadAttribute, "이미지 속성은 width·split(YouTube 그림은 poster 도)과 클래스 .fit·.fill·.left·.right·.full 만 받아 나머지는 버림")
+		st.warn(line, WarnBadAttribute, "이미지 속성은 width·split·margin·padding(-x·-y·-top·-right·-bottom·-left 포함, YouTube 그림은 poster 도)과 클래스 .fit·.fill·.left·.right·.full 만 받아 나머지는 버림")
 	}
 	cutFront(img.Parent(), t, start+end+1)
 }
@@ -860,6 +904,7 @@ func (st *state) slideSplits(doc ast.Node) {
 				toFit(img, "분할 그림과 배경 그림은 합쳐 슬라이드당 하나 — 먼저 적은 쪽을 쓰고 이 그림은 .fit 으로 둠")
 			default:
 				c.SetAttributeString(attr, []byte("1"))
+				st.images[img].slot = true
 				seen = kind
 			}
 		}
@@ -1070,7 +1115,7 @@ func (st *state) figure(p *ast.Paragraph) *Figure {
 	return f
 }
 
-// imgLink 는 그림 하나만 감싼 링크 하나뿐인 문단(링크 단 그림 한 줄 — [![](a.png)](url))에 class img-link 를 단다(itda-doc#97).
+// imgLink 는 그림 하나만 감싼 링크 하나뿐인 문단(링크 단 그림 한 줄 — [![](a.png)](url))에 class img-link 를 단다(itda-markdown#97).
 // 판정은 분할 패널 후보(slotImage)의 문단 꼴과 같다 — 빈 글자는 세지 않는다. 문단(노드 종류)은 그대로 두고 HTML 출력의 class 만 더한다:
 // base.css 가 이 문단의 그림에 그림 테두리(--img-border)를 두른다(figure 와 같은 대접 — 문장 속 그림이 아니다). 사용자가 쓰는 어휘가 아니다.
 func (st *state) imgLink(p *ast.Paragraph) {

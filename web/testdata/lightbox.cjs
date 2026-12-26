@@ -1,5 +1,5 @@
-// 크게 보기 부품(lightbox.js — itda-doc#174) 단독 시험. Go 시험(lightbox_test.go TestLightbox)이 lightbox.js 경로를 넘긴다(overlay 를 따른다).
-// 1부는 원본(데스크톱 itda-hyve testdata/lightbox_caption.cjs — itda-doc#121 캡션) 24 사례를 그대로 옮긴 것이고, 2부는 이 모듈에서 더한
+// 크게 보기 부품(lightbox.js — itda-markdown#174) 단독 시험. Go 시험(lightbox_test.go TestLightbox)이 lightbox.js 경로를 넘긴다(overlay 를 따른다).
+// 1부는 원본(데스크톱 itda-hyve testdata/lightbox_caption.cjs — itda-markdown#121 캡션) 24 사례를 그대로 옮긴 것이고, 2부는 이 모듈에서 더한
 // 크기 규칙(창 90%·표 3배 상한·쪽 배율)·닫힘·다시 맞춤·표 번호·껍데기·SVG·스크롤 막대 사례다.
 // 문서 요소는 작은 흉내다 — 무엇을 만들고 어떤 크기를 거는지만 본다. 실제 모양(창 틀 CSS .lb·.lb-*)은 브라우저로 본다.
 "use strict";
@@ -154,7 +154,7 @@ capModel = true;
 }
 capModel = false;
 
-// ==== 2부: 크기 규칙·닫힘·표·SVG(itda-doc#174 에서 더함). 선택자는 tag·.class 와 쉼표 목록만 아는 조금 더 큰 흉내다.
+// ==== 2부: 크기 규칙·닫힘·표·SVG(itda-markdown#174 에서 더함). 선택자는 tag·.class 와 쉼표 목록만 아는 조금 더 큰 흉내다.
 class N {
   constructor(tag, cls, kids) {
     this.tagName = tag.toUpperCase();

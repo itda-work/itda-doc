@@ -371,9 +371,9 @@ func tocIDs(items []TOCItem) string {
 	return strings.Join(parts, ", ")
 }
 
-// TestNotesHeadingsOutOfTOC 는 발표자 노트 안 제목이 DropNotes 와 상관없이 목차·절 번호·기준 단계에서 빠지는지다(itda-doc#15,
+// TestNotesHeadingsOutOfTOC 는 슬라이드 노트 안 제목이 DropNotes 와 상관없이 목차·절 번호·기준 단계에서 빠지는지다(itda-markdown#15,
 // headings.go inNotes). 노트 안 제목은 id 를 받되 본문 제목과 겹치지 않고, 제목의 {.notes}(노트 아님)는 목차에 남는다.
-// 본문 제목이 자동 id 를 먼저 받아 목차 id 도 노트를 내든 빼든 같다(itda-doc#20) — 노트 안에 직접 적은 {#id} 만 예외다.
+// 본문 제목이 자동 id 를 먼저 받아 목차 id 도 노트를 내든 빼든 같다(itda-markdown#20) — 노트 안에 직접 적은 {#id} 만 예외다.
 func TestNotesHeadingsOutOfTOC(t *testing.T) {
 	cases := []struct {
 		name, src, toc string
@@ -384,7 +384,7 @@ func TestNotesHeadingsOutOfTOC(t *testing.T) {
 		{"이슈 본문", "---\ntoc: true\n---\n# 발표\n## 첫 장\n:::notes\n### 노트 제목\n:::\n## 둘째 장\n", "발표 > 첫 장, 둘째 장", []string{"노트-제목"}, "", ""},
 		{"번호 건너뜀 없음", "---\nnumber-sections: true\n---\n## A\n:::notes\n## 노트\n:::\n## B\n", "A[1], B[2]", []string{"노트"}, "", ""},
 		{"노트에만 높은 단계", "---\nnumber-sections: true\n---\n:::notes\n# 노트 큰 제목\n:::\n## A\n### A1\n## B\n", "A[1] > A1[1.1], B[2]", []string{"노트-큰-제목"}, "", ""},
-		// 본문 제목이 자동 id 를 먼저 받아 셋째 제목은 노트를 내든 빼든 요약-1, 노트 안 제목이 요약-2 다(itda-doc#20).
+		// 본문 제목이 자동 id 를 먼저 받아 셋째 제목은 노트를 내든 빼든 요약-1, 노트 안 제목이 요약-2 다(itda-markdown#20).
 		{"같은 글자 id — 본문 먼저", "## 요약\n:::notes\n## 요약\n:::\n## 요약\n", "요약, 요약", []string{"요약-2"}, "요약, 요약-1", ""},
 		{"같은 글자 id — 노트가 맨 앞", ":::notes\n## 요약\n:::\n## 요약\n", "요약", []string{"요약-1"}, "요약", ""},
 		// 노트 안에 직접 적은 id 는 자동 id 보다 먼저 등록돼 본문 자동 id 가 비킨다 — 노트를 빼면 비킬 까닭이 없어 갈린다(예외).

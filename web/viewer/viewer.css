@@ -110,7 +110,7 @@ body.look-slides #pages .page { border-radius: 2px; }
 #pages:empty { display: none; }
 .stage { position: absolute; left: -40000px; top: 0; visibility: hidden; padding: 0; display: block; }
 
-/* ---- 발표자 노트 칸(slides.js placeNotes·layoutNotes) — #pages 의 형제 상자(#notes)라 transform 을 타지 않는다. 크기·글자·선은 화면 픽셀이고 자리는 layoutNotes 가 잡는다 */
+/* ---- 슬라이드 노트 칸(slides.js placeNotes·layoutNotes) — #pages 의 형제 상자(#notes)라 transform 을 타지 않는다. 크기·글자·선은 화면 픽셀이고 자리는 layoutNotes 가 잡는다 */
 #notes { position: absolute; left: 0; top: 0; }
 .slide-note { position: absolute; box-sizing: border-box; font: calc(var(--note-fs, 14) * 1px)/1.6 var(--ui-font); color: #1f2937; background: #fbfbf8;
   border: 1px solid #e3e1d8; border-radius: 6px; padding: 0.9em 1.1em; overflow-wrap: anywhere; color-scheme: light; }
@@ -118,7 +118,7 @@ body.look-slides #pages .page { border-radius: 2px; }
 #pages.notes-right ~ #notes .slide-note { overflow: auto; }
 @media screen { #pages.notes-below > .page { margin-bottom: var(--sn-after, 0px); } }
 
-/* ---- 코드 블록 복사 단추(itda-doc#160 — codecopy.js). 이 파일은 웹 뷰어와, 호스트 창 틀(app.css) 자리에 이 파일을 거는 호스트의 창 틀이다 —
+/* ---- 코드 블록 복사 단추(itda-markdown#160 — codecopy.js). 이 파일은 웹 뷰어와, 호스트 창 틀(app.css) 자리에 이 파일을 거는 호스트의 창 틀이다 —
    자기 app.css·codecopy.js 를 내는 데스크톱 호스트에는 실리지 않아 그 모양을 바꾸지 않는다. 화면에서만: 평소 옅고, 블록에 올리거나 포커스가 닿으면
    또렷하다. 터치 기기(hover: none)는 늘 보이고 누를 자리를 44px 로 넓힌다(::after). 길게 누르기의 기본 메뉴(callout·선택)는 막는다.
    색은 창 토큰(--ui-*)이 아니라 밝은 코드 바탕 기준(종이·밝은 노트 칸은 창 모양과 상관없이 밝다), 어두운 발표 노트 칸(.pr-notes-body)만 어두운 바탕용.
@@ -146,7 +146,7 @@ body.look-slides #pages .page { border-radius: 2px; }
   .pr-notes-body pre button.itda-codecopy.copied { color: #8fdfb2; }
   .pr-notes-body pre button.itda-codecopy.failed { color: #ff9b9b; }
   .pr-static button.itda-codecopy, #side-thumbs button.itda-codecopy { display: none; }
-  /* 터미널에 입력(itda-doc#168 — codecopy.js setDraft 를 건 호스트만): 복사 단추 왼쪽 옆, 같은 모양. 터치 기기의 넓힌 누를 자리(::after 6px)가
+  /* 터미널에 입력(itda-markdown#168 — codecopy.js setDraft 를 건 호스트만): 복사 단추 왼쪽 옆, 같은 모양. 터치 기기의 넓힌 누를 자리(::after 6px)가
      겹치지 않게 10px 띄운다. 자리·숨김은 복사 단추와 같다 — 발표 덱·노트에도 보이고(5차), 썸네일·축소본에는 없다(청중·검은 화면은 present.css) */
   button.itda-codedraft { position: absolute; top: 2px; right: 44px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center;
     margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--code-title-fg, #596579); cursor: pointer;
@@ -174,7 +174,7 @@ body.look-slides #pages .page { border-radius: 2px; }
   button.itda-codedraft::after { content: ""; position: absolute; inset: -6px; }
 }
 
-/* ---- 코드 줄 감싸기의 선택 제외(itda-doc#172 — codelines.js, 데스크톱 itda-hyve app.css 의 같은 규칙을 옮김). 위 복사 단추처럼 창 틀 몫이라
+/* ---- 코드 줄 감싸기의 선택 제외(itda-markdown#172 — codelines.js, 데스크톱 itda-hyve app.css 의 같은 규칙을 옮김). 위 복사 단추처럼 창 틀 몫이라
    자기 app.css·codelines.js 를 내는 데스크톱 호스트에는 실리지 않는다. 모양은 바꾸지 않고 마우스로 끌어 선택·복사할 때만 빠진다 — 글자는 그대로
    DOM·textContent 에 남아 복사 단추·검색·쪽 나눔은 원문 그대로다. diff 블록(language-diff·language-patch)의 줄 첫 표지(+·-·공백 — span.dm)와
    코드가 아닌 줄(@@ 머리·파일 머리·\ No newline — span.ln.dm), console·shell-session 블록의 프롬프트(Chroma hl-gp — 뒤 공백 하나를 품는다).
@@ -182,7 +182,7 @@ body.look-slides #pages .page { border-radius: 2px; }
 pre.has-dm .dm { -webkit-user-select: none; user-select: none; }
 pre code.language-console .hl-gp, pre code.language-shell-session .hl-gp { -webkit-user-select: none; user-select: none; }
 
-/* ---- 크게 보기(itda-doc#174 — lightbox.js, 데스크톱 itda-hyve app.css 의 같은 규칙을 옮김). 위 복사 단추처럼 창 틀 몫이라 자기 app.css·lightbox.js 를
+/* ---- 크게 보기(itda-markdown#174 — lightbox.js, 데스크톱 itda-hyve app.css 의 같은 규칙을 옮김). 위 복사 단추처럼 창 틀 몫이라 자기 app.css·lightbox.js 를
    내는 데스크톱 호스트에는 실리지 않는다. 쪽 안 이미지·표·그림을 어두운 바탕 위에 크게. 발표는 #present 안(노트·검은 화면·한눈에 보기보다 위),
    공유 보기·웹 뷰어의 그림 크게 보기(share.js figTips)는 body 직계(창에 고정 — 아래 body > .lb). 열고 닫을 때 짧은 페이드(움직임 줄이기면 body 직계는 없앤다).
    닫힌 동안은 visibility 로 숨겨 누르기를 받지 않는다. 넘치는 표는 이 안에서 굴린다(자식의 margin:auto — 가운데 맞춤이 넘칠 때 위·왼쪽이 잘리지 않게).
@@ -202,7 +202,7 @@ body > .lb > * * { pointer-events: none; }
 .lb-on > .lb { opacity: 1; visibility: visible; transition: opacity 0.16s ease; }
 .lb > * { margin: auto; flex: none; pointer-events: none; } /* 복제본은 누르기를 받지 않는다(표 안 링크 등 — 발표는 누르기를 라이트박스가 받아 닫기만, itda-hyve#556 리뷰 R1-1). 휠은 라이트박스가 굴린다 */
 .lb .lb-img { display: block; max-width: none; max-height: none; object-fit: contain; }
-/* 그림 설명 캡션(lightbox.js opts.caption — itda-doc#121 공유 읽기 화면만): 그림 아래 가운데, 어두운 바탕 위 밝은 글자(테마와 상관없이).
+/* 그림 설명 캡션(lightbox.js opts.caption — itda-markdown#121 공유 읽기 화면만): 그림 아래 가운데, 어두운 바탕 위 밝은 글자(테마와 상관없이).
    줄바꿈 없는 긴 글도 폭 안에서 꺾는다. 그림과의 사이 10px 는 lightbox.js CAP_GAP 과 같다 */
 .lb .lb-fig { display: flex; flex-direction: column; align-items: center; }
 .lb .lb-cap { box-sizing: border-box; margin-top: 10px; padding: 0 8px; color: #f2f4f7; font: 15px/1.55 var(--ui-font, system-ui, sans-serif);

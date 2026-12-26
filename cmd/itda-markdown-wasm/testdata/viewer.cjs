@@ -1,7 +1,7 @@
-// 웹 뷰어의 로더(web/viewer/itda-doc.js)와 뷰어 원천(web/viewer/viewer.js viewerSource)을 node 에서 돌린다(viewer_test.go).
-//   node viewer.cjs <wasm_exec.js> <temml.min.js> <itda-doc.wasm> <web 폴더> <samples.json> <out.json>
-// 브라우저처럼 전역 스크립트로 싣는다(wasm_exec.js → temml.min.js → itda-doc.js → share.js → viewer.js — document 가 없어 화면은 시작하지
-// 않고 부품만 내보낸다). wasm 은 ItdaDocLoader.load 에 가짜 fetch(파일을 읽어 application/octet-stream 으로 — instantiate 길)로 올린다.
+// 웹 뷰어의 로더(web/viewer/itda-markdown.js)와 뷰어 원천(web/viewer/viewer.js viewerSource)을 node 에서 돌린다(viewer_test.go).
+//   node viewer.cjs <wasm_exec.js> <temml.min.js> <itda-markdown.wasm> <web 폴더> <samples.json> <out.json>
+// 브라우저처럼 전역 스크립트로 싣는다(wasm_exec.js → temml.min.js → itda-markdown.js → share.js → viewer.js — document 가 없어 화면은 시작하지
+// 않고 부품만 내보낸다). wasm 은 ItdaMarkdownLoader.load 에 가짜 fetch(파일을 읽어 application/octet-stream 으로 — instantiate 길)로 올린다.
 // 결과는 {checks: [{name, ok, got}], samples: [{name, view}]} 이고 판정은 Go 가 한다.
 "use strict";
 const nodeFS = require("fs");
@@ -17,7 +17,7 @@ require(wasmExec);
 const script = (p, name) => vm.runInThisContext(nodeFS.readFileSync(p, "utf8"), { filename: name });
 script(temmlJS, "temml.min.js");
 globalThis.window = globalThis; // share.js·viewer.js 는 window.* 로 내보낸다
-script(path.join(webDir, "viewer", "itda-doc.js"), "itda-doc.js");
+script(path.join(webDir, "viewer", "itda-markdown.js"), "itda-markdown.js");
 script(path.join(webDir, "share.js"), "share.js");
 script(path.join(webDir, "viewer", "viewer.js"), "viewer.js");
 
@@ -28,7 +28,7 @@ const throwsType = (name, f) => {
 };
 
 (async () => {
-  const L = globalThis.ItdaDocLoader;
+  const L = globalThis.ItdaMarkdownLoader;
   // load 의 옵션 오류는 거부(TypeError)
   await L.load({ wasm: 5 }).then(() => check("load 옵션 오류", false, "거부하지 않음"), e => check("load 옵션 오류", e instanceof TypeError, e.message));
   const fakeFetch = url => Promise.resolve({ ok: true, status: 200, headers: { get: () => "application/octet-stream" },
@@ -36,7 +36,7 @@ const throwsType = (name, f) => {
   const doc = await L.load({ wasm: wasmPath, fetch: fakeFetch });
   check("load → doc", doc && typeof doc.render === "function" && doc.version && doc.version.go, doc && JSON.stringify(doc.version));
 
-  // 옵션 오류는 throw(2a 열린 결정 4 (b)) — itdaDoc 이라면 View.error·null 이 될 것들
+  // 옵션 오류는 throw(2a 열린 결정 4 (b)) — itdaMarkdown 이라면 View.error·null 이 될 것들
   throwsType("render 원문이 글자 아님", () => doc.render(1));
   throwsType("render 모르는 키", () => doc.render("x", { thme: "mono" }));
   throwsType("render 대소문자 다른 키", () => doc.render("x", { THEME: "mono" }));
@@ -69,7 +69,7 @@ const throwsType = (name, f) => {
   const api = { show: v => { shown.push(v); return Promise.resolve(); }, failed: m => failed.push(m), toast() {} };
   const src = V.viewerSource({ load: () => Promise.resolve(doc), setThemeCSS: css => { themeCSS = css; return Promise.resolve(); },
     unscoped: () => false, onOpen: () => opens++, onView: (v, lines) => warnLines.push(lines) });
-  check("뷰어 원천은 탭 제목을 고정", src.tabTitle === "itda-doc 뷰어" && V.TAB_TITLE === src.tabTitle, src.tabTitle);
+  check("뷰어 원천은 탭 제목을 고정", src.tabTitle === "itda-markdown 뷰어" && V.TAB_TITLE === src.tabTitle, src.tabTitle);
   const pick = globalThis.ItdaShare.pickSource({ ItdaViewSource: src }, { dataset: {} });
   check("pickSource 가 뷰어 원천을 고름", pick === src);
   const linked = src.attach(api);
@@ -304,7 +304,7 @@ async function openerChecks(V) {
     cw[0].text.includes("img/logo.png(대소문자만 다른 img/Logo.png 가 있음)") && cw[0].text.includes("a.png") && !cw[0].text.includes("a.png(대소문자"), JSON.stringify({ m: ci.missing, t: cw[0].text }));
 }
 
-// ---- 폴더 열기(itda-doc#27): 경로 풀기·표 만들기·메타 찾기·그림 바꾸기·entry 걷기·경합. 브라우저 대신 가짜 File·entry·handle 을 쓴다.
+// ---- 폴더 열기(itda-markdown#27): 경로 풀기·표 만들기·메타 찾기·그림 바꾸기·entry 걷기·경합. 브라우저 대신 가짜 File·entry·handle 을 쓴다.
 
 // FakeFile 은 File 의 쓰는 부분(name·size·text·webkitRelativePath)이다. text 는 reads 를 센다(표를 만들 때 내용을 읽지 않는지).
 let reads = 0;
@@ -329,7 +329,7 @@ function mapOf(obj) { return new Map(Object.entries(obj).map(([k, v]) => [k, v i
 const sameKeys = (m, want) => JSON.stringify([...m.keys()].sort()) === JSON.stringify([...want].sort());
 
 async function folderChecks(V, doc, api, shown) {
-  // 로더: folderMeta 는 [{rel, yaml, err}] 만 받고(throw), 받은 것은 그대로 itdaDoc 으로 넘긴다
+  // 로더: folderMeta 는 [{rel, yaml, err}] 만 받고(throw), 받은 것은 그대로 itdaMarkdown 으로 넘긴다
   throwsType("render folderMeta 가 배열 아님", () => doc.render("x", { folderMeta: { rel: "a" } }));
   throwsType("render folderMeta 항목의 모르는 키", () => doc.render("x", { folderMeta: [{ rel: "_metadata.yml", yml: "a" }] }));
   throwsType("render folderMeta 항목에 rel 없음", () => doc.render("x", { folderMeta: [{ yaml: "a" }] }));
@@ -519,7 +519,7 @@ async function folderChecks(V, doc, api, shown) {
   check("폴더 show 직전 html 에 원격·상대 src 없음", fshown.length >= 6 && fleaks === 0, fshown.length + " " + fleaks);
 }
 
-// ---- 읽지 못한 그림 안내(itda-doc#67): 지금 문서의 blob: 그림에만, 문서당 한 번, 다음 문서·폴더 다시 열기에서 초기화.
+// ---- 읽지 못한 그림 안내(itda-markdown#67): 지금 문서의 blob: 그림에만, 문서당 한 번, 다음 문서·폴더 다시 열기에서 초기화.
 async function imageErrorChecks(V, doc) {
   const el = (tagName, src) => ({ tagName, getAttribute: k => (k === "src" ? src : null) });
   check("failedImageURL: blob: 그림만", V.failedImageURL(el("IMG", "blob:x/1")) === "blob:x/1" && V.failedImageURL(el("IMG", "BLOB:x/2")) === "BLOB:x/2" &&

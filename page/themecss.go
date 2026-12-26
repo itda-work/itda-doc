@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/web"
 )
 
 // 테마 CSS 검사와 가두기. 테마 CSS 는 남이 쓴 파일이다(사용자 테마 폴더). 막는 것:

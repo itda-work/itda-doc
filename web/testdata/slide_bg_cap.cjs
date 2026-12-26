@@ -1,10 +1,10 @@
-// 캡션 있는 배경 장의 쪽 class(itda-doc#128): 배경 블록(data-slide-bg)에 figcaption 이 있으면 slides.js 가 쪽에 bg-cap 을 달고, 그 class 가
+// 캡션 있는 배경 장의 쪽 class(itda-markdown#128): 배경 블록(data-slide-bg)에 figcaption 이 있으면 slides.js 가 쪽에 bg-cap 을 달고, 그 class 가
 // 쪽 나눔(paginate 의 pageClass)에 이미 들어 있어 나눔이 base.css 의 줄어든 본문 높이로 잰다. 캡션 없는 배경 장·일반 장에는 없다.
 // 가짜 DOM·쪽 나눔 대역은 cover_id.cjs 와 같은 꼴이다(대역이 받은 pageClass 를 적어 둔다). 실제 높이·겹침은 이 시험이 보지 않는다(class 와 나눔에 넘긴 pageClass 만).
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
-const [slidesPath, boardPath] = process.argv.slice(2);
+const [slidesPath] = process.argv.slice(2);
 const seen = [];
 let cases = 0, failed = 0;
 function ok(name, cond, detail) {
@@ -136,7 +136,6 @@ const win = { document: doc };
 const ctx = { window: win, document: doc, performance, getComputedStyle: () => ({ fontSize: "16px" }) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(slidesPath, "utf8"), ctx);
-vm.runInContext(fs.readFileSync(boardPath, "utf8"), ctx);
 // 쪽 나눔 대역: 쪽 하나에 받은 흐름을 본문(.page-body)으로 넣는다
 win.ItdaPager = {
   paginate(flow, target, opts) {

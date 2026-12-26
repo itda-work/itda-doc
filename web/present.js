@@ -4,9 +4,9 @@
 // 호스트 계약 — 창 틀은 직접 부르지 않고 호스트가 주는 훅으로만 만난다. 훅은 부를 때마다 window.ItdaPresentHost 에서 찾고,
 // 없거나 그 함수가 없으면 그 동작만 건너뛴다(발표는 그대로 돈다). 훅이 던지는 예외는 삼킨다.
 //   ItdaPresentHost.fullscreen(on)  발표를 열 때 true, 끝낼 때 false 로 부른다 — 창 자체를 전체 화면으로 바꾸는 일(웹뷰 안 JS 전체 화면 API 는
-//                                   믿을 수 없는 웹뷰가 있다). state.fsCalls 는 발표를 열 때(start·startBoard)의 전체 화면 진입
+//                                   믿을 수 없는 웹뷰가 있다). state.fsCalls 는 발표를 열 때(start)의 전체 화면 진입
 //                                   요청 횟수다 — 훅이 없어도 오르고, 끝낼 때의 false 요청은 세지 않는다.
-//   ItdaPresentHost.ownLink(href)   참이면 그 href 는 호스트 전용 앵커라 발표가 링크로 다루지 않는다(누르기는 가장자리 넘김·크게 보기 그대로).
+//   ItdaPresentHost.ownLink(href)   참이면 그 href 는 호스트 전용 앵커라 발표가 링크로 다루지 않는다(누르기는 가장자리 넘김·크게 보기 그대로 — 띠 안이면 넘김).
 //   ItdaPresentHost.ownsKey(e)      발표의 keydown(capture — onKey) 맨 앞에서 부른다. 참이면 발표는 그 키에 아무것도 하지 않는다(넘김·판서 키·
 //                                   preventDefault·stopPropagation 모두 — 키는 호스트 몫이다). 겹침 층을 가린 동안(아래)에도 늘 먼저 부른다.
 //                                   가려진 층의 키를 양보할지는 호스트 몫이다 — 호스트는 훅 안에서 body 의 pr-overlay-hidden 을 읽어 정할 수 있다.
@@ -18,7 +18,7 @@
 //   · 검은 화면·한눈에 보기·크게 보기 동안 body 에 OVERLAY_HIDDEN 클래스(pr-overlay-hidden)를 달아 층과 그 자손을 모두 가리고(visibility —
 //     display 는 바꾸지 않아 층 안의 크기 재기가 그대로다), 끝나면 뗀다. 호스트는 이 클래스로 가림을 안다(syncOverlay). 자손의 인라인
 //     visibility !important 는 이 가림을 이긴다(CSS 우선순위) — 층 안에서는 쓰지 않는다. 발표가 끝나면 클래스는 떼고 층 요소는 지우지 않는다.
-// 두 화면 발표(itda-doc#95) — 발표자 화면과 청중 화면을 따로 띄우는 호스트를 위한 세 가지(슬라이드 발표 start 에만, 보드 발표에는 없다):
+// 두 화면 발표(itda-markdown#95) — 발표자 화면과 청중 화면을 따로 띄우는 호스트를 위한 세 가지(슬라이드 발표 start 에만):
 //   o.onState(s)        보이는 상태 s = { i, step, steps, total, next, black, grid, lightbox, on } 가 바뀔 때마다 한 번 부른다(emitState) — 장·단계·
 //                       검은 화면·한눈에 보기·크게 보기·열림. 직전에 보낸 값과 같으면 부르지 않는다. 열 때 첫 상태를 한 번, 끝낼 때 on:false 를 한 번
 //                       보낸다(끝의 black·grid·lightbox 는 false). lightbox 는 크게 보기가 열렸는가(참·거짓)다. onSlide 는 그대로다.
@@ -34,7 +34,7 @@
 //                       그대로 둔다(step 이 없으면 같은 장이면 지금 단계, 다른 장이면 0). 같은 장·같은 단계·같은 검은 화면이면 아무것도 하지 않는다(차트도
 //                       다시 돌지 않는다). 장이 바뀌면 go(i, step, dir) 규칙(dir 은 장 번호 차례 — 차트는 앞으로 갈 때만 움직인다), 같은 장의 단계만 바뀌면
 //                       next·prev 와 같다. 검은 화면은 setBlack 과 같은 길이다. 바뀐 것이 여럿이어도 onState 는 한 번이다.
-// 판서 받기(itda-doc#108) — 발표자 화면의 판서·레이저를 청중 화면에 같은 모양으로 그린다. 둘 사이 길(창·기기 사이 전달)은 호스트 몫이다.
+// 판서 받기(itda-markdown#108) — 발표자 화면의 판서·레이저를 청중 화면에 같은 모양으로 그린다. 둘 사이 길(창·기기 사이 전달)은 호스트 몫이다.
 //   발표자 표면: start 에 inkKey 를 주고, 청중 화면이 붙으면 같은 키로 ItdaInk.relay(inkKey, send) 를 부른다. send =
 //     · ink(json)            묶음 JSON 문자열 한 줄({"k", "ops"} — ink.js 「중계」). 그대로 청중 표면에 넘기고 ""(받음)·"full"(다음에 전체 상태를 다시
 //                            보내라)·"stopped"(그만 보낸다) 또는 그 Promise 를 돌려준다. relay 는 앞 묶음의 값이 오기 전에는 다음 묶음을 보내지 않는다
@@ -56,7 +56,7 @@
 // 판서 보관 — 판서를 발표 밖에 두는 것은 호스트 몫이다. 같은 inkKey 로 ItdaInk.dump(inkKey)(JSON 글 — 장별 지금 획, 판 번호 v)를 꺼내 두었다가
 //   start 앞(또는 발표 중)에 ItdaInk.load(inkKey, json) 으로 되살린다(ink.js 「꺼내기·되살리기」). 발표 중에 되살리면 층을 다시 그리고, 이어진 relay 는 reset 을 보낸다.
 //   꺼낼 때는 ItdaInk.watch(inkKey, fn) 가 알린다(획 확정·지우기·되돌리기 뒤 — 포인터 캡처를 잃어 확정한 획도).
-// 펜만 판서(itda-doc#100) — o.penOnly = true(슬라이드 발표 start 에만, 청중 열기·보드 발표에는 없다):
+// 펜만 판서(itda-markdown#100) — o.penOnly = true(슬라이드 발표 start 에만, 청중 열기에는 없다):
 //   · 판서(펜·형광펜·지우개·레이저)는 pointerType "pen" 입력만 받는다(ink.js notPen) — 손가락·마우스는 획·지우개·레이저를 만들지 않는다.
 //   · 판서 도구가 켜진 동안 펜이 아닌 누르기(손가락·마우스, 그 호환 mousedown·click)는 장을 넘기지 않고 먹는다 — 링크·크게 보기도 아니다(펜·형광펜·
 //     지우개가 켜진 동안의 기존 누르기와 같다). 호환 mousedown 에는 pointerType 이 없어 출처를 가리지 않는다 — 도구가 켜져 있으면 먹는다(ink.js takes).
@@ -68,11 +68,11 @@
 //   · 옵션이 없으면 지금 그대로다(마우스·손가락도 그린다). Pencil 이 없는 기기에서 판서 도구를 숨길지는 호스트 몫이다.
 //   ItdaPresent.setPenOnly(b)  발표 중에 펜만 판서를 켜고 끈다(호스트의 「손가락으로도 그리기」 토글 같은 것) — 발표를 다시 열지 않으므로 장·단계·판서·
 //     도구는 그대로다. P.penOnly·pr-pen-only 클래스·판서(ink.js)의 판정이 함께 바뀐다. 진행 중인 입력(쥔 획·지우개·레이저)은 바뀌기 전 판정으로
-//     끝까지 가고, 바뀐 판정은 다음 누르기부터다. 슬라이드 발표 중에만 듣는다 — 발표 밖·보드 발표·청중 열기에는 아무것도 하지 않고 false 를
+//     끝까지 가고, 바뀐 판정은 다음 누르기부터다. 슬라이드 발표 중에만 듣는다 — 발표 밖·청중 열기에는 아무것도 하지 않고 false 를
 //     돌려준다(적용하면 true). 다음 발표는 물려받지 않는다(start 의 o.penOnly 가 정한다). onState 의 보이는 상태에는 넣지 않는다 — 청중 화면이 쓰는
 //     값이 아니고, 바꾼 것은 부른 호스트가 안다(P.penOnly 로도 읽는다).
 //   ItdaPresent.inkHeld()  판서 입력(포인터를 쥔 획·지우개·레이저 누르기)이 진행 중인가 — penOnly 면 펜 입력뿐이다. 발표 밖·판서가 없으면 거짓.
-// 발표자 보조 — 두 화면 발표의 발표자 화면을 위한 두 가지(슬라이드 발표 start 에만, 청중 열기·보드 발표에는 없다). 둘 다 기본 꺼짐이다.
+// 발표자 보조 — 두 화면 발표의 발표자 화면을 위한 두 가지(슬라이드 발표 start 에만, 청중 열기에는 없다). 둘 다 기본 꺼짐이다.
 //   o.nextPreview = true · ItdaPresent.setNextPreview(b)  다음 장 미리보기 — 노트 칸 머리 아래·노트 위의 「다음」 칸에 다음 장(i+1)의 축소 사본을 둔다.
 //                       단계가 남았어도 다음 「단계」 가 아니라 다음 장이고, 사본은 다 나타난 모습이다(한눈에 보기 사본과 같다). 마지막 장이면 「끝」 이다.
 //                       노트 칸 안이라 노트를 접으면 함께 숨는다. 사본은 하나만 두고 다음 장 번호가 바뀔 때만 넘김 안에서 곧바로 바꾼다(빠른 연달아 넘김에도
@@ -83,14 +83,14 @@
 //                       캡션은 브라우저가 실제로 배치한 것만 센다(display: none 은 빠지고 visibility: hidden 은 남는다 — laidOut).
 //   o.clock = true · ItdaPresent.setClock(b)  아래 줄(HUD)의 경과 시간 옆에 현재 시각(HH:mm — 기기 시각, 24시간)을 보인다(.pr-clock — present.css 는
 //                       #present.pr-clock-on 일 때만 보인다). 경과 시간과 같은 타이머(tick)로 고친다.
-//   setNextPreview·setClock 은 발표를 다시 열지 않고 바꾼다 — 슬라이드 발표 중에만 듣고(발표 밖·보드 발표·청중 열기면 false), 적용하면 true. 다음 발표는
+//   setNextPreview·setClock 은 발표를 다시 열지 않고 바꾼다 — 슬라이드 발표 중에만 듣고(발표 밖·청중 열기면 false), 적용하면 true. 다음 발표는
 //   물려받지 않는다(start 의 o 가 정한다). P.nextPreview·P.clock 으로 읽는다.
 // 화이트보드(화이트보드 기획 ④-1a) — ItdaPresent.whiteboard() 가 화이트보드 표면(whiteboard.js — ItdaWhiteboard.open)을 연다. W(수식키 없이)는 그것을 부른다.
 //   호스트가 저장 계약 window.ItdaWhiteboardHost(계약은 whiteboard.js 머리 주석)를 줬고 whiteboard.js 가 실렸을 때만 연다 — 없으면 W 는 지금처럼
-//   아무 일도 하지 않고 whiteboard() 는 false 다. 슬라이드 발표·보드 발표에서 열고, 청중 열기(audience)·한눈에 보기·검은 화면·크게 보기·번호 입력
+//   아무 일도 하지 않고 whiteboard() 는 false 다. 슬라이드 발표에서 열고, 청중 열기(audience)·한눈에 보기·검은 화면·크게 보기·번호 입력
 //   중에는 열지 않는다(이 조건은 whiteboard() 한 곳에 있다 — 키로 부르든 호스트가 부르든 같다). 여는 순간 그리던 판서는 거기까지 확정하고(ink.js pause), 열린 동안 판서는 쉬는 화면으로 본다(attachInk paused).
 //   열린 동안 키·포인터는 표면이 창 붙잡기 단계에서 먼저 받아 발표에 오지 않는다(onKey 도 열린 동안은 아무것도 하지 않는다). 닫으면 발표는 그대로다.
-// 집어 확대·돋보기(itda-doc#161) — 슬라이드 발표의 발표자 화면에서 슬라이드 일부를 키워 본다(보드 발표에는 없다). 웹뷰의 페이지 확대가 아니라 덱의 CSS transform 이다.
+// 집어 확대·돋보기(itda-markdown#161) — 슬라이드 발표의 발표자 화면에서 슬라이드 일부를 키워 본다. 웹뷰의 페이지 확대가 아니라 덱의 CSS transform 이다.
 //   확대 상태 P.zoom = { k, x, y }: 덱을 원래 맞춤(fit) 위에 k 배(1~ZOOM_MAX)로 키우고 (x, y)(설계 px)만큼 옮긴다 — 화면 자리 = 맞춤 원점 + (설계 점 × k + (x, y)) × 맞춤 배율.
 //     옮김은 확대한 덱이 원래 덱 자리를 늘 덮게 가둔다(x ∈ [너비 × (1 − k), 0] — setZoomNow). 맞춤 배율(P.scale)은 그대로고, 판서 좌표·레이저는 보이는 배율(P.scale × k)을 쓴다.
 //   입력(onZDown·onZMove·onZUp — Pointer Events, 무대의 노트·목차·막대·단추 밖에서 시작한 것만. 한눈에 보기·검은 화면·크게 보기·화이트보드 동안은 받지 않는다):
@@ -98,7 +98,7 @@
 //     · 확대 중 한 포인터 끌기(손가락·마우스 왼쪽 단추·판서 도구가 받지 않는 펜) = 옮기기. 확대 중 슬라이드 위 누르기는 넘김·링크·크게 보기가 아니다(onMouse — 먹는다).
 //     · Ctrl+휠(트랙패드 집기) = 포인터 자리에서 확대·축소, 확대 중 휠 = 옮기기. WebKit 의 gesturestart·gesturechange(트랙패드 집기)도 같다(터치 집기 중에는 듣지 않는다).
 //     · 원래 크기로: 장이 바뀔 때(goNow — 단계만 바뀌면 그대로), 「원래 크기」 단추(.pr-zoom-reset — 확대 중에만 보인다), 0·Esc(Esc 는 그리던 획 취소 다음, 도구 끔·발표 끝보다 먼저).
-//     · 터치: 무대는 touch-action: none 이다(present.css — 보드 발표 밖). 그 위에 두 손가락이 닿았거나 확대 중이면 touchstart·touchmove 의 기본 동작도 취소한다(onZTouch —
+//     · 터치: 무대는 touch-action: none 이다(present.css). 그 위에 두 손가락이 닿았거나 확대 중이면 touchstart·touchmove 의 기본 동작도 취소한다(onZTouch —
 //       웹뷰가 굴리기·집어 확대로 가져가 pointercancel 이 오지 않게. 실기 미검증).
 //     · 리뷰 1회차로 더한 규칙: 접촉은 무대(.pr-stage) 안에서 시작한 것만 센다(호스트가 뿌리에 붙인 단추 줄 등은 아니다 — zoomArea). 처리한 휠·gesture 는
 //       위로 올려 보내지 않는다(stopPropagation — 창에서 Ctrl+휠을 듣는 호스트가 같은 휠을 또 쓰지 않게). 원래 크기로 돌아가거나(단추·0·Esc·resetZoom)
@@ -129,16 +129,18 @@
 //     떠 있는 동안 그 장의 판서가 바뀌면 다시 만든다(ink.js view 의 painted → audPainted). 중계가 이어지지 않았으면 청중 화면은 원래 크기 그대로다.
 //   호스트: ItdaPresent.inkHeld() 는 집기·확대 중 옮기기 동안에도 참이다 — 호스트의 손가락 밀기(장 넘김)가 그 입력을 넘김으로 치지 않게.
 //     ItdaPresent.setZoom(k, x, y)·resetZoom() 으로 호스트가 바꿀 수 있다(슬라이드 발표의 발표자 화면에서만 — 아니면 false). onState 에는 싣지 않는다.
-// 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL, 기본판은 web/lightbox.js — itda-doc#174), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
+// 있으면 쓰고 없으면 건너뛰는 부품(전역): window.ItdaLightbox(크게 보기 — create·SEL, 기본판은 web/lightbox.js — itda-markdown#174), window.ItdaCodeCopy(노트 코드 복사 단추 — arm),
 // window.ItdaInk(판서 — ink.js), window.ItdaWhiteboard(화이트보드 — whiteboard.js). 늘 있어야 하는 것: window.ItdaSlides(slides.js — 쪽 크기·노트 글자 단계).
 // 조작: → Space PageDown = 다음(차례로 나타낼 것이 남았으면 그것부터), ← PageUp Backspace = 이전(이전 슬라이드는 다 나타난 모습),
-//       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 발표자 노트, Esc = 끝,
+//       숫자 + Enter = 그 슬라이드, Home·End = 처음·끝, G = 한눈에 보기, B·. = 검은 화면, N = 슬라이드 노트, Esc = 끝,
 //       노트를 편 동안 + = 노트 글자 크게, − = 작게(머리의 A−/A+ 와 같다), D = 노트 붙이기·띄우기(머리 단추와 같다),
 //       T = 목차 칸, 목차를 편 동안 Shift+D = 목차 붙이기·띄우기(머리 단추와 같다),
 //       확대 중 0·Esc = 원래 크기(위 「집어 확대·돋보기」), M = 돋보기 도구,
-//       누르기(슬라이드 발표. 보드 발표는 아래 「보드 발표」):
+//       누르기:
 //         왼쪽 단추 누르기·탭이 무대(.pr-stage — 붙인 노트·목차 칸을 뺀 슬라이드 자리) 왼쪽 가장자리면 이전, 오른쪽 가장자리면 다음이다(edgeAt —
-//         폭은 무대 너비의 EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다). 가장자리 판정이 링크·크게 보기보다 먼저다(어디가 넘김인지 늘 같게).
+//         폭은 무대 너비의 EDGE_FRAC 를 EDGE_MIN~EDGE_MAX px 로 묶는다). 가장자리 판정이 크게 보기보다 먼저다(띠 안 그림·표는 넘김) — 다만 누른
+//         자리가 열 링크(linkAt) 위면 띠 안이어도 넘기지 않고 링크 동작이다(sideAt — 본문 왼쪽 끝에서 시작하는 표·본문 링크가 띠에 걸쳐도 열리게).
+//         열지 않는 링크(상대 파일 링크·ownLink)·숨은 단계(.pr-pending)·지난 슬라이드의 링크는 linkAt 이 null 이라 띠에서는 넘김이다.
 //         가운데 왼쪽 누르기: 지금 슬라이드의 외부 링크·# 링크 = 링크 동작(동작은 부른 쪽 onLink), 이미지·표·그림(차트·다이어그램 SVG)·분할 그림 =
 //         크게 보기(라이트박스 — 열린 동안 클릭·Esc·Space·Enter 는 닫기만, 다른 키는 삼킨다), 배경 그림 슬라이드면 그 밖의 곳 = 배경 그림 크게 보기
 //         (zoomTarget), 나머지 빈 곳 = 아무것도 하지 않는다(넘기지 않는다). 오른쪽 단추 = 어디서나 이전. 검은 화면에서는 왼쪽 누르기가 어디든 다음이다.
@@ -146,7 +148,9 @@
 //         판서는 ink.js BLOCKED. 검은 화면은 단추가 숨어 그대로 다음). 단추 밖은 띠 안이면 넘김이다(단추를 살짝 빗나간 누르기도 — 1회차 리뷰 수정).
 //         단추에서 시작한 터치·펜 누르기의 호환 mousedown·click 이 단추 밖으로 가면 codecopy.js 가 창 붙잡기 단계에서 먹는다(그 누르기는 복사 몫).
 //         가장자리 표시(.pr-edge)는 누르기를 받지 않는다(present.css pointer-events: none) — 띠 안의 단추·링크 대상이 그대로 누르기를 받고,
-//         넘김은 대상이 아니라 누른 자리(edgeAt)로 정한다. 표시의 진해짐·화살표 커서는 mousemove 의 edgeAt 으로 건 클래스(edgeHover)가 한다.
+//         넘김은 대상이 아니라 누른 자리(edgeAt)로 정한다 — 열 링크 위만 빼고(sideAt). 표시의 진해짐·화살표 커서는 mousemove 의 sideAt 으로 건
+//         클래스(edgeHover)가 한다 — 띠 위 열 링크에서는 걸지 않아 링크 제 커서가 보인다. 마우스를 그대로 둔 채 장·단계가 바뀌면(goNow) 마지막
+//         마우스 자리 아래 대상을 document.elementFromPoint 로 다시 얻어 표시를 다시 잰다(rehover — 띠 위에 링크가 나타나거나 사라져도 표시가 판정과 같게).
 // 노트는 기본으로 슬라이드 위에 떠 있는 카드다(청중과 함께 보므로 슬라이드는 제자리·제 크기, fit 결과가 노트 켜기 전과 같다).
 // 카드 머리(단추 밖)를 끌면 카드가 옮겨진다(화면 안, 아래 줄 위까지 가둔다 — 위치는 이 발표 동안만). 머리의 「붙이기」 단추나 D 키(노트를 편
 // 동안)로 오른쪽에 붙인 칸(도킹 — 슬라이드가 남은 자리로 줄어든다)으로, 「띄우기」·D 로 다시 카드로 바꾼다.
@@ -155,22 +159,22 @@
 // 목차 칸(T)은 노트 카드와 같은 규칙의 왼쪽 칸이다: 기본은 왼쪽 위 떠 있는 카드(슬라이드 제자리·제 크기), 머리 끌기로 옮기고
 // 오른쪽 경계 끌기로 너비(창의 16~40%, 두 번 누르면 22%), 머리 단추·Shift+D 로 왼쪽에 붙인 칸(무대 왼쪽이 칸만큼 준다). 항목은
 // 구역 → 슬라이드 2단(넘쳐 생긴 「(계속)」 장은 한 항목), 누르면 그 슬라이드로 간다. 모드·너비는 부른 쪽이 기억한다(켬은 기억하지 않는다).
-// 노트·목차 머리 오른쪽 끝의 닫기 단추(.pr-close, 「×」 — itda-doc#159)는 setNotes(false)·setToc(false) 와 같다(키보드 없는 터치 기기의 닫는 길).
+// 노트·목차 머리 오른쪽 끝의 닫기 단추(.pr-close, 「×」 — itda-markdown#159)는 setNotes(false)·setToc(false) 와 같다(키보드 없는 터치 기기의 닫는 길).
 // 누르기는 넘김·판서·머리 끌기·크게 보기가 아니고(칸 안이라 onMouse·ink.js BLOCKED 가 빼고, onHeadDrag 는 단추를 건너뛴다) 포커스를 남기지 않는다.
 // 노트가 있는 슬라이드는 목차 항목·진행 막대 눈금·한눈에 보기 썸네일에 점이 붙고, 노트 칸 머리에 「노트 k/n」 이 보인다(노트가 하나도
 // 없는 문서면 그리지 않는다).
-// 노트 표지 점(itda-doc#126 — .pr-note-hint, 슬라이드 발표의 발표자 화면에만): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 우상단에 작은 점을 보인다
+// 노트 표지 점(itda-markdown#126 — .pr-note-hint, 슬라이드 발표의 발표자 화면에만): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 우상단에 작은 점을 보인다
 // (paintHint — 한눈에 보기·검은 화면·크게 보기 동안은 숨는다. 아래 줄과 달리 커서를 숨긴 동안에도 보인다). 점을 누르거나 점에 포커스가 있을 때
 // Enter·Space 는 노트를 연다(setNotes(true) — N 과 같다). 점 누르기는 넘김·판서·크게 보기가 아니다.
 // 마우스를 가만히 두면 2초 뒤 숨고, 아래 진행 막대·번호·경과 시간도 함께 숨는다(움직이면 다시 보인다).
-// 판서(ink.js): L 레이저, P 펜, H 형광펜, E 지우개, 다시 누르면 끈다. 켠 동안 X = 이 장 전부 지우기, ⇧X(또는 「전부 지우기」 길게 누르기) = 확인 뒤 모든 장 지우기(itda-doc#162 — 되돌리기 한 번에 모두), C·[·] = 색, ⌘Z·⇧⌘Z(Windows 는 Ctrl) = 되돌리기·다시 실행.
+// 판서(ink.js): L 레이저, P 펜, H 형광펜, E 지우개, 다시 누르면 끈다. 켠 동안 X = 이 장 전부 지우기, ⇧X(또는 「전부 지우기」 길게 누르기) = 확인 뒤 모든 장 지우기(itda-markdown#162 — 되돌리기 한 번에 모두), C·[·] = 색, ⌘Z·⇧⌘Z(Windows 는 Ctrl) = 되돌리기·다시 실행.
 // Esc 는 그리는 중 → 취소, 도구 켜짐 → 도구 끔, 그다음에야 발표 끝. 펜·형광펜·지우개가 켜진 동안 왼쪽 클릭은 넘김·크게 보기가 아니고, 레이저가 켜진 동안
 // 넘김은 떼는 때로 미룬다(움직이지 않았으면 클릭, 끌었으면 사라지는 선). 도구가 켜진 동안 커서를 숨기지 않고, 라이트박스·한눈에 보기·검은 화면에서는 쉰다 —
 // 누른 채 그 화면으로 들어가면 획·지우개는 거기까지 확정하고 레이저 누르기는 거둔다(ink.js settle).
 // 도구가 켜진 동안(쉬는 화면 밖) 덱 위·판서 제외 자리(ink.js BLOCKED) 밖에서 시작한 터치 접촉 — 펜은 늘, 손가락은 펜만 판서가 아닐 때 — 은 touchstart·touchmove 의
-// 기본 동작을 취소한다(ink.js onTouchStart — itda-doc#157). 시작 때 기억한 번호가 든 touchmove 이벤트를 취소한다(한 이벤트에 펜과 손가락이 함께 들면
+// 기본 동작을 취소한다(ink.js onTouchStart — itda-markdown#157). 시작 때 기억한 번호가 든 touchmove 이벤트를 취소한다(한 이벤트에 펜과 손가락이 함께 들면
 // 손가락의 기본 동작도 함께 취소된다). 그 접촉에는 호환 mousedown·click 이 오지 않는다고 본다(미검증) — onMouse 가 보지 못한다: 펜·형광펜·지우개는
-// 원래 그 누르기를 먹었고, 레이저 클릭은 ink.js onUp 이 inkClick 을 직접 부른다(가장자리 넘김·링크·크게 보기 그대로). 그 레이저 누르기는 뒤따르는 click 을
+// 원래 그 누르기를 먹었고, 레이저 클릭은 ink.js onUp 이 inkClick 을 직접 부른다(링크·가장자리 넘김·크게 보기 그대로). 그 레이저 누르기는 뒤따르는 click 을
 // 먹을 깃발(eats)을 세우지 않는다(inkClick own null·ink.js press.state "quiet") — 그 누르기 자신의 접촉을 취소했을 때만이다(ink.js pairTouch): 다른 접촉의 취소는
 // 진행 중인 레이저 누르기의 판정을 바꾸지 않고(판정은 한 번 정하면 그대로다), 마우스 레이저 끌기 뒤 click 은 지금처럼 먹는다. 클릭 억제 깃발은 세운 누르기(주인)의
 // 것이다 — 다른 누르기가 세우거나 내리지 못한다(eatClick 위 주석). 펜만 판서의 손가락(호스트 밀기)·
@@ -185,12 +189,13 @@
   let shareEl = null, shareSummary = ""; // 공유 미션 숫자 요약(setShareSummary)
   let root, deck, gridEl, notesBody, numEl, timeEl, barEl, gotoEl, fsVal, timer = 0, idleT = 0, digits = "", onExit = null, onSlide = null, sentIdx = -1;
   let opts = {}, notesEl = null, dockBtn = null, cardRO = null, barRO = null, dragEnd = null, lb = null, lbEl = null, eats = [], linkDown = null;
+  let hoverAt = null; // 마지막 mousemove 의 창 좌표 {x, y}(edgeHover) — 창 밖이면 null. 장·단계가 바뀐 뒤 표시를 다시 잴 자리(rehover)
   let tocEl = null, tocBody = null, tocDockBtn = null, tocItems = [];
   // 발표자 보조(머리 주석) — 다음 장 미리보기 칸·축소 상자·지금 담은 장 번호(-1 끝, -2 비었음)·현재 시각 칸
   let nextEl = null, nextBox = null, nextAt = -2, clockEl = null;
   let hintEl = null; // 노트 표지 점(머리 주석 — 발표자 화면에만)
-  let ink = null; // 판서(ink.js) — 슬라이드 발표에만 붙는다. 보드 발표에는 없다
-  // 받아 그리는 판서(ink.js view — itda-doc#108). 청중 열기에만 붙인다(inkMounted). 모델은 발표를 닫아도 남는다 — 청중 화면을 다시 열면 그대로 그린다
+  let ink = null; // 판서(ink.js) — 슬라이드 발표에만 붙는다
+  // 받아 그리는 판서(ink.js view — itda-markdown#108). 청중 열기에만 붙인다(inkMounted). 모델은 발표를 닫아도 남는다 — 청중 화면을 다시 열면 그대로 그린다
   let inkView = null, inkMounted = false;
   function inkViewOf() {
     if (!inkView && window.ItdaInk && window.ItdaInk.view) inkView = window.ItdaInk.view();
@@ -212,7 +217,7 @@
   const inOverlay = t => !!(t && t.closest && t.closest(OVERLAY));
   // 포커스를 받을 수 있는 것 — 청중 열기에서 덱 사본의 이것들을 포커스 차례에서 뺀다(startAudience)
   const FOCUSABLE = "a[href], area[href], button, input, select, textarea, summary, iframe, audio, video, [tabindex], [contenteditable]";
-  // 게시 강의 용어사전 밑줄(glossary.js termSpan — itda-doc#135)은 발표에서 누르지 않는다: 덱·보드 사본에서 단추 의미(role·tabindex·aria)·표지·꼴 class 를 벗기고
+  // 게시 강의 용어사전 밑줄(glossary.js termSpan — itda-markdown#135)은 발표에서 누르지 않는다: 덱 사본에서 단추 의미(role·tabindex·aria)·표지·꼴 class 를 벗기고
   // 글자(span 과 그 속)는 그대로 둔다. 미리보기·한눈에 보기는 덱 사본을 다시 복제하므로 따라 벗겨진다. 사전 없는 화면에는 .itda-term 이 없어 아무 일도 없다.
   const TERM_ATTRS = ["role", "tabindex", "aria-haspopup", "aria-expanded", "data-term"];
   function plainTerms(c) {
@@ -245,9 +250,9 @@
   }
   // nextIndex 는 다음 장 번호다 — 마지막 장이면 -1(머리 주석 「두 화면 발표」 onState 의 next).
   function nextIndex() { return P.idx + 1 < P.slides.length ? P.idx + 1 : -1; }
-  // emitState 는 보이는 상태가 지난번 보낸 것과 다르면 onState 로 보낸다. 묶음(batch) 안·첫 장을 보이기 전·보드 발표에는 보내지 않는다.
+  // emitState 는 보이는 상태가 지난번 보낸 것과 다르면 onState 로 보낸다. 묶음(batch) 안·첫 장을 보이기 전에는 보내지 않는다.
   function emitState() {
-    if (!onState || hold || !P.on || P.board || !P.entered) return;
+    if (!onState || hold || !P.on || !P.entered) return;
     const s = stateOf(), j = JSON.stringify(s);
     if (j === sentState) return;
     sentState = j;
@@ -337,7 +342,7 @@
     for (const [cls, txt] of [["pr-edge pr-edge-prev", "‹"], ["pr-edge pr-edge-next", "›"]]) stage.appendChild(el("div", cls, txt)).setAttribute("aria-hidden", "true");
     const notes = notesEl = root.appendChild(el("div", "pr-notes"));
     const head = notes.appendChild(el("div", "pr-notes-head"));
-    head.appendChild(el("span", "pr-notes-title", "발표자 노트"));
+    head.appendChild(el("span", "pr-notes-title", "슬라이드 노트"));
     // 노트 있는 슬라이드 수/전체 — 노트가 하나도 없으면 그리지 않는다
     const nNoted = notedCount();
     if (nNoted) { const c = head.appendChild(el("span", "pr-notes-count", "노트 " + nNoted + "/" + P.slides.length)); c.title = "노트가 있는 슬라이드 " + nNoted + "장 / 전체 " + P.slides.length + "장"; }
@@ -452,122 +457,8 @@
     go(Math.max(0, Math.min(opts.index || 0, P.slides.length - 1)), 0, 1);
   }
 
-  // ---- 보드 발표: 보드는 나누지 않는 긴 한 장이라 넘기지 않고 전체 화면에서 굴린다. 폭을 화면에 맞추고 휠·↑↓·Space·PageUp/Down·Home/End 로
-  // 굴린다(↑↓ 는 BOARD_LINE, Space·Page 는 한 화면 안쪽). 진행 막대는 굴림 비율이다. 장 번호를 전제한 것(번호·한눈에 보기·노트·목차·번호 Enter)은 없다.
-  // 링크·표·그림 라이트박스는 그대로다 — 눌러도 다음 장이 없으니 그 밖의 누르기는 아무것도 하지 않는다. 타일 크게 보기는 발표 중에 쓰지 않는다.
-  // o = { page(미리보기의 보드), ratio, from(시작 굴림 비율 0~1), motion(false 면 타일 등장 없음 — 없으면 켜짐), onSlide(i, total)(시작 0, 끝 -1 — 공유가 꼴을 붙든다), onScroll()(굴릴 때마다),
-  //   onExit(frac)(끝난 굴림 비율), onLink(href)(start 와 같다) }
-  const BOARD_LINE = 120; // ↑↓ 한 번의 화면 px
-  let boardBox = null, stage = null;
-  function startBoard(o) {
-    if (P.on) return;
-    P.on = true;
-    P.board = true;
-    P.audience = false; // 두 화면 발표(onState·audience·show)는 슬라이드 발표에만 있다
-    P.penOnly = false; // 보드 발표에는 판서가 없다
-    P.nextPreview = P.clock = false; // 발표자 보조도 없다
-    clearZoom(); // 집어 확대·돋보기도 없다
-    nextEl = nextBox = clockEl = hintEl = null; // 노트 표지 점도 없다(노트가 없다)
-    onState = null;
-    opts = o;
-    P.slides = [];
-    P.notes = [];
-    P.grid = false;
-    P.black = false;
-    P.showNotes = false;
-    P.showToc = false;
-    P.lightbox = "";
-    P.lbZoom = 0;
-    P.idx = 0;
-    onExit = o.onExit;
-    onSlide = o.onSlide || null;
-    root = el("div", "present pr-board");
-    root.id = "present";
-    stage = root.appendChild(el("div", "pr-stage"));
-    boardBox = stage.appendChild(el("div", "pr-board-box"));
-    deck = boardBox.appendChild(el("div", "pr-deck pages boards " + (o.ratio === "4:3" ? "r43" : "r169")));
-    const [w, h] = window.ItdaSlides.SIZE[o.ratio] || window.ItdaSlides.SIZE["16:9"];
-    deck.style.setProperty("--page-w", w + "px");
-    deck.style.setProperty("--page-h", h + "px");
-    deck.style.width = w + "px";
-    const c = o.page.cloneNode(true);
-    for (const x of c.querySelectorAll(".src-active, .chart-wait, .chart-play, .toc-focus")) x.classList.remove("src-active", "chart-wait", "chart-play", "toc-focus");
-    for (const x of c.querySelectorAll("[id]")) x.removeAttribute("id"); // 미리보기와 id 가 겹치지 않게
-    plainTerms(c);
-    c.classList.add("pr-slide", "pr-cur");
-    // 타일 등장(보드 화면 부품 dashboard.js enter — 명세 dashboard.md 8장 「움직임」): 발표 화면에 처음 그리는 것이므로 복제본에서 한 번 돈다 — 굴려야 보이는 타일도 함께(늦춤은 읽는 차례로 0.3초 안).
-    // 복제가 원래 보드의 남은 움직임 표지를 물려받아도 enter 가 지우고 다시 건다. 원래 보드는 건드리지 않아 발표를 닫아도 다시 나타나지 않는다.
-    // o.motion === false 면 걸지 않는다(그래도 남은 표지는 지운다). 움직임 줄이기·인쇄는 CSS 가 멈춘다(base.css 보드 절, 이 파일의 prefers-reduced-motion).
-    // 등장은 아래 document.body 연결 뒤에 건다 — enter 가 표지를 떼는 늦은 끝 시간을 계산 스타일(animation-duration·delay)에서 읽는데(dashboard.js lifeMs),
-    // 문서에 붙지 않은 복제본은 그 값이 비어 최소값(1.2초)이 되어 테마가 늘린 등장을 자른다. 연결과 enter 는 같은 동기 흐름이라 그 사이에 그림이 한 번도 칠해지지 않는다.
-    // 남은 표지는 연결 전에 지운다 — 원래 보드에서 물려받은 표지로 연결 순간 애니메이션이 먼저 돌지 않게.
-    for (const t of c.querySelectorAll(".tile-enter, .tile-changed")) { t.classList.remove("tile-enter", "tile-changed"); t.style.removeProperty("--tile-enter-delay"); }
-    deck.appendChild(c);
-    P.slides.push(c);
-    root.appendChild(el("div", "pr-black"));
-    const hud = root.appendChild(el("div", "pr-hud"));
-    barEl = hud.appendChild(el("div", "pr-bar")).appendChild(el("i"));
-    timeEl = hud.appendChild(el("span", "pr-time", "00:00"));
-    shareEl = hud.appendChild(el("span", "pr-share", shareSummary));
-    hud.appendChild(el("span", "pr-hint", "휠·↑ ↓·Space 굴리기 · Home·End 처음·끝 · 그림·표 클릭 크게 · B 검은 화면 · Esc 끝"));
-    attachLightbox();
-    document.body.appendChild(root);
-    document.body.classList.add("presenting");
-    if (o.motion !== false && window.ItdaBoard && window.ItdaBoard.enter) window.ItdaBoard.enter(c); // 연결 뒤 — 위 주석
-    P.fsCalls++;
-    hostCall("fullscreen", true);
-    P.started = Date.now();
-    timer = setInterval(tick, 500);
-    tick();
-    window.addEventListener("resize", onResize);
-    window.addEventListener("click", eatClick, true);
-    window.addEventListener("auxclick", eatClick, true);
-    document.addEventListener("keydown", onKey, true);
-    root.addEventListener("mousemove", wake);
-    root.addEventListener("mousedown", onMouse);
-    root.addEventListener("contextmenu", e => e.preventDefault());
-    stage.addEventListener("scroll", onBoardScroll, { passive: true });
-    fit();
-    stage.scrollTop = (o.from || 0) * (stage.scrollHeight - stage.clientHeight);
-    onBoardScroll();
-    wake();
-    if (onSlide) onSlide(0, 1);
-  }
-  function boardFrac() { const max = stage.scrollHeight - stage.clientHeight; return max > 0 ? stage.scrollTop / max : 0; }
-  // boardBarWidth 는 진행 막대 % 다 — 굴릴 곳이 없으면(보드가 화면보다 짧다) 끝까지 본 것이다.
-  function boardBarWidth(top, max) { return max > 0 ? Math.min(100, Math.max(0, top / max * 100)) : 100; }
-  function onBoardScroll() {
-    barEl.style.width = boardBarWidth(stage.scrollTop, stage.scrollHeight - stage.clientHeight).toFixed(2) + "%";
-    if (opts.onScroll) opts.onScroll();
-  }
-  // fitBoard 는 폭을 화면에 맞춘다. 상자는 그린 크기를 갖고(굴림 범위가 된다) 보드가 화면보다 짧으면 상자를 세로 가운데로 내린다 — 상자가 overflow: hidden 이라
-  // 덱만 내리면 아래가 잘린다.
-  function fitBoard() {
-    const frac = boardFrac();
-    const W = stage.clientWidth, H = stage.clientHeight;
-    const w = parseFloat(deck.style.width), s = W / w, h = deck.firstElementChild.offsetHeight;
-    P.scale = s;
-    deck.style.height = h + "px";
-    const drawn = Math.ceil(h * s);
-    boardBox.style.height = drawn + "px";
-    boardBox.style.marginTop = Math.max(0, Math.floor((H - drawn) / 2)) + "px";
-    deck.style.transform = "scale(" + s + ")";
-    stage.scrollTop = frac * (stage.scrollHeight - stage.clientHeight);
-  }
-  // boardKey 는 굴림 키다 — 뜻이 없는 키(번호·G·N·T·D)는 삼킨다. 움직임 줄이기면 즉시 옮긴다.
-  function boardKey(k) {
-    const page = Math.max(BOARD_LINE, stage.clientHeight - 80), max = stage.scrollHeight - stage.clientHeight;
-    const to = { ArrowDown: BOARD_LINE, ArrowUp: -BOARD_LINE, " ": page, PageDown: page, PageUp: -page }[k];
-    if (to !== undefined) stage.scrollTo({ top: stage.scrollTop + to, behavior: reduce() ? "auto" : "smooth" });
-    else if (k === "Home") stage.scrollTop = 0;
-    else if (k === "End") stage.scrollTop = max;
-    else if (k === "b" || k === "B" || k === ".") setBlack();
-    else if (k === "Escape") stop();
-  }
-
   function stop() {
     if (!P.on) return;
-    if (P.board) { stopBoard(); return; }
     P.on = false;
     clearInterval(timer);
     clearTimeout(idleT);
@@ -581,6 +472,7 @@
     window.removeEventListener("blur", dropTouches);
     clearZoom(); // 확대·돋보기는 발표와 함께 끝난다(리스너는 root 와 함께 사라진다)
     linkDown = null;
+    hoverAt = null;
     endDrag(); // 끄는 중에 끝내도 document 리스너가 남아 다음 발표를 건드리지 않게
     if (cardRO) { cardRO.disconnect(); cardRO = null; }
     if (barRO) { barRO.disconnect(); barRO = null; }
@@ -610,30 +502,6 @@
     if (stateCb) stateCb(last);
   }
 
-  function stopBoard() {
-    const frac = boardFrac();
-    P.on = false;
-    P.board = false;
-    clearInterval(timer);
-    clearTimeout(idleT);
-    window.removeEventListener("resize", onResize);
-    window.removeEventListener("click", eatClick, true);
-    window.removeEventListener("auxclick", eatClick, true);
-    eats = [];
-    linkDown = null;
-    document.removeEventListener("keydown", onKey, true);
-    hostCall("fullscreen", false);
-    if (lb) lb.close();
-    P.lightbox = "";
-    root.remove(); // 겹침 층(호스트 요소)은 root 밖이라 남는다
-    document.body.classList.remove("presenting");
-    syncOverlay(); // P.on 이 내려가 가림 클래스를 뗀다
-    P.slides = [];
-    stage = boardBox = null;
-    if (onExit) onExit(frac);
-    if (onSlide) onSlide(-1, 1);
-  }
-
   function onResize() { relayout(); if (P.lightbox && lb) lb.relayout(); }
 
   // ---- 두 칸의 실제 너비: 목차·노트를 둘 다 붙이면 무대(슬라이드)에 창의 STAGE_MIN% 이상을 남긴다.
@@ -641,7 +509,7 @@
   // 비율대로 줄인다(effWidths — 선호값의 순수 함수라 켜기·도킹 전환·시작·창 크기 바꾸기 모두 같은 결과). 그 밖(한 칸만 붙임·카드)은
   // 선호 너비 그대로다. 줄인 값은 저장하지 않는다.
   // 둘 다 기본 자리 카드로 떠 있으면(옮기지 않은 노트·목차 카드 — 목차는 왼쪽, 노트는 오른쪽 CARD_M) 두 카드가 겹치지 않게 같은 방식으로
-  // 창 너비에서 양쪽 가장자리(CARD_M × 2)와 카드 사이 CARD_GAP 을 뺀 몫을 상한으로 둔다(itda-doc#161 — 한 카드를 닫거나 옮기면 선호 너비로 돌아간다).
+  // 창 너비에서 양쪽 가장자리(CARD_M × 2)와 카드 사이 CARD_GAP 을 뺀 몫을 상한으로 둔다(itda-markdown#161 — 한 카드를 닫거나 옮기면 선호 너비로 돌아간다).
   const STAGE_MIN = 40, CARD_GAP = 12;
   function bothDocked() { return P.showNotes && P.noteDock && P.showToc && P.tocDock; }
   function bothCards() { return P.showNotes && !P.noteDock && !P.card && P.showToc && !P.tocDock && !P.tocCard; }
@@ -666,18 +534,17 @@
     return Math.round(Math.min(hi, Math.max(lo, p)) * 10) / 10;
   }
   function applyWidths() {
-    if (!root || P.board) return;
+    if (!root) return;
     const e = effWidths();
     root.style.setProperty("--pr-notes-w", e.n + "%");
     root.style.setProperty("--pr-toc-w", e.t + "%");
   }
   // relayout 은 칸 너비·켬·도킹·창 크기가 바뀐 뒤 한 번에 다시 놓는다: 실제 너비 → 슬라이드 맞춤 → 떠 있는 카드 가두기.
-  function relayout() { if (P.board) { fitBoard(); return; } applyWidths(); fit(); layoutCard(); layoutToc(); fitNext(); }
+  function relayout() { applyWidths(); fit(); layoutCard(); layoutToc(); fitNext(); }
 
   // fit 은 슬라이드를 화면(노트를 오른쪽에·목차를 왼쪽에 붙였으면 남은 자리 — 떠 있는 카드면 화면 전체)에 비율을 지켜 맞춘다.
   function fit() {
     if (!P.on) return;
-    if (P.board) { fitBoard(); return; }
     const st = root.querySelector(".pr-stage");
     const W = st.clientWidth, H = st.clientHeight;
     const w = parseFloat(deck.style.width), h = parseFloat(deck.style.height);
@@ -698,7 +565,7 @@
     deck.style.transform = "translate(" + (P.fitX + z.x * s) + "px," + (P.fitY + z.y * s) + "px) scale(" + s * z.k + ")";
   }
 
-  // ---- 집어 확대·돋보기(머리 주석 「집어 확대·돋보기」 — itda-doc#161)
+  // ---- 집어 확대·돋보기(머리 주석 「집어 확대·돋보기」 — itda-markdown#161)
   const ZOOM_MAX = 4, ZOOM_SNAP = 1.05; // 배율 한도 · 집기를 놓을 때 이보다 작으면 원래 크기
   const PINCH_JOIN_MS = 300;            // 손가락 획을 시작한 지 이 안에 둘째 손가락이 닿으면 그 획을 버리고 집기로 본다(지나면 그리는 중 닿은 손바닥으로 본다)
   const PINCH_MIN = 10;                 // 두 손가락 사이가 이보다 가까우면(화면 px) 비율을 재지 않는다
@@ -720,7 +587,7 @@
   // effScale 은 보이는 배율(맞춤 × 확대)이다 — 판서 좌표·레이저·돋보기가 쓴다.
   function effScale() { return (P.scale || 1) * P.zoom.k; }
   // zoomOK 는 확대 입력을 받는 때인가다 — 슬라이드 발표의 발표자 화면이고 가린 화면(한눈에 보기·크게 보기·검은 화면·화이트보드)이 아닐 때.
-  function zoomOK() { return !!(P.on && !P.board && !P.audience && root && !P.grid && !P.lightbox && !P.black && !wbOn()); }
+  function zoomOK() { return !!(P.on && !P.audience && root && !P.grid && !P.lightbox && !P.black && !wbOn()); }
   // zoomArea 는 확대 입력이 시작될 수 있는 자리인가다 — 무대(.pr-stage) 안이고 받지 않는 자리(Z_BLOCKED)·겹침 층 밖. 무대 밖(노트·목차·아래 줄·호스트가
   // 뿌리에 붙인 단추 줄 등)에서 시작한 접촉은 세지 않는다 — 호스트 요소가 거품을 멈추기 전에 붙잡기 단계에서 먼저 보므로 자리로 가른다(리뷰 1회차).
   const zoomArea = t => !!(stageBox && t && stageBox.contains(t)) && !inOverlay(t) && !(t.closest && t.closest(Z_BLOCKED));
@@ -936,7 +803,7 @@
   // 그리고(paintLoupe) 청중에 알린다(판서 중계의 보기 상태). 반지름은 화면 지름(P.loupeD)을 보이는 배율로 나눈 설계 px 다 — 청중은 제 배율로 되곱한다.
   // loupeFlick 은 돋보기 누르기의 빠른 좌·우 밀기다(ink.js flicked — 돋보기는 이미 거둬 청중에도 돋보기 없음이 갔다): 1 이면 다음, -1 이면 이전.
   function loupeFlick(dir) {
-    if (!P.on || P.board) return;
+    if (!P.on) return;
     if (dir > 0) next(); else if (dir < 0) prev();
   }
   function showLoupe(p) {
@@ -1161,7 +1028,7 @@
   function go(i, step, dir) { batch(() => goNow(i, step, dir)); }
   const outTimer = new WeakMap(); // 장 → 나가는 장 정리 타이머(goNow)
   function dropOut(s) { const t = outTimer.get(s); if (t !== undefined) { clearTimeout(t); outTimer.delete(s); } }
-  // settleTransition 은 진행 중인 장 넘김 전환을 곧바로 끝낸다(itda-doc#105) — 판서 입력(ink.js onDown)이 좌표를 재기 전에 부른다.
+  // settleTransition 은 진행 중인 장 넘김 전환을 곧바로 끝낸다(itda-markdown#105) — 판서 입력(ink.js onDown)이 좌표를 재기 전에 부른다.
   // 판서 좌표(ink.js toDesign)는 멈춘 덱 기준이라, 움직이는 장(pr-in·pr-out 의 transform) 위 획은 펜 끝에서 어긋난다. 그래서 지금 장은
   // pr-in·pr-back 을 떼어 제자리에 두고, 나가는 장은 pr-out·pr-back 을 떼어 숨기며 그 정리 타이머도 지운다 — 보이는 장은 지금 장 하나다.
   function settleTransition() {
@@ -1195,7 +1062,7 @@
         prev.classList.add("pr-out");
         prev.classList.toggle("pr-back", dir < 0);
         dropOut(prev);
-        outTimer.set(prev, setTimeout(() => { outTimer.delete(prev); if (P.slides[P.idx] !== prev) prev.classList.remove("pr-out", "pr-back"); }, OUT_MS));
+        outTimer.set(prev, setTimeout(() => { outTimer.delete(prev); if (P.slides[P.idx] !== prev) prev.classList.remove("pr-out", "pr-back"); rehover(); }, OUT_MS));
       }
       dropOut(next);
       next.classList.remove("pr-out", "pr-in", "pr-back");
@@ -1231,6 +1098,8 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { P.latency.push(Math.round(performance.now() - t0)); if (P.latency.length > 50) P.latency.shift(); }));
     if (P.grid) markGrid();
     markToc();
+    // 마우스를 그대로 둔 채 바뀐 장·단계의 표시를 다시 잰다 — 들어오는 장이 움직이는 전환은 그 움직임이 거의 끝난 때(나가는 장 정리 — 위 OUT_MS 타이머)에 한 번 더 잰다
+    rehover();
     if (onSlide && i !== sentIdx) { sentIdx = i; onSlide(i, P.slides.length); }
   }
 
@@ -1246,7 +1115,7 @@
 
   // show 는 보이는 상태를 덮어쓴다(멱등 — 머리 주석 「두 화면 발표」). 청중 화면이 발표자 화면을 따라갈 때 부른다.
   function show(s) {
-    if (!P.on || P.board || !s || !P.slides.length) return;
+    if (!P.on || !s || !P.slides.length) return;
     const n = P.slides.length;
     const num = v => (v === undefined || v === null || v === "" || !isFinite(Number(v))) ? null : Math.trunc(Number(v));
     const ri = num(s.i), i = ri === null ? P.idx : Math.max(0, Math.min(ri, n - 1));
@@ -1325,7 +1194,7 @@
   // layoutCard 는 떠 있는 카드를 화면 안에 가두고(끌어 옮긴 자리·기본 자리) 그 자리·높이를 뿌리의 --pr-card-x·y·h 로 건다 — present.css 가
   // 카드와 경계(grip)를 거기에 둔다. 도킹이거나 노트를 접었으면 아무것도 하지 않는다.
   // 사람이 옮기지 않은 카드(기본 자리)는 보이는 판서 막대 아래에서 시작하고(cardTop), 높이 상한(--pr-card-max)도 그 자리부터 아래 줄 위까지다 —
-  // 긴 카드를 위로 당겨 막대를 덮지 않고 그 안에서 굴린다(itda-doc#161). 옮긴 카드는 지금처럼 present.css 의 상한이다.
+  // 긴 카드를 위로 당겨 막대를 덮지 않고 그 안에서 굴린다(itda-markdown#161). 옮긴 카드는 지금처럼 present.css 의 상한이다.
   // 높이는 자리를 건 뒤에 잰다(호스트 CSS 가 자리에 따라 상한을 더 줄일 수 있다).
   function layoutCard() {
     if (!P.on || !root || !notesEl || P.noteDock || !P.showNotes) return;
@@ -1354,7 +1223,7 @@
     root.style.setProperty(pre + "-y", top + "px");
     root.style.setProperty(pre + "-max", Math.max(80, root.clientHeight - top - HUD_H - CARD_M) + "px");
   }
-  // closeBtn 은 칸 머리 끝에 닫기 단추(×)를 단다(itda-doc#159 — 머리 주석 「닫기 단추」). mousedown 의 기본 동작(포커스 받기)을 막고, 누른 뒤에도
+  // closeBtn 은 칸 머리 끝에 닫기 단추(×)를 단다(itda-markdown#159 — 머리 주석 「닫기 단추」). mousedown 의 기본 동작(포커스 받기)을 막고, 누른 뒤에도
   // blur 한다 — 숨은 칸의 단추에 포커스가 남아 Enter·Space 가 그 몫으로 가지 않게(표지 점과 같다). 거품은 click 만 막는다: mousedown 은 칸 안이라
   // onMouse 가 넘김·크게 보기에서 빼고, 머리 끌기(onHeadDrag·onTocHeadDrag)는 단추 위 누르기를 건너뛴다.
   function closeBtn(head, label, key, close) {
@@ -1601,7 +1470,7 @@
   function setBlack(on) { P.black = on === undefined ? !P.black : on; root.classList.toggle("pr-black-on", P.black); syncOverlay(); paintHint(); if (P.black && ink) ink.pause(); if (P.black) endInputs(); if (inkMounted) { inkView.wake(); syncAud(); } emitState(); }
   function setNotes(on) { P.showNotes = on === undefined ? !P.showNotes : on; root.classList.toggle("pr-notes-on", P.showNotes); paintHint(); relayout(); }
 
-  // ---- 노트 표지 점(머리 주석 「노트 표지 점」). buildHint 는 발표자 화면(start)에서만 부른다 — 청중 열기·보드 발표에는 점이 없다(hintEl null).
+  // ---- 노트 표지 점(머리 주석 「노트 표지 점」). buildHint 는 발표자 화면(start)에서만 부른다 — 청중 열기에는 점이 없다(hintEl null).
   // 누르기: pointerdown 은 점에서 멈춰 판서(ink.js — root 의 pointerdown)가 획·레이저 누르기를 시작하지 않게 하고, mousedown 은 onMouse 가
   // 제외 목록(.pr-note-hint)으로 넘김·크게 보기에서 뺀다. 여는 것은 click 이다(키보드는 onKey — 발표가 keydown 을 모두 삼켜 단추의 기본 활성화가 없다).
   function buildHint() {
@@ -1617,7 +1486,7 @@
     paintHint();
   }
   // hintOn 은 점이 보이는가다: 슬라이드 발표의 발표자 화면이고, 지금 장에 노트가 있고, 노트 칸·한눈에 보기·검은 화면·크게 보기가 닫혀 있을 때.
-  function hintOn() { return !!(hintEl && P.on && !P.board && !P.audience && !P.showNotes && !P.grid && !P.black && !P.lightbox && hasNote(P.idx)); }
+  function hintOn() { return !!(hintEl && P.on && !P.audience && !P.showNotes && !P.grid && !P.black && !P.lightbox && hasNote(P.idx)); }
   // paintHint 는 점을 지금 상태에 맞춘다 — 보이면 .on, 숨으면 .on 을 떼고 aria-hidden·tabindex -1(읽기·포커스 차례에서 뺀다).
   // display 는 바꾸지 않는다: 켜질 때 서서히 나타나기는 .on 의 전환이다(present.css).
   function paintHint() {
@@ -1664,7 +1533,7 @@
     return im;
   }
   // linkAt 은 누른 자리 t 에서 열 링크를 찾는다: 덱의 지금 슬라이드 안 a[href] 로, 아직 숨은 단계(.pr-pending) 안이 아니고 href 가
-  // #·http·https·mailto·tel 일 때만(호스트의 링크 처리와 같은 판정 — 호스트 전용 앵커 ItdaPresentHost.ownLink 는 아니다). 없으면 null(파일 링크도 — 크게 보기·빈 곳 규칙).
+  // #·http·https·mailto·tel 일 때만(호스트의 링크 처리와 같은 판정 — 호스트 전용 앵커 ItdaPresentHost.ownLink 는 아니다). 없으면 null(파일 링크도 — 가장자리 넘김·크게 보기·빈 곳 규칙). 띠 안이어도 이것이 열 링크면 넘기지 않는다(sideAt).
   function linkAt(t) {
     if (!t || !t.closest || !deck || !deck.contains(t)) return null;
     const a = t.closest("a[href]"), cur = P.slides[P.idx];
@@ -1695,7 +1564,7 @@
   // 덱 안 링크의 click·auxclick 도 언제나 먹는다 — 창이 그 주소로 이동하지 않게. 링크는 그 링크 위에서 눌렀을 때(linkDown)만 연다:
   // 넘김으로 누른 자리에 늦게 나타난 링크(숨은 단계)는 뒤따르는 click 으로 열리지 않는다.
   // 겹침 층(호스트 요소) 안의 click·auxclick 은 건드리지 않는다 — 깃발도 그대로 둔다(층 밖 다음 click 의 몫이다).
-  // 깃발(eats)은 뒤따르는 click 하나를 먹을 몫을 세운 누르기(주인 — { up: 그 누르기를 뗐는가 })마다 하나씩 든 목록이다(itda-doc#157 리뷰 3회차).
+  // 깃발(eats)은 뒤따르는 click 하나를 먹을 몫을 세운 누르기(주인 — { up: 그 누르기를 뗐는가 })마다 하나씩 든 목록이다(itda-markdown#157 리뷰 3회차).
   // 주인은 마우스 흐름(MOUSE — onMouse 의 mousedown 이 세운 것)이거나 판서 레이저 누르기(ink.js onUp·settle 이 넘긴 주인)다.
   // click 은 떼기 뒤에 오므로 뗀 주인의 깃발 하나만 먹는다(eatOne — 먼저 세운 것부터). 누른 채 거둔 레이저 누르기의 깃발(up 거짓)은 그 누르기를 뗄 때까지
   // 남의 click 에 쓰이지 않는다. 내리기: mousedown(onMouse)은 뗀 주인의 깃발을 내린다 — click 이 오지 않은(밖으로 끌어 놓음) 지난 누르기의 몫이다.
@@ -1749,29 +1618,42 @@
     if (P.lightbox) { eat(MOUSE); closeLightbox(); return; } // 라이트박스가 창을 덮으므로 밖에서 오는 누르기는 드물다(방어)
     if (P.grid || e.target.closest(NOT_STAGE)) return;
     // 판서가 링크보다 먼저다 — 펜·형광펜·지우개의 왼쪽 누르기는 링크 위에서도 그리기다: 뒤따르는 click 을 먹어 링크가 열리지 않는다.
-    // 레이저는 떼는 때 ink.js 가 클릭인지 판단한다(inkClick). 보드 발표에는 판서가 없다(ink 없음)
+    // 레이저는 떼는 때 ink.js 가 클릭인지 판단한다(inkClick)
     const inking = ink ? ink.takes(e) : "";
     if (inking) { if (inking === "draw") eat(MOUSE); return; }
     // 확대 중 슬라이드 위 누르기는 옮기기다(onZDown) — 넘김·링크·크게 보기가 아니고 뒤따르는 click 도 먹는다. 검은 화면은 지금처럼 어디든 다음이다(넘어가면 원래 크기)
     if (zoomed() && !P.black) { eat(MOUSE); return; }
-    // 가장자리 왼쪽 누르기는 넘김이다 — 링크·크게 보기보다 먼저(머리 주석 「조작」 누르기). 보드 발표·검은 화면에는 가장자리가 없다
-    const side = e.button === 0 && !P.black && !P.board ? edgeAt(e.clientX) : 0;
+    // 가장자리 왼쪽 누르기는 넘김이다 — 크게 보기보다 먼저, 열 링크 위는 빼고(sideAt — 머리 주석 「조작」 누르기). 검은 화면에는 가장자리가 없다
+    const side = e.button === 0 && !P.black ? sideAt(e.target, e.clientX) : 0;
     // 링크 위 왼쪽 클릭은 크게 보기가 아니라 링크 동작이다 — 여는 것은 뒤따르는 click(eatClick). 검은 화면에서는 아니다(어디든 다음)
     if (!side && e.button === 0 && !P.black) { const a = linkAt(e.target); if (a) { linkDown = a; return; } }
-    // 보드 발표: 그림·표는 라이트박스, 그 밖의 누르기는 아무것도 하지 않는다(다음 장이 없다)
-    if (P.board) { if (e.button === 0 && !P.black) { const hit = zoomTarget(e.target); if (hit) { eat(MOUSE); openLightbox(hit); } } return; }
     pressAt(e.target, e.button, side, MOUSE);
   }
-  // edgeHover 는 마우스 자리 e 의 가장자리를 root 클래스(pr-edge-at-prev·pr-edge-at-next)로 건다 — present.css 가 그 표시를 진하게 하고
-  // 화살표 커서를 쓴다(.pr-edge 는 누르기를 받지 않아 :hover 가 없다). 부품 위·검은 화면·보드 발표·창 밖(e 없음)이면 내린다.
+  // edgeHover 는 마우스 자리 e 의 가장자리(sideAt — 누르기와 같은 판정)를 root 클래스(pr-edge-at-prev·pr-edge-at-next)로 건다 — present.css 가
+  // 그 표시를 진하게 하고 화살표 커서를 쓴다(.pr-edge 는 누르기를 받지 않아 :hover 가 없다). 부품 위·검은 화면·창 밖(e 없음)·
+  // 띠 위 열 링크(누르면 링크를 연다 — 링크 제 커서)면 내린다.
   // 숨김 규칙(쉬는 화면·판서·확대·크게 보기·한눈에 보기)은 present.css 가 그대로 한다
   function edgeHover(e) {
+    hoverAt = e ? { x: e.clientX, y: e.clientY } : null;
+    markEdge(e && e.target, e ? e.clientX : 0);
+  }
+  // markEdge 는 대상 t·창 x 좌표의 표시를 건다(edgeHover·rehover 가 함께 쓴다)
+  function markEdge(t, x) {
     if (!root) return;
-    const t = e && e.target;
-    const side = t && t.closest && !t.closest(NOT_STAGE) && !P.black && !P.board ? edgeAt(e.clientX) : 0;
+    const side = t && t.closest && !t.closest(NOT_STAGE) && !P.black ? sideAt(t, x) : 0;
     root.classList.toggle("pr-edge-at-prev", side < 0);
     root.classList.toggle("pr-edge-at-next", side > 0);
   }
+  // rehover 는 마우스를 움직이지 않은 채 장·단계가 바뀐 뒤(goNow·나가는 장 정리) 마지막 마우스 자리의 표시를 다시 잰다 — 판정(sideAt)이 자리 아래
+  // 대상(열 링크)을 따르므로, 띠 위에 링크가 새로 나타나거나 사라지면 표시도 따라 바뀌게(띠 위 링크 리뷰 1회차). 자리 아래 대상은
+  // document.elementFromPoint 로 다시 얻는다(.pr-edge 는 누르기를 받지 않아 잡히지 않는다). 그 함수가 없는 곳·창 밖이면 그대로 둔다
+  function rehover() {
+    if (!hoverAt || typeof document.elementFromPoint !== "function") return;
+    markEdge(document.elementFromPoint(hoverAt.x, hoverAt.y), hoverAt.x);
+  }
+  // sideAt 은 누른 자리(대상 t·창 x 좌표)의 넘김 방향이다 — 열 링크(linkAt) 위면 0(링크 동작), 아니면 edgeAt.
+  // 왼쪽 단추 누르기(onMouse)·레이저 클릭(inkClick)·가장자리 표시(edgeHover)가 함께 쓴다(머리 주석 「조작」 누르기)
+  function sideAt(t, x) { return linkAt(t) ? 0 : edgeAt(x); }
   // edgeAt 은 창 x 좌표가 무대(.pr-stage) 왼쪽 가장자리면 -1, 오른쪽 가장자리면 1, 아니면 0 이다(폭 EDGE_FRAC·EDGE_MIN·EDGE_MAX).
   // 무대는 붙인 노트·목차 칸을 뺀 슬라이드 자리다 — 칸을 붙이면 가장자리도 칸 안쪽으로 온다(칸 위 누르기는 onMouse 가 먼저 뺀다)
   function edgeAt(x) {
@@ -1783,7 +1665,7 @@
     if (dx < 0 || dx > w) return 0;
     return dx < ew ? -1 : dx > w - ew ? 1 : 0;
   }
-  // pressAt 은 슬라이드 위 누르기 하나다(링크는 부른 쪽이 먼저 갈랐다). side 는 edgeAt 의 값이다(왼쪽 단추일 때만 잰다).
+  // pressAt 은 슬라이드 위 누르기 하나다(링크는 부른 쪽이 먼저 갈랐다). side 는 sideAt 의 값이다(왼쪽 단추일 때만 잰다).
   // 오른쪽 단추 = 이전. 왼쪽 단추: 검은 화면이면 어디든 다음(화면이 가려져 있다), 가장자리면 이전·다음, 그 밖은 크게 볼 대상(zoomTarget)이면
   // 크게 보기, 아니면 아무것도 하지 않는다(가운데 빈 곳은 넘기지 않는다). own 은 크게 보기를 연 누르기의 뒤따르는 click 을 먹을 깃발의 주인이다(null 이면 세우지 않는다)
   function pressAt(target, button, side, own) {
@@ -1804,21 +1686,21 @@
       slides: () => P.slides, idx: () => P.idx, scale: effScale, res: () => P.scale, paused: () => !!(P.grid || P.lightbox || P.black || wbOn()),
       click: inkClick, eatClick: own => eat(own || MOUSE), wake, settleTransition, busy: () => !!(pinch || pan), loupe: showLoupe, flick: loupeFlick,
       // 도구가 바뀌면 진행 중인 집기·옮기기를 끝낸다 — 시작할 때의 도구(확대냐 돋보기 지름이냐)로 이어 가지 않게.
-      // 판서 막대가 나타나거나 사라지므로 기본 자리 카드를 다시 놓는다(cardTop — itda-doc#161)
+      // 판서 막대가 나타나거나 사라지므로 기본 자리 카드를 다시 놓는다(cardTop — itda-markdown#161)
       toolSet: () => { dropTouches(); layoutCard(); layoutToc(); } });
     // 판서 막대 상자 전체(단추 행 + 안내 줄)의 크기 바뀜 — 숨김↔보임(검은 화면·한눈에 보기·크게 보기에서 돌아올 때 포함)·안내가 뜨고 질 때 — 에
     // 기본 자리 카드를 다시 놓는다(cardTop 이 막대 아래 끝을 다시 읽는다). 상태 처리기마다 덧대지 않고 이 관찰 하나로 한다. 발표 끝(stop)에 끊는다
     const bar = root.querySelector(".pr-ink-bar");
     if (bar && window.ResizeObserver) { barRO = new ResizeObserver(() => { layoutCard(); layoutToc(); }); barRO.observe(bar); }
   }
-  // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 가장자리 넘김이 먼저, 그다음 링크가 크게 보기보다 먼저다(x 는 누른 자리의 창 x 좌표).
+  // inkClick 은 움직이지 않은 레이저 클릭이다 — 도구가 꺼진 클릭과 같다: 열 링크가 먼저(띠 안이어도), 그다음 가장자리 넘김, 그다음 크게 보기다(sideAt — x 는 누른 자리의 창 x 좌표).
   // 복사 단추 위 누르기는 판서가 시작하지 않아(ink.js BLOCKED) 여기 오지 않는다.
   // 다만 링크를 여는 것은 뒤따르는 click(eatClick)이 아니라 여기다: 레이저는 포인터를 잡고 있어 click 이 링크가 아니라 root 로 올 수 있다. 그 click 은 깃발로 먹는다.
   // own 은 그 깃발의 주인이다(ink.js onUp — 뗀 누르기). null 이면(그 누르기 자신의 터치 접촉을 취소했다, ink.js press.state "quiet") 뒤따르는 click 이
-  // 없으므로 깃발을 세우지 않는다 — 남은 깃발이 별개 단추의 mousedown 없는 click 을 먹지 않게(itda-doc#157). 다른 누르기가 세운 깃발은 건드리지 않는다(리뷰 3회차)
+  // 없으므로 깃발을 세우지 않는다 — 남은 깃발이 별개 단추의 mousedown 없는 click 을 먹지 않게(itda-markdown#157). 다른 누르기가 세운 깃발은 건드리지 않는다(리뷰 3회차)
   function inkClick(target, button, x, own) {
     if (zoomed()) return; // 확대 중 누르기는 넘김·링크·크게 보기가 아니다(onMouse 와 같다 — 머리 주석 「집어 확대·돋보기」)
-    const side = button === 0 ? edgeAt(x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
+    const side = button === 0 ? sideAt(target, x) : 0; // 쉬는 화면(검은 화면)의 누르기는 여기 오지 않는다(ink.js onUp)
     const a = button === 0 && !side ? linkAt(target) : null;
     if (!a) { pressAt(target, button, side, own); return; }
     eat(own);
@@ -1847,7 +1729,6 @@
     if (e.isComposing) return;
     // 라이트박스가 열린 동안: Esc·Space·Enter 는 닫기만(발표를 끝내거나 넘기지 않는다), 다른 키는 삼킨다
     if (P.lightbox) { if (k === "Escape" || k === " " || k === "Enter") closeLightbox(); return; }
-    if (P.board) { if (P.black && k !== "b" && k !== "B" && k !== ".") setBlack(false); else boardKey(k); return; }
     if (P.grid) {
       const cols = Number(gridEl.style.getPropertyValue("--cols")) || 4;
       if (k === "Escape" || k === "g" || k === "G") toggleGrid(false);
@@ -1895,9 +1776,6 @@
     return wbOn();
   }
 
-  // boardDeck 은 보드 발표 중이면 덱({root, scroller}), 아니면 null 이다 — 공유 위치를 재는 쪽(호스트)이 쓴다.
-  function boardDeck() { return P.on && P.board ? { root: deck, scroller: stage } : null; }
-
   // current 는 지금 발표의 {on, index, total} 이다(발표 중 공유를 시작했을 때 지금 슬라이드를 한 번 보내려고 — 호스트).
   function current() { return { on: P.on, index: P.on ? P.idx : -1, total: P.slides.length }; }
 
@@ -1908,14 +1786,14 @@
   }
   // setPenOnly 는 발표 중 펜만 판서를 바꾼다(머리 주석 「펜만 판서」 setPenOnly).
   function setPenOnly(b) {
-    if (!P.on || P.board || P.audience) return false;
+    if (!P.on || P.audience) return false;
     P.penOnly = !!b;
     if (root) root.classList.toggle("pr-pen-only", P.penOnly);
     if (ink) ink.setPenOnly(P.penOnly);
     return true;
   }
   // setNextPreview·setClock 은 발표 중 발표자 보조를 바꾼다(머리 주석 「발표자 보조」).
-  function presenterOn() { return P.on && !P.board && !P.audience && !!root; }
+  function presenterOn() { return P.on && !P.audience && !!root; }
   function setNextPreview(b) {
     if (!presenterOn()) return false;
     P.nextPreview = !!b;
@@ -1931,7 +1809,7 @@
     if (clockEl) clockEl.textContent = P.clock ? clockText(new Date()) : "";
     return true;
   }
-  window.ItdaPresent = { setShareSummary, setPenOnly, setNextPreview, setClock, setZoom: hostZoom, resetZoom, start, startBoard, boardDeck, boardBarWidth, stop, next, prev, jump, show, toggleGrid, setBlack, setNotes, setDock, setToc, setTocDock, closeLightbox, current, whiteboard, ink: () => ink, state: P,
+  window.ItdaPresent = { setShareSummary, setPenOnly, setNextPreview, setClock, setZoom: hostZoom, resetZoom, start, stop, next, prev, jump, show, toggleGrid, setBlack, setNotes, setDock, setToc, setTocDock, closeLightbox, current, whiteboard, ink: () => ink, state: P,
     // inkView 는 청중 화면이 발표자 판서를 받아 그리는 view(ink.js view)다 — 머리 주석 「두 화면 발표」 판서 받기. ink.js 가 없으면 null
     inkView: inkViewOf,
     // inkHeld 는 판서 입력이 진행 중인가다(머리 주석 「펜만 판서」) — 호스트가 손가락 밀기를 버릴지 정할 때 묻는다.

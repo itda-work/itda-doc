@@ -83,6 +83,13 @@
   --code-hl-bg: #fdf0c4;
   --code-hl-bar: #d4a017;
   --code-dim-opacity: 0.45;
+  /* 글자 강조(itda-hyve#1173)·TODO·FIXME 표지(itda-hyve#1171) — initial(값 없음)이면 규칙(아래 pre .codemark·.codetag-*)이 그 코드 상자에서 섞은 대체값을 쓴다 */
+  --code-mark-bg: initial;
+  --code-mark-line: initial;
+  --code-todo-bg: initial;
+  --code-todo-fg: initial;
+  --code-fixme-bg: initial;
+  --code-fixme-fg: initial;
   --ln-w: 2ch;
   --quote-bar: var(--rule);
   --quote-ink: var(--ink);
@@ -100,7 +107,7 @@
   --lead-bg: transparent;
 
   --alert-note: #2f6fdb; --alert-tip: #1f8a4c; --alert-important: #7c4dcc; --alert-warning: #b7791f; --alert-caution: #c53030;
-  --alert-todo: #57677a; /* 할 일(작성자 메모) — 다섯 알림과 구별되는 청회색, itda-doc#74 */
+  --alert-todo: #57677a; /* 할 일(작성자 메모) — 다섯 알림과 구별되는 청회색, itda-markdown#74 */
   --alert-question: #0f7b8a; /* 질문(독자에게 던지는 물음) — 청록, itda-hyve#1128 */
   --alert-bg-alpha: 8%;
 
@@ -157,38 +164,11 @@
   --slide-scrim-ink: #ffffff;
   --slide-scrim-muted: rgba(255, 255, 255, 0.82);
 
-  /* 보드(itda-work/itda-hyve#362)·KPI. --kpi-size 는 문서(A4)의 값 글자이고 슬라이드·보드는 배수로 키운다. --kpi-min-size 는 보드 타일에서 값을 줄이는 하한
-     (dashboard.js fitKPI — 그 밑으로는 줄이지 않고 줄을 바꾸거나 보조 글을 숨긴다). 오름·내림 색은 기호(▲▼+−)와 함께 쓴다. */
-  --board-pad: 22pt;
-  --board-gap: 9pt;
-  --board-head-h: 28pt;
-  --board-bg: var(--slide-bg);
-  --tile-radius: 5pt;
-  --tile-bg: var(--paper);
-  --tile-border: 0.75pt solid var(--rule);
-  --tile-pad: 9pt 11pt;
-  --tile-head-size: 12pt;
-  --tile-text-size: 10.5pt;
+  /* KPI. --kpi-size 는 문서(A4)의 값 글자이고 슬라이드는 배수로 키운다. 오름·내림 색은 기호(▲▼+−)와 함께 쓴다. */
   --kpi-size: 19pt;
-  --kpi-min-size: 12pt;
   --slide-kpi-size: calc(var(--kpi-size) * 1.6); /* 슬라이드의 KPI 값 — 슬라이드 배율(--slide-scale)을 곱한다 */
   --kpi-up: #1a7f37;
   --kpi-down: #c62828;
-  /* 타일 상태(타일을 여는 제목의 class ok·warn·bad — itda-work/itda-hyve#1038 3단계 B): 타일 왼쪽 띠와 머리 표식 글자(✓·!·✕)의 색.
-     색만으로 뜻을 전하지 않는다 — 표식 글자가 셋을 가르고(흑백 테마에서도), 읽는 프로그램에는 「정상」·「주의」·「위험」 글이 간다(dashboard.js markStatus) */
-  --status-ok: #1a7f37;
-  --status-warn: #9a6700;
-  --status-bad: #c62828;
-  /* 보드 움직임(3단계 C, dashboard.js motion): 처음 그릴 때 타일 등장(시간·떠오르는 거리·늦춤 배율 — 늦춤은 dashboard.js 가 읽는 차례로 0~0.3초를 준다),
-     다시 그릴 때 본문이 바뀐 타일 강조(시간). 늦춤 배율 0 이면 함께 나타난다. 등장을 끄려면 시간 0s·늦춤 배율 0 을 함께, 강조를 끄려면 시간 0s. 인쇄·움직임 줄이기에는 움직임이 없다 */
-  --board-enter-time: 0.3s;
-  --board-enter-rise: 6px;
-  --board-enter-stagger: 1;
-  --board-flash-time: 1s;
-  /* 타일 잇기(타일을 여는 제목의 to= — itda-work/itda-hyve#1038 3단계 D, dashboard.js links)의 선·화살촉 색과 선 굵기. 화살촉 크기는 틈(--board-gap)이 정한다.
-     --board-link 는 :root 의 --muted 로 계산돼 내려온다 — 보드 격자 안에서 --muted 를 다시 정하는 테마(night)는 --board-link 도 그 블록에서 준다 */
-  --board-link: var(--muted);
-  --board-link-width: 1.25pt;
 
   --caption-size: 9pt;
   --caption-color: var(--muted);
@@ -312,7 +292,7 @@ body.paper-a4-landscape { --page-w: 297mm; --page-h: 210mm; }
 .page-body kbd { font-family: var(--font-mono); font-size: 0.85em; border: 0.75pt solid var(--kbd-line, var(--rule)); border-bottom-width: 1.5pt; border-radius: 2pt; padding: 0 3pt; }
 .page-body hr { border: 0; border-top: 0.75pt solid var(--rule); margin: 10pt 0; }
 .page-body img { max-width: 100%; max-height: var(--img-max-h, 200mm); }
-/* 그림 테두리(itda-doc#97): 흰 바탕 스크린샷이 쪽과 섞이지 않게 테마의 가는 선(--rule)을 바탕 쪽으로 옅게 두른다. 문장 속이 아닌 그림만 고른다:
+/* 그림 테두리(itda-markdown#97): 흰 바탕 스크린샷이 쪽과 섞이지 않게 테마의 가는 선(--rule)을 바탕 쪽으로 옅게 두른다. 문장 속이 아닌 그림만 고른다:
      - 그림만 있는 문단 — mdoc 이 figure 로 바꾼다(mdoc/transform.go figure)
      - 링크 단 그림 한 줄([![](a.png)](url)) — mdoc 이 그 문단에 class img-link 를 단다(transform.go imgLink — 막은 링크면 p > img)
      - 슬라이드 가로 배치(p.fit-row 의 그림)와 분할 패널(.slide-panel 의 그림 — cover 인 img-fill 은 뺀다)
@@ -321,7 +301,7 @@ body.paper-a4-landscape { --page-w: 297mm; --page-h: 210mm; }
    자리를 채우는 그림(패널·.fit)은 상자가 그림보다 커서 선이 빈 띠를 감싸므로 pager.js fitImages 가 상자를 그림 크기로 줄인다.
    이 규칙의 선은 --img-border: none 으로 끈다. 특이도는 :where 로 (0,1,0)·(0,0,1)이라 테마 CSS 의 그림 규칙이 고르는 그림에서는 그 규칙이 이긴다.
    내장 테마는 이 대상 img 의 border·padding 을 직접 덮지 않고 기본 테두리 모양을 --img-border·--img-radius 로만 정한다
-   — 대상마다 모양이 갈리지 않게(itda-doc#101, 시험 themes TestBuiltinNoImageBorderRule) */
+   — 대상마다 모양이 갈리지 않게(itda-markdown#101, 시험 themes TestBuiltinNoImageBorderRule) */
 .page-body :where(figure > img, p.img-link > img, p.img-link > a > img, .page.slide .page-body > p.fit-row > img, .page.slide .page-body > p.fit-row > a > img),
 :where(.page.slide > .slide-panel) img:where(:not(.img-fill, a.yt *)) { border: var(--img-border); border-radius: var(--img-radius); }
 .page-body ul, .page-body ol { margin: 0 0 var(--paragraph-gap); }
@@ -421,14 +401,14 @@ h1 > .header-section-number::after { content: "."; }
   background: color-mix(in srgb, var(--c) var(--alert-bg-alpha), var(--paper)); border-radius: 0 3pt 3pt 0; }
 .markdown-alert > :last-child { margin-bottom: 0; }
 .markdown-alert-title { font-weight: 700; color: var(--c); margin: 0 0 2pt !important; font-size: 0.95em; }
-/* 알림 제목(> [!NOTE] 제목, itda-doc#169 — mdoc/render.go alertHeading): 종류 이름·사이 점은 종류 색 그대로, 제목 글은 본문 색.
+/* 알림 제목(> [!NOTE] 제목, itda-markdown#169 — mdoc/render.go alertHeading): 종류 이름·사이 점은 종류 색 그대로, 제목 글은 본문 색.
    제목만 있고 본문이 없는 알림은 제목 줄 아래 여백을 없앤다 */
 .markdown-alert-heading { color: var(--ink); letter-spacing: normal; }
 .markdown-alert-title:last-child { margin-bottom: 0 !important; }
 .markdown-alert-tip { --c: var(--alert-tip); } .markdown-alert-important { --c: var(--alert-important); }
 .markdown-alert-warning { --c: var(--alert-warning); } .markdown-alert-caution { --c: var(--alert-caution); }
 .markdown-alert-todo { --c: var(--alert-todo); } .markdown-alert-question { --c: var(--alert-question); }
-/* 남은 할 일 모음(:::todos, itda-doc#74 — mdoc/todos.go). 할 일 알림과 같은 색 막대, 항목마다 제목 경로(흐린 글자)와 첫 줄 글 */
+/* 남은 할 일 모음(:::todos, itda-markdown#74 — mdoc/todos.go). 할 일 알림과 같은 색 막대, 항목마다 제목 경로(흐린 글자)와 첫 줄 글 */
 nav.todos { margin: 9pt 0; padding: 4pt 11pt; border-left: 3pt solid var(--alert-todo); }
 nav.todos ul { list-style: none; padding: 0; margin: 0; }
 nav.todos li { margin: 0; padding: 2pt 0; }
@@ -439,8 +419,18 @@ nav.todos .todos-empty { color: var(--muted); margin: 0; }
 
 /* 그림·표 캡션 — 번호는 CSS 카운터(설계 1.7). 쪽 상자들의 공통 조상(#pages)에서 센다. */
 .pages { counter-reset: fig tbl; }
-.page-body figure { margin: 10pt 0; text-align: center; }
+/* 그림 여백(itda-markdown#180): mdoc 이 단독 그림의 figure 에 정한 변만 --fig-mt·--fig-mr·--fig-mb·--fig-ml(바깥)·--fig-pt·--fig-pr·--fig-pb·--fig-pl(안)을
+   단다(이미지 속성 margin·padding 과 frontmatter image-margin·image-padding 을 변 단위로 합친 값 — mdoc/imagebox.go). 변수가 없는 변은 지금 테마 여백
+   그대로다. 가로 배치 그림은 img 에 단다(아래 「가로 배치」). figure 가 margin 을 가지므로 width=N% 는 여백을 뺀 너비 기준이다 */
+.page-body figure { margin: var(--fig-mt, 10pt) var(--fig-mr, 0) var(--fig-mb, 10pt) var(--fig-ml, 0); text-align: center; }
 .page-body figure img { display: block; margin: 0 auto; }
+/* 링크 단 그림 한 줄(p.img-link)은 여백을 정했을 때만 mdoc 이 class img-box 와 변수를 그 문단에 단다(itda-markdown#180 추가 결정 1) — 정하지 않은 변은
+   보통 문단 여백(위 「.page-body p」의 0 0 --paragraph-gap)이다. img-box 가 없는 img-link 는 지금 그대로다.
+   분할 패널·배경 자리로 옮겨진 블록(.slide-panel·.slide-bg — .page-body 밖)에는 이 규칙과 아래 img-pad 가 닿지 않는다(추가 결정 2) */
+.page-body p.img-link.img-box { margin: var(--fig-mt, 0) var(--fig-mr, 0) var(--fig-mb, var(--paragraph-gap)) var(--fig-ml, 0); }
+/* 그림 안 여백: padding 을 정한 그림의 img(class img-pad)는 테두리(--img-border)와 그림 사이를 종이색으로 채운다 — 테두리가 padding 바깥이다.
+   border-box 라 width=N%·max-height 가 padding 을 품는다(칸·본문을 넘치지 않는다) */
+.page-body img.img-pad { box-sizing: border-box; padding: var(--fig-pt, 0) var(--fig-pr, 0) var(--fig-pb, 0) var(--fig-pl, 0); background-color: var(--paper); }
 .page-body figcaption { font-size: var(--caption-size); color: var(--caption-color); margin-top: 4pt; }
 .page-body figcaption::before { counter-increment: fig; content: var(--figure-label) " " counter(fig) ". "; font-weight: 600; color: var(--ink); }
 
@@ -638,7 +628,7 @@ nav.todos .todos-empty { color: var(--muted); margin: 0; }
 math { font-family: var(--font-math), var(--font-body), math; font-style: normal; font-weight: normal; letter-spacing: normal; text-indent: 0; text-transform: none; direction: ltr; }
 math[display="block"] { display: block; display: block math; }
 .math-display { margin: 6pt 0; overflow-x: auto; overflow-y: hidden; }
-/* 쪽·슬라이드·보드(transform 으로 확대하는 쪽 상자)에서는 굴림 상자를 만들지 않는다 — 넓은 수식이 굴러가면 쪽 전체가 흐려진다(itda-hyve#752).
+/* 쪽·슬라이드(transform 으로 확대하는 쪽 상자)에서는 굴림 상자를 만들지 않는다 — 넓은 수식이 굴러가면 쪽 전체가 흐려진다(itda-hyve#752).
    넓은 수식은 pager.js fitMath 가 본문 너비에 맞춰 줄인다. 두 축 모두 clip 이다: 한 축만 clip 이고 다른 축이 hidden 이면 clip 이 hidden 으로 계산돼
    굴림 상자가 그대로 남는다(CSS Overflow). 쪽 상자 밖(노트 칸·발표 노트)과 이어보기(CSS zoom — 너비가 창을 따른다)는 위 규칙대로 굴러간다. */
 .page:not(.page-flow) .math-display { overflow: hidden; overflow: clip; }
@@ -741,6 +731,33 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .page-body [align="center"] { text-align: center; }
 .page-body table.cont { border-top: var(--table-top-rule); }
 .page-body tfoot td { font-weight: 600; }
+/* 짧은 낱말 지키기: 쪽의 overflow-wrap: anywhere 는 칸의 최소 너비를 한 글자로 만들어, 긴 글 열 옆의 「담당자」 가 한 글자씩 세로로 쪼개졌다.
+   mdoc 이 낱말을 쪼개지 않아도 들어가는 표에 data-words 를(값은 필요한 너비의 단계), 그 안에서 쪼개도 되는 칸(긴 URL 등)에 data-word-break 를, 줄을
+   바꾸지 않을 칸에 data-word-nowrap 을 단다(mdoc/tablewords.go — WebKit 은 한글이 섞인 「12,000,000원」 을 keep-all 이어도 쉼표 뒤에서 나눈다).
+   표시 없는 표는 anywhere 그대로다. 쪽·슬라이드는 pager.js fitQueueWords 가 재어 넘치는 표의 표시를 떼고, 이어보기·내보낸 HTML 은 쪽 상자 너비로
+   고른다 — s 는 늘, m 은 33em, l 은 50em 부터(em 은 본문 글자. 단계 상한 30·45em(표 글자) ÷ 본문 몫 0.85 ÷ 글자 비 약 1.1 에 칸 여백이 넓은 테마의
+   몫을 더했다). 글자가 큰 contrast 는 가장 넓을 때도 47.2em(756px)이라 따로 받는다 — 칸 여백이 좁아 들어간다. 여러 낱말이 든 짧은 칸
+   (data-word-nowrap="line")은 단계에 셈하지 않은 자리를 쓰므로 s·m 표에서도 l 과 같은 너비부터 지킨다.
+   쪼개도 되는 칸의 최소 너비는 긴 낱말 칸 8em, 자리 때문에 푼 칸(값 room) 5em — 낱말이 두 줄에 들 너비다(mdoc 의 wordBreakMin·wordRoomMin 과 같은 값.
+   더 좁으면 이웃 짧은 열에 눌려 날짜 범위·합계 금액이 표시가 없을 때보다 잘게 부서진다).
+   쪽 상자 너비를 모르는 엔진의 이어보기는 s 만 지킨다. 선택자 전체가 :where 라 특이도 0 — 테마의 th·td 규칙이 이긴다 */
+:where(.page-body:not(.flow-view) table[data-words] :is(th, td):not([data-word-break]), .page-body table[data-words="s"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-break], .page-body table[data-words="s"] [data-word-break]) { min-width: 8em; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-break="room"], .page-body table[data-words="s"] [data-word-break="room"]) { min-width: 5em; }
+:where(.page-body:not(.flow-view) table[data-words] [data-word-nowrap]:not([data-word-break]), .page-body table[data-words="s"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
+@container (min-width: 33em) {
+  :where(.page-body.flow-view table[data-words="m"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-break]) { min-width: 8em; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-break="room"]) { min-width: 5em; }
+  :where(.page-body.flow-view table[data-words="m"] [data-word-nowrap=""]:not([data-word-break])) { white-space: nowrap; }
+}
+@container (min-width: 50em) or ((min-width: 47em) and (min-width: 740px)) {
+  :where(.page-body.flow-view table[data-words="l"] :is(th, td):not([data-word-break])) { overflow-wrap: break-word; }
+  :where(.page-body.flow-view table[data-words="l"] [data-word-break]) { min-width: 8em; }
+  :where(.page-body.flow-view table[data-words="l"] [data-word-break="room"]) { min-width: 5em; }
+  :where(.page-body.flow-view table[data-words] [data-word-nowrap]:not([data-word-break])) { white-space: nowrap; }
+}
+.page-body :is(th, td)[data-word-break] { box-sizing: content-box; } /* 창 틀의 * { box-sizing: border-box } 아래에서는 칸 여백이 최소 너비를 다 먹는다 */
 
 /* 코드 */
 .page-body code { font-family: var(--font-mono); font-size: 0.88em; background: var(--code-bg); border-radius: 2pt; padding: 0.5pt 3pt; }
@@ -749,7 +766,7 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   padding: 7pt 10pt; border-radius: 3pt; margin: 8pt 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: normal; }
 .page-body pre code { background: none; padding: 0; font-size: inherit; }
 /* 표 머리 안 인라인 코드: 글자색은 머리 글자색(--table-head-ink, 머리 안 링크면 그 링크 색)을 따르고, 상자는 그 글자색을 옅게 깐다 —
-   진한 머리(bold·spine)에서 옅은 --code-bg 위 흰 글자가 되지 않게(itda-doc#19). 특이도 (0,1,2)라 본문 링크 안 코드 규칙
+   진한 머리(bold·spine)에서 옅은 --code-bg 위 흰 글자가 되지 않게(itda-markdown#19). 특이도 (0,1,2)라 본문 링크 안 코드 규칙
    (.page-body a code)과 같고 뒤에 있어 이긴다. color-mix 를 모르는 엔진은 상자 없이 글자만이다 */
 .page-body th code { color: inherit; background: var(--head-code-bg, transparent); }
 @supports (color: color-mix(in srgb, black 16%, transparent)) {
@@ -873,7 +890,37 @@ menclose { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 :where(.page-body, .sn-body, .pr-notes-body) pre .hl-gd { background: var(--code-diff-del); }
 .pr-notes-body { --code-title-fg: #aab7c9; --code-title-line: #3a4250; --code-hl-bg: #4a4020; --code-hl-bar: #e6c04a;
   --code-kw: #c9a5ff; --code-str: #8fdfb2; --code-com: #aab7c9; --code-num: #ffbf83;
-  --code-fn: #99c5ff; --code-type: #8dd8ed; --code-op: #f4a5a5; --code-diff-add: #24513e; --code-diff-del: #59333b; }
+  --code-fn: #99c5ff; --code-type: #8dd8ed; --code-op: #f4a5a5; --code-diff-add: #24513e; --code-diff-del: #59333b;
+  --code-mark-bg: #514210; }
+/* 코드 블록 주석 안 TODO·FIXME(itda-hyve#1171 — codelines.js markTags 가 단 span.codetag): 배경색 + 글자색, 주석 기울임 해제(굵게는 같은 줄 열 정렬을
+   실제 창에서 재기 전이라 넣지 않았다). 고정폭 열이 밀리지 않게 가로 padding·margin·border 는 주지 않고 둘레 여백은 box-shadow 로만 그린다.
+   색은 코드 상자를 따른다 — 배경은 노랑(TODO)·빨강(FIXME) 22% 를 상자 바탕 --code-bg 에 섞고, 글자는 테마가 그 상자에 맞춰 둔 코드 색(TODO 는
+   숫자색 --code-num, FIXME 는 연산자색 --code-op)이다(대비는 itda-hyve#1171 보고 — 이 저장소에서는 미검증). 테마가 --code-todo-bg·--code-todo-fg·
+   --code-fixme-bg·--code-fixme-fg 를 정하면 그 값이 이긴다. 발표 노트 칸(.pr-notes-body)은 상자 바탕(present.css #222731)을 --code-bg 로 두지 않아
+   배경만 그 바탕으로 섞은 값을 따로 둔다. 흐린 줄(.ln.dim)의 불투명도는 덮어쓰지 않는다. 인쇄·PDF 에서도 배경이 찍히게 print-color-adjust: exact.
+   값은 데스크톱 itda-hyve 의 app.css(#1171)에서 그대로 옮겼다 — 원본의 규칙 안 지역 변수(--ct-bg)는 같은 식을 background·box-shadow 에 펼쳐 적었다
+   (이 저장소는 base.css 가 쓰는 토큰마다 :root 기본값을 둔다 — page/theme_test.go TestTokenTableMatchesBaseCSS). 네 토큰의 :root 기본값은 initial
+   (값 없음)이라 테마가 정하지 않으면 규칙 자리에서 그 코드 상자의 --code-bg 로 섞은 대체값이 쓰인다 */
+.pr-notes-body { --code-todo-bg: color-mix(in srgb, #f5b400 22%, #222731); --code-fixme-bg: color-mix(in srgb, #e5484d 22%, #222731); }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag { font-style: normal; border-radius: 2px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag-todo { background: var(--code-todo-bg, color-mix(in srgb, #f5b400 22%, var(--code-bg)));
+  color: var(--code-todo-fg, var(--code-num)); box-shadow: 0 0 0 1.5px var(--code-todo-bg, color-mix(in srgb, #f5b400 22%, var(--code-bg))); }
+:where(.page-body, .sn-body, .pr-notes-body) pre .codetag-fixme { background: var(--code-fixme-bg, color-mix(in srgb, #e5484d 22%, var(--code-bg)));
+  color: var(--code-fixme-fg, var(--code-op)); box-shadow: 0 0 0 1.5px var(--code-fixme-bg, color-mix(in srgb, #e5484d 22%, var(--code-bg))); }
+/* 코드 글자 강조(itda-hyve#1173 — 펜스 mark="…", mdoc codemark.go 의 pre[data-mark] 를 codelines.js 가 span.codemark 로 감싼다): 형광펜 바탕 +
+   아래 밑줄. 바탕은 본문 형광펜(==글== — --mark-bg)과 뜻을 맞춰 --mark-bg 80% 를 코드 상자 바탕 --code-bg 에 섞는다(규칙 자리에서 섞으므로
+   그 상자의 값을 따른다). 어두운 코드 상자는 이 섞기로는 밝은 토큰 색 대비가 무너져(바탕이 밝아진다) 그 상자를 정한 곳이 --code-mark-bg 에
+   어두운 호박색을 직접 준다 — 발표 노트 칸(위 .pr-notes-body)·night 어두운 토큰 블록·hyrule 슬라이드 토큰 블록(theme.css). 코드 기본 글자색과
+   --code-kw·str·com·num·fn·type·op 가 이 바탕 위에서 4.5:1 이상이다(내장 테마 값으로 계산 — itda-hyve#1173 보고, 시험으로 묶지는 않았다).
+   밑줄은 inset box-shadow(--code-mark-line, 없으면 줄 강조 막대색 --code-hl-bar)라 줄 강조 띠(--code-hl-bg — 밝은 상자에서 바탕이 거의 같다) 안에서도
+   보이고, TODO·FIXME 표지(.codetag — 둘레 테두리·글자색 바꿈)와 눈으로 갈린다. 고정폭 열이 밀리지 않게 가로 padding·margin·border 는 없고
+   글자색·굵기·기울임은 그대로다(토큰 색). 인쇄·PDF 에서도 찍히게 print-color-adjust: exact. :root 의 --code-mark-bg·--code-mark-line 기본값은
+   initial(값 없음)이라 아래 대체값이 쓰인다(--code-todo-bg 와 같은 까닭 — :root 에서 섞으면 밝은 :root 의 --code-bg 로 굳어 내려온다) */
+:where(.page-body, .sn-body, .pr-notes-body) pre .codemark {
+  background: var(--code-mark-bg, color-mix(in srgb, var(--mark-bg, #fff1a8) 80%, var(--code-bg)));
+  box-shadow: inset 0 -2px 0 var(--code-mark-line, var(--code-hl-bar)); border-radius: 1px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
 /* 정의 목록 */
 .page-body dl { display: grid; grid-template-columns: max-content 1fr; column-gap: 8mm; row-gap: 2pt; margin: 0 0 var(--paragraph-gap); }
@@ -932,9 +979,22 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 .page-body .title-meta { display: grid; grid-template-columns: max-content 1fr; column-gap: 6mm; row-gap: 1pt; font-size: 9.5pt; margin: 8pt 0 0; }
 .page-body .title-meta dt { color: var(--muted); font-weight: 400; } .title-meta dd { margin: 0; }
 
-/* 쪽 나눔 표시는 화면에 보이지 않는다(쪽이 곧 나눔). 멈춤(. . .)·발표자 노트는 문서(A4)·슬라이드 어디에도 보이지 않는다
-   (문서에서는 화면이 쪽 나눔 전에 빼고, 슬라이드에서는 노트를 따로 모은다). */
+/* 쪽 나눔 표시는 화면에 보이지 않는다(쪽이 곧 나눔). 멈춤(. . .)·노트(슬라이드 노트, 발표자 노트의 빈 자리)는 문서(A4)·슬라이드 어디에도
+   보이지 않는다(문서에서는 화면이 쪽 나눔 전에 빼고, 슬라이드에서는 노트를 따로 모은다). */
 .page-break, .pause, .page-body .notes { display: none; }
+
+/* 노트 칸(호스트 창 틀의 .slide-note) 안 발표자 노트 구역(slides.js placeNotes 의 speaker) — 이름표(.sn-speaker-label)와 테두리로 아래의 슬라이드
+   노트와 가른다. 테두리·바탕은 놓인 칸의 글자색(currentColor)에서 만든다 — 밝은 칸·어두운 칸의 값을 따로 두지 않는다(color-mix 를 모르는 엔진은 글자색
+   테두리에 바탕 없음).
+   칸이 세로 flex 이고 높이가 정해졌으면(오른쪽 배치) 구역만 있을 때는 칸 높이까지, 슬라이드 노트가 뒤에 있으면 칸 높이의 60% 까지 차지하고 글이
+   그 안에서 굴러간다 — 긴 발표자 노트가 슬라이드 노트를 밀어내지 않는다. 높이가 내용을 따르는 칸(아래 배치)에서는 % 상한이 걸리지 않아 다 보인다. */
+.sn-speaker { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; box-sizing: border-box; margin: 0 0 0.8em; padding: 0.5em 0.8em 0.6em;
+  border: 1px solid; border-left-width: 3px; border-color: color-mix(in srgb, currentColor 40%, transparent); border-radius: 4px;
+  background: color-mix(in srgb, currentColor 6%, transparent); }
+.sn-speaker:not(:last-child) { flex: none; max-height: 60%; }
+.sn-speaker:last-child { margin-bottom: 0; }
+.sn-speaker > .sn-speaker-label { flex: none; margin: 0 0 0.35em; font-size: 0.86em; font-weight: 700; line-height: 1.35; }
+.sn-speaker > .sn-body { flex: 0 1 auto; min-height: 0; overflow: auto; }
 
 /* ---- 이어보기(쪽 나눔 없는 보기 꼴). 쪽 상자(.page)를 하나만, 높이 없이 쓴다 — 테마 CSS 는 @scope (.page) 안에 갇혀 있어
    쪽 상자 안이어야 쪽 보기와 같은 색·글꼴·표·알림·차트가 된다(가두기·contain: paint·창 틀 보호를 그대로 둔다).
@@ -945,7 +1005,9 @@ nav.toc .toc-section-number { margin-right: 3pt; }
   width: 100%; max-width: calc(var(--page-w) - var(--page-margin-left) - var(--page-margin-right) + 30mm); height: auto;
   container-type: inline-size;
 }
-.page.page-flow > .page-body { position: static; padding: 13mm clamp(16px, 7.5%, 15mm) 18mm; overflow: visible; }
+/* 그림·표 번호는 여기서 다시 연다: container-type 이 스타일도 가둬 .pages 의 카운터가 안으로 이어지지 않고, 연 곳이 없으면 캡션마다 1 이 된다.
+   쪽 상자가 하나뿐이라 문서 전체가 이어진다. 이름은 .pages 의 것과 같다(present_test.go TestFlowCountersCSS) */
+.page.page-flow > .page-body { position: static; padding: 13mm clamp(16px, 7.5%, 15mm) 18mm; overflow: visible; counter-reset: fig tbl; }
 /* 표지는 종이 한 장이 아니라 맨 위의 제목 영역이다: 쪽 상자 가장자리까지 깔고(테마의 색 면·띠가 살게) 높이는 내용만큼.
    좌우를 깔려면 본문 여백만큼 밖으로 낸다 — 여백은 쪽 상자 너비의 7.5% 이고 여기의 %는 본문 너비(쪽 상자의 85%)에
    대한 것이라 7.5 / 85 = 8.8235% 다(16px·15mm 에서 꺾이는 자리도 같다). 글은 본문과 같은 줄에서 시작한다. */
@@ -1018,7 +1080,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 :where(body.list-gongmun .page-body ol.ol-d8:not(nav ol, .footnotes ol)) { padding-left: max(var(--list-indent-gongmun), 6.38em); }
 :where(body.list-gongmun .page-body ol.ol-d9:not(nav ol, .footnotes ol)) { padding-left: max(var(--list-indent-gongmun), 7.04em); }
 
-/* 회의록·절차 어휘(표준 어휘 — itda-doc#28): decisions(결정 사항 상자, 항목마다 ✔)·actions(할 일 표)·steps(절차 단계 — 번호 원 +
+/* 회의록·절차 어휘(표준 어휘 — itda-markdown#28): decisions(결정 사항 상자, 항목마다 ✔)·actions(할 일 표)·steps(절차 단계 — 번호 원 +
    세로 줄)·result(단계의 결과 한 줄). 모든 테마에서 이 기본 모양이고, 색은 --accent·--accent-soft·--accent-ink·--rule 만 쓴다.
    선택자 전체가 :where() 라 특이도 0(::before·::after 만 0,0,1) — 테마 CSS 가 같은 속성을 정하면 언제나 이긴다(compact·spine 은
    제 모양으로 덮는다). 위의 번호 목록 들여쓰기(.ol-d*·공문 사다리)도 특이도 0 이라 그보다 뒤에 둔다 — 열 단계 넘는 :::steps 에서
@@ -1031,7 +1093,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 :where(.decisions li) { position: relative; padding-left: max(15pt, 1.35em); font-weight: 600; }
 :where(.decisions li)::before { content: "✔"; position: absolute; left: 0; top: 0; color: var(--accent); font-weight: 800; }
 :where(.actions) { --table-head-bg: var(--accent); --table-head-ink: var(--accent-ink); --table-top-rule: none; margin: 8pt 0 10pt; }
-/* 할 일 표 머리(강조색 면) 안 인라인(itda-doc#41): 면 위에서 읽히게 머리 글자색을 따른다.
+/* 할 일 표 머리(강조색 면) 안 인라인(itda-markdown#41): 면 위에서 읽히게 머리 글자색을 따른다.
    - 링크·각주·가리킴: currentColor — --table-head-ink 나 --accent-ink 를 박지 않아 compact 처럼 color 를 직접 정한 테마, 어두운 --accent-ink 의
      kakao, 그리고 mark·kbd 안(그 안 글자색)까지 한 값으로 맞는다. 가리킴은 면을 깔지 않고 밑줄(--link-hover-line)만 굵어진다
    - code: 투명 바탕 + 글자색 안쪽 테두리. 다른 머리처럼 글자색 16% 를 깔면 빠듯한 면에서 대비가 깨진다(swiss 흰 / #e72e39 4.33:1, 면 그대로면 4.88:1)
@@ -1041,7 +1103,7 @@ nav.toc .toc-section-number { margin-right: 3pt; }
    회사 테마는 .page-body mark 같은 제 규칙이나 .actions th 의 같은 토큰으로 덮는다. 단 .actions 에 --link 를 두면 이 규칙이 th 에서 다시 정해 닿지 않는다.
    결재란 머리(투명 바탕)에는 걸지 않는다. 다른 자리의 진한 표 머리는 테마의 일이다(bold·spine 의 theme.css).
    code 의 안쪽 테두리만은 box-shadow 를 여기서 선언한다 — base 에 경쟁할 선언이 없고, .page-body th code 에 두면 일반 표·결재란 머리까지 선언이 생겨
-   회사 테마의 .page-body code 장식을 지운다(itda-doc#41 리뷰 1회차). 특이도 0 이라 회사 테마의 box-shadow 규칙이나 .actions th 의 --head-code-line 이 덮는다 */
+   회사 테마의 .page-body code 장식을 지운다(itda-markdown#41 리뷰 1회차). 특이도 0 이라 회사 테마의 box-shadow 규칙이나 .actions th 의 --head-code-line 이 덮는다 */
 :where(.actions th:not(.approval th)) { --link: currentColor; --link-hover-ink: currentColor; --link-hover-bg: transparent; --link-hover-line: currentColor;
   --mark-ink: var(--ink); --del-ink: currentColor; --kbd-line: currentColor; --head-code-bg: transparent; --head-code-line: inset 0 0 0 0.75pt currentColor; }
 :where(.actions th:not(.approval th) code:not(pre code)) { box-shadow: var(--head-code-line); }
@@ -1074,19 +1136,21 @@ nav.toc .toc-section-number { margin-right: 3pt; }
 :where(.page.slide .page-body :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol) :is(ul, ol)) { font-size: 1em; }
 .page.slide .page-body :is(ul, ol) :is(ul, ol) > li { margin: 3pt 0; }
 .page.slide .page-body :is(ul, ol) :is(ul, ol) :is(ul, ol) > li { margin: 2pt 0; }
-.page.slide .page-body figure { margin: 6pt 0; }
+.page.slide .page-body figure { margin: var(--fig-mt, 6pt) var(--fig-mr, 0) var(--fig-mb, 6pt) var(--fig-ml, 0); } /* 그림 여백 변수는 위 「그림 여백」 */
 .page.slide figcaption { margin-top: 6pt; }
 .page.slide .chart-pie .chart-svg, .page.slide .chart-donut .chart-svg { max-width: 62%; }
 /* 슬라이드의 그림은 자리를 채운다(글자가 슬라이드 글자만큼 커지되 높이는 쪽 본문까지 — 남는 너비는 가운데 여백) */
 .page.slide .diagram-svg { width: 100%; }
 /* 슬라이드 그림 배치(itda-hyve#550). 클래스는 mdoc(img-fit·img-left·img-right·img-fill)과 slides.js(no-cap·fig-fit·has-panel·panel-*·split-*)가
    달고, pager.js 가 맨 위 .fit 그림의 상자 높이(fit-sized)를 건다. 장을 만든 뒤 pager.js fitImages 가 .fit img 상자를 그림 비율대로 줄인다
-   (테두리가 그림에 붙게 — itda-doc#97, 위 「그림 테두리」 주석). 모두 .page.slide 안에서만 고른다 — 문서(A4·이어보기)는 보통 그림.
+   (테두리가 그림에 붙게 — itda-markdown#97, 위 「그림 테두리」 주석). 모두 .page.slide 안에서만 고른다 — 문서(A4·이어보기)는 보통 그림.
    패널·장식·머리·본문·바닥은 쪽의 직접 자식(>)으로만 고른다 — 본문 안 사용자 컨테이너(:::slide-panel 등)는 걸리지 않는다.
-   16px 는 슬라이드 figure 위아래 여백(6pt + 6pt), 60px 는 캡션 자리(pager.js --img-max-h 와 같다). */
-.page.slide .page-body figure.no-cap > img { max-height: calc(var(--body-h, 200mm) - 16px); }
-.page.slide .page-body img.img-fit { width: 100%; height: auto; max-height: calc(var(--body-h, 200mm) - 16px); object-fit: contain; }
-.page.slide .page-body figure:not(.no-cap) > img.img-fit { max-height: calc(var(--body-h, 200mm) - 60px); }
+   높이 상한에서 빼는 몫은 슬라이드 figure 위아래 여백(--fig-mt·--fig-mb, 없으면 6pt + 6pt = 16px — itda-markdown#180)이고, 캡션이 있으면 캡션 자리
+   44px 를 더 뺀다(여백 기본값과 합쳐 60px — pager.js --img-max-h 와 같다). padding(img-pad)은 border-box 라 상한 안에 든다.
+   figure 밖 .fit(다단 칸·링크 단 줄)은 변수가 없어 지금처럼 16px 다. */
+.page.slide .page-body figure.no-cap > img { max-height: calc(var(--body-h, 200mm) - var(--fig-mt, 6pt) - var(--fig-mb, 6pt)); }
+.page.slide .page-body img.img-fit { width: 100%; height: auto; max-height: calc(var(--body-h, 200mm) - var(--fig-mt, 6pt) - var(--fig-mb, 6pt)); object-fit: contain; }
+.page.slide .page-body figure:not(.no-cap) > img.img-fit { max-height: calc(var(--body-h, 200mm) - 44px - var(--fig-mt, 6pt) - var(--fig-mb, 6pt)); }
 .page.slide .page-body figure.fit-sized { display: flex; flex-direction: column; }
 .page.slide .page-body figure.fit-sized > img.img-fit { flex: 1 1 0; min-height: 0; max-height: none; }
 /* 분할 그림 패널: 슬라이드 한쪽을 위아래 끝까지(제목 띠 포함). 폭은 split(그림:글) — 기본 1:1. 제목·본문·바닥글·장식은 반대쪽 */
@@ -1138,7 +1202,13 @@ a.yt.yt-ph { display: block; width: min(100%, 480px); aspect-ratio: 16 / 9; marg
 a.yt.yt-ph > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; visibility: hidden; }
 a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolute; left: 8px; right: 8px; bottom: 8px; color: #d0d0d0; font: 11px/1.3 var(--font-body);
   text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.page.slide .page-body a.yt.yt-ph:has(> img.img-fit) { width: 100%; max-height: calc(var(--body-h, 200mm) - 16px); }
+/* 그림 안 여백(itda-markdown#180)을 정한 자리표시(mdoc 이 class yt-pad — 대표 그림 img 는 숨으므로 img-pad 대신): 보이는 상자인 링크에 padding 을
+   변수로 걸고, 그 띠는 종이색·안쪽(content-box)만 자리표시의 어두운 바탕이다. 주소 글자는 padding 안쪽으로 민다. border-box 라 너비 상한 안에
+   들고, 16:9 는 padding 을 포함한 바깥 상자 비율이다. 분할 패널·배경으로 옮겨진 블록(.page-body 밖)에는 닿지 않는다 */
+.page-body a.yt.yt-ph.yt-pad { box-sizing: border-box; padding: var(--fig-pt, 0) var(--fig-pr, 0) var(--fig-pb, 0) var(--fig-pl, 0);
+  background: linear-gradient(#1d1d1f, #1d1d1f) content-box, var(--paper); }
+.page-body a.yt.yt-ph.yt-pad::before { left: calc(8px + var(--fig-pl, 0px)); right: calc(8px + var(--fig-pr, 0px)); bottom: calc(8px + var(--fig-pb, 0px)); }
+.page.slide .page-body a.yt.yt-ph:has(> img.img-fit) { width: 100%; max-height: calc(var(--body-h, 200mm) - var(--fig-mt, 6pt) - var(--fig-mb, 6pt)); }
 .yt-play { position: relative; display: inline-block; vertical-align: top; max-width: 100%; background: #000; }
 .page-body figure > .yt-play { display: block; margin: 0 auto; }
 .yt-play > iframe { display: block; width: 100%; height: 100%; border: 0; }
@@ -1167,7 +1237,7 @@ a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolut
    아래 여백이 큰 테마에서는 캡션이 바닥글에서 그만큼 떨어져 뜬다(예: 52pt 면 56pt — 겹치지는 않는다) */
 .page.slide > .slide-bg figcaption { position: absolute; z-index: 1; right: var(--slide-pad-x); bottom: calc(var(--slide-pad-bottom) + 4pt); max-width: 50%; margin: 0;
   font-size: calc(11pt * var(--slide-scale)); color: var(--muted); text-align: right; line-height: 1.3; }
-/* 캡션이 있는 배경 장(slides.js 가 쪽에 bg-cap)은 본문 아래 끝을 캡션 위로 올린다(itda-doc#128) — 아래 여백(26pt)이 캡션 자리(30pt 위)보다
+/* 캡션이 있는 배경 장(slides.js 가 쪽에 bg-cap)은 본문 아래 끝을 캡션 위로 올린다(itda-markdown#128) — 아래 여백(26pt)이 캡션 자리(30pt 위)보다
    낮아 바닥까지 찬 본문 끝줄이 캡션과 겹쳤다. 캡션 아래 끝(위 식, 여백 + 4pt) + 한 줄 높이(11pt × 0.9 × 1.3 ≈ 13pt) + 간격 5pt. 두 줄로 꺾인
    캡션은 첫 줄이 본문 끝줄과 같은 높이에 올 수 있다. 쪽 class 라 쪽 나눔이 이 bottom 으로 본문 높이를 잰다(:has() 는 옛 WebKit 이 몰라 쓰지 않는다) */
 .page.slide.bg-cap .page-body { bottom: calc(var(--slide-pad-bottom) + 22pt); }
@@ -1201,6 +1271,11 @@ a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolut
 .page.slide .page-body > p.fit-row > br { display: none; }
 .page.slide .page-body > p.fit-row > a { display: block; line-height: 0; }
 .page.slide .page-body > p.fit-row img.img-fit { display: block; width: auto; height: calc(var(--body-h, 200mm) * 0.3); max-width: none; max-height: none; object-fit: contain; }
+/* 가로 배치 그림의 여백(itda-markdown#180): mdoc 이 정한 변만 img 에 --fig-m*·--fig-p* 로 단다(기본 0 — 줄 위아래 여백은 문단의 6pt). 슬라이드는
+   sizeRow 가 그림마다 margin 을 폭·높이 예산에서 뺀다(위 슬라이드 규칙의 max-width: none 이 특이도로 이긴다). 슬라이드 밖(문서 보기)의 가로 배치
+   문단은 보통 문단이라 sizeRow 가 돌지 않는다 — 최대 너비에서 좌우 margin 을 빼 width=100% 같은 그림도 바깥 상자(margin 포함)가 문단 폭을
+   넘지 않게 한다(padding 은 img-pad 의 border-box 라 이 안에 든다). 변수가 없으면 calc(100% - 0px - 0px) = 지금의 .page-body img 상한 100% */
+.page-body p.fit-row img { margin: var(--fig-mt, 0) var(--fig-mr, 0) var(--fig-mb, 0) var(--fig-ml, 0); max-width: calc(100% - var(--fig-ml, 0px) - var(--fig-mr, 0px)); }
 .page.slide .page-body > p.fit-row > .fr-cap { display: block; contain: inline-size; font-size: calc(13pt * var(--slide-body-scale, var(--slide-scale))); color: var(--caption-color); text-align: center; line-height: 1.3; }
 .page.slide .footnotes { font-size: calc(13pt * var(--slide-body-scale, var(--slide-scale))); }
 .page.slide .page-body > :is(ul, ol) > li::marker { color: var(--accent); }
@@ -1240,151 +1315,10 @@ a.yt.yt-ph::before { content: "YouTube 영상 · " attr(href); position: absolut
   border-left: 2.5pt solid var(--accent); break-inside: avoid; }
 .page-body .kpi-item > dt { grid-column: auto; font-weight: 600; font-size: 0.88em; color: var(--muted); }
 .page-body .kpi-item > dd { grid-column: auto; margin: 0; }
-.page-body .kpi-item > dd:first-of-type { font-size: var(--kpi-fit, var(--kpi-size)); font-weight: 700; line-height: 1.15; color: var(--ink);
+.page-body .kpi-item > dd:first-of-type { font-size: var(--kpi-size); font-weight: 700; line-height: 1.15; color: var(--ink);
   white-space: nowrap; word-break: keep-all; overflow-wrap: normal; }
 .page-body .kpi-item > dd:first-of-type ~ dd { font-size: 0.88em; color: var(--muted); }
 .page-body .kpi-item > dd:first-of-type ~ dd.kpi-up { color: var(--kpi-up); }
 .page-body .kpi-item > dd:first-of-type ~ dd.kpi-down { color: var(--kpi-down); }
-.page-body .kpi-tiles.kpi-wrap .kpi-item > dd:first-of-type { white-space: normal; }
-.page-body .kpi-tiles.kpi-noaux .kpi-item > dd:first-of-type ~ dd { display: none; }
 .page.slide .page-body .kpi-item > dd:first-of-type { font-size: calc(var(--slide-kpi-size) * var(--slide-body-scale, var(--slide-scale))); }
 .page.slide .page-body .kpi-item { padding: 8pt 14pt; }
-
-/* ---- 보드(명세 spec/dashboard.md, itda-work/itda-hyve#362). 보드(.page.board)는 한 장이다. 폭은 슬라이드와 같고(1280·960px) 높이는 내용을 따르되 기준 상자(720px)보다
-   작아지지 않는다. 머리띠(.board-head: 제목·조직·날짜) 아래 격자(.board-grid)에 타일(section.tile(.w2) > header.tile-head + div.tile-body)과 구역 제목 줄(.board-section)을 놓는다.
-   타일 행 높이(--board-row-h)는 기준 상자에 머리와 rows 줄(--board-rows)이 꼭 차는 높이다. 격자 칸 수와 타일 자리는 dashboard.js 가 정한다. 규칙은 모두 보드 안으로 가둔다 — 문서가 {.tile} 같은 클래스를 자기 어휘로 써도 쪽·슬라이드 모양이 바뀌지 않게.
-   격자 안 규칙은 :where(.page.board) .page-body.board-grid X 꼴이다. 테마 보드 절(.page-body.board-grid X)과 우선순위가 같아 테마가 이기고(@scope 가까움, 가두지 않는
-   엔진은 나중 순서), 쪽 문서용 테마 규칙은 .page-body 에 클래스·의사 클래스 하나까지 더한 꼴이면 이 규칙에 져서 보드 구조에 닿지 않는다(그보다 높으면 닿는다 — 테마 책임).
-   머리·장식(.board-head·.bh-*·.board-deco)은 .page-body 밖이라 쪽 문서용 규칙이 닿지 않아 :where(.page.board) X 로 낮게 둔다. 테마 CSS 는 @scope (.page) 안이라 .page 로
-   시작할 수 없다. 꼴은 page/builtincheck_test.go TestBaseBoardSelectorShape 가 보고, 우선순위 결과는 Chrome 계산 스타일로만 확인했다(WebKit 미검증). */
-.page.board {
-  --text-size: var(--tile-text-size); --line-height: 1.45; --paragraph-gap: 4pt; --table-size: calc(var(--tile-text-size) * 0.92);
-  --code-size: calc(var(--tile-text-size) * 0.9); --caption-size: 8.5pt; --h3-size: var(--tile-text-size); --h4-size: var(--tile-text-size);
-  background: var(--board-bg);
-  height: auto; min-height: calc(var(--page-h) - 1px); /* 1px — .page 와 같다(찍을 때 용지가 이보다 크다, 빈 쪽 방지) */
-  --board-row-h: calc((var(--page-h) - 1px - 2 * var(--board-pad) - var(--board-head-h) - var(--board-rows, 3) * var(--board-gap)) / var(--board-rows, 3));
-}
-:where(.page.board) .board-deco { position: absolute; inset: 0; pointer-events: none; }
-:where(.page.board) .board-deco::before { content: ""; position: absolute; left: var(--board-pad); top: 0; width: 46pt; height: 4pt; background: var(--accent); }
-:where(.page.board) .board-head { position: absolute; top: var(--board-pad); left: var(--board-pad); right: var(--board-pad); height: var(--board-head-h);
-  display: flex; align-items: center; gap: 12pt; min-width: 0; }
-:where(.page.board) .bh-logo { height: 18pt; max-width: 90pt; object-fit: contain; }
-:where(.page.board) .bh-title { flex: 1 1 auto; min-width: 0; font-family: var(--font-heading); font-size: calc(var(--tile-head-size) * 1.55); font-weight: 700;
-  color: var(--slide-title-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
-:where(.page.board) .bh-title > :is(h1, h2, h3, h4, h5, h6) { font: inherit; color: inherit; margin: 0; padding: 0; border: 0; display: inline; }
-:where(.page.board) .bh-title .header-section-number { color: var(--accent); margin-right: 0.35em; }
-:where(.page.board) .bh-meta { flex: none; font-size: 10.5pt; color: var(--muted); }
-:where(.page.board) .page-body.board-grid { position: relative; top: auto; bottom: auto; left: auto; right: auto; overflow: visible; display: grid; gap: var(--board-gap);
-  margin: calc(var(--board-pad) + var(--board-head-h) + var(--board-gap)) var(--board-pad) var(--board-pad); }
-:where(.page.board) .page-body.board-grid .tile { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; box-sizing: border-box; overflow: hidden;
-  padding: var(--tile-pad); border: var(--tile-border); border-radius: var(--tile-radius); background: var(--tile-bg); }
-:where(.page.board) .page-body.board-grid .tile-head { flex: none; display: flex; align-items: baseline; gap: 4pt; min-width: 0; margin: 0 0 5pt; }
-:where(.page.board) .page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6) { flex: 0 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; font-size: var(--tile-head-size);
-  font-weight: 700; line-height: 1.3; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:where(.page.board) .page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6)::before, :where(.page.board) .page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6)::after { content: none; }
-:where(.page.board) .page-body.board-grid .tile-head .header-section-number { color: var(--accent); }
-:where(.page.board) .page-body.board-grid .tile-clip { flex: none; margin-left: auto; font-weight: 700; color: var(--muted); }
-:where(.page.board) .page-body.board-grid .tile-body { flex: 1 1 auto; min-height: 0; overflow: hidden; overflow: clip; }
-:where(.page.board) .page-body.board-grid .tile-body > :first-child { margin-top: 0; }
-:where(.page.board) .page-body.board-grid .tile-body > :last-child { margin-bottom: 0; }
-:where(.page.board) .page-body.board-grid .tile-body figure { margin: 0; }
-:where(.page.board) .page-body.board-grid .tile-body table { margin: 0; }
-:where(.page.board) .page-body.board-grid .tile-body .tile-more { margin: 2pt 0 0; font-size: 8.5pt; color: var(--muted); }
-/* 구역 제목 줄(문서의 높은 제목): 격자 전체 폭, 자기 높이. 제목 요소의 쪽 문서 꾸밈을 받지 않는다 — 내장 테마는 보드 절에서 꾸민다 */
-:where(.page.board) .page-body.board-grid .board-section { min-width: 0; padding: 5pt 0 1pt; font-family: var(--font-heading); font-size: calc(var(--tile-head-size) * 1.2); font-weight: 700; line-height: 1.3; color: var(--slide-title-color); }
-:where(.page.board) .page-body.board-grid .board-section > :is(h1, h2, h3, h4, h5, h6) { margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: normal; text-transform: none; }
-:where(.page.board) .page-body.board-grid .board-section > :is(h1, h2, h3, h4, h5, h6)::before, :where(.page.board) .page-body.board-grid .board-section > :is(h1, h2, h3, h4, h5, h6)::after { content: none; }
-:where(.page.board) .page-body.board-grid .board-section .header-section-number { color: var(--accent); margin-right: 0.35em; }
-:where(.page.board) .page-body.board-grid .chart-pie .chart-svg, :where(.page.board) .page-body.board-grid .chart-donut .chart-svg { max-width: 70%; margin: 0 auto; }
-/* 보드의 KPI: 타일을 채우고 값은 문서보다 크게(넘치면 dashboard.js 가 하한까지 줄인다) */
-:where(.page.board) .page-body.board-grid .tile-body > .kpi-tiles { height: 100%; }
-:where(.page.board) .page-body.board-grid .kpi-tiles > dl { height: 100%; margin: 0; flex-wrap: nowrap; align-items: stretch; gap: 8pt; }
-:where(.page.board) .page-body.board-grid .kpi-item { min-width: 0; justify-content: center; border-left: 0; padding: 0 4pt; }
-:where(.page.board) .page-body.board-grid .kpi-item + .kpi-item { border-left: 0.75pt solid var(--rule); padding-left: 10pt; }
-:where(.page.board) .page-body.board-grid .kpi-item > dd:first-of-type { font-size: var(--kpi-fit, calc(var(--kpi-size) * 1.45)); }
-/* 타일 상태(itda-work/itda-hyve#1038 3단계 B — dashboard.js markStatus): tile-ok·tile-warn·tile-bad 타일에 왼쪽 띠(::after — 자리를 차지하지 않아 배치·넘침 측정이
-   그대로다), 머리 맨 앞 표식(span.tile-status::before — ✓·!·✕ 글자라 흑백·PDF 에서도 셋이 갈린다). 표식의 대체 글은 비운다(content … / "") — 읽는 프로그램은
-   안의 숨긴 글(.tile-status-label 「정상」·「주의」·「위험」)을 읽는다. 색은 토큰 --status-ok·--status-warn·--status-bad. 화면·인쇄가 같다 */
-:where(.page.board) .page-body.board-grid .tile-ok { --tile-status: var(--status-ok); }
-:where(.page.board) .page-body.board-grid .tile-warn { --tile-status: var(--status-warn); }
-:where(.page.board) .page-body.board-grid .tile-bad { --tile-status: var(--status-bad); }
-:where(.page.board) .page-body.board-grid .tile:is(.tile-ok, .tile-warn, .tile-bad)::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3pt;
-  background: var(--tile-status); pointer-events: none; }
-:where(.page.board) .page-body.board-grid .tile-status { flex: none; position: relative; align-self: center; display: inline-flex; align-items: center; justify-content: center;
-  width: 1.25em; height: 1.25em; border-radius: 50%; box-sizing: border-box; border: 1.25pt solid var(--tile-status); color: var(--tile-status);
-  font-size: calc(var(--tile-head-size) * 0.8); font-weight: 800; line-height: 1; }
-:where(.page.board) .page-body.board-grid .tile-status-ok::before { content: "✓"; content: "✓" / ""; }
-:where(.page.board) .page-body.board-grid .tile-status-warn::before { content: "!"; content: "!" / ""; }
-:where(.page.board) .page-body.board-grid .tile-status-bad::before { content: "✕"; content: "✕" / ""; }
-:where(.page.board) .page-body.board-grid .tile-status-bad { background: var(--tile-status); color: var(--tile-bg); } /* 가장 무거운 것은 채운 원 — 모양으로도 가른다 */
-:where(.page.board) .page-body.board-grid .tile-status-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-/* 타일 잇기(itda-work/itda-hyve#1038 3단계 D — dashboard.js links): 격자 맨 끝의 선 층(svg.board-links > g.board-link > path.board-link-line + path.board-link-head).
-   좌표는 격자 안 px 라 격자 왼쪽 위에 붙인다. z-index -1 — 쪽 상자(.page, contain: paint)의 쌓임 맥락에서 보드 바탕 위·격자 안 모든 것(타일·구역 줄) 밑이다.
-   선 색은 --board-link(기본 --muted), 굵기는 --board-link-width. 읽는 프로그램에는 선 대신 출발 타일 머리의 숨긴 글(직계 span.tile-links-label — 문서가 제목에 같은 class 를 달아도 그 제목은 숨지 않는다)이 간다. 화면·인쇄가 같다
-   (크게 보기 동안 숨기는 것은 아래 크게 보기 절의 .tile-under — @media screen) */
-:where(.page.board) .page-body.board-grid .board-links { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; margin: 0; }
-:where(.page.board) .page-body.board-grid .board-link-line { fill: none; stroke: var(--board-link); stroke-width: var(--board-link-width); stroke-linejoin: miter; stroke-linecap: butt; }
-:where(.page.board) .page-body.board-grid .board-link-head { fill: var(--board-link); stroke: none; }
-:where(.page.board) .page-body.board-grid .tile-head > span.tile-links-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
-/* 움직임(3단계 C — dashboard.js motion): 처음 그린 보드의 타일 등장(.tile-enter — 늦춤은 인라인 --tile-enter-delay), 다시 그린 보드의 본문이 바뀐 타일 강조(.tile-changed).
-   화면이고 움직임을 줄이지 않을 때만 돈다 — 인쇄·PDF(@media print)·움직임 줄이기에는 이 규칙이 없다. 끝 모양이 기본 모양이다: keyframes 는 처음 모양(from)만 적고,
-   class 자체는 opacity·transform 을 바꾸지 않는다 — 애니메이션이 돌지 않아도 타일이 다 보인다(늦춤 동안의 처음 모양은 fill backwards). 등장은 transform·opacity 만
-   움직여 배치·fitTile·fitKPI 측정이 등장 전후로 같고, 강조는 outline·바탕색만 움직인다(자리를 차지하지 않는다). class 는 끝나면 dashboard.js 가 뗀다(settle).
-   keyframes(itda-tile-enter·itda-tile-flash)는 아래 「보드 움직임의 keyframes」 절에 있다 */
-@media screen and (prefers-reduced-motion: no-preference) {
-  :where(.page.board) .page-body.board-grid .tile.tile-enter {
-    animation: itda-tile-enter var(--board-enter-time) cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--tile-enter-delay, 0ms) * var(--board-enter-stagger)) backwards; }
-  :where(.page.board) .page-body.board-grid .tile.tile-changed {
-    outline: 2pt solid transparent; outline-offset: -2pt; animation: itda-tile-flash var(--board-flash-time) ease-out; }
-}
-/* 크게 보기(itda-work/itda-hyve#362 — 보는 쪽 화면 동작, dashboard.js zoomer). 복제하지 않고 그 자리 타일(.tile-zoomed)을 지금 보이는 영역 크기로(--tz-*, zoomBox) 절대 위치에
-   띄운다 — 조상이 그대로라 테마 보드 절이 닿고, 보드와 함께 확대·축소된다(position: fixed 를 쓰지 않는다). 다른 타일·구역 줄·머리(.tile-under)는 숨긴다.
-   넘침 처리가 남긴 것(숨긴 행·「… n행 더」·「…」·인라인 --img-max-h·--kpi-fit·kpi-noaux)은 DOM 에 두고 여기서만 덮는다 — 닫으면 클래스만 떨어져 타일이 전과 같다.
-   모두 @media screen 안이라 인쇄·PDF 에는 닿지 않는다. 단추(.tile-zoom-btn·.tile-zoom-close)는 화면 부품이 그린 뒤 달고(arm) 인쇄에서 숨는다. */
-@media screen {
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn, :where(.page.board) .page-body.board-grid .tile-zoom-close {
-    position: absolute; top: 4pt; right: 4pt; z-index: 1; width: 17pt; height: 17pt; padding: 0; margin: 0; box-sizing: border-box;
-    border: 0.75pt solid var(--rule); border-radius: 3pt; background: var(--tile-bg); color: var(--muted); font: 700 12pt/1 var(--font-body); cursor: pointer; }
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn { opacity: 0; cursor: zoom-in; }
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn::before { content: ""; position: absolute; inset: 4.5pt; border: 1.25pt solid currentColor; border-radius: 1pt; }
-  :where(.page.board) .page-body.board-grid .tile:hover > .tile-zoom-btn, :where(.page.board) .page-body.board-grid .tile-zoom-btn:focus-visible { opacity: 1; }
-  :where(.page.board) .page-body.board-grid .tile-zoom-close::before { content: "×"; }
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn:focus-visible, :where(.page.board) .page-body.board-grid .tile-zoom-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  :where(.page.board) .page-body.board-grid .tile-head { cursor: zoom-in; }
-  :where(.page.board) .page-body.board-grid .tile-under, :where(.page.board) .board-head.tile-under { visibility: hidden; }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed {
-    position: absolute; left: var(--tz-left, 0); top: var(--tz-top, 0); width: var(--tz-width, 100%); height: var(--tz-height, 100%); z-index: 2;
-    grid-column: auto !important; grid-row: auto !important; /* 인라인 자리를 덮는다 — 격자 칸이 아니라 격자 상자가 기준이다 */
-    --text-size: calc(var(--tile-text-size) * 1.3); --table-size: calc(var(--tile-text-size) * 1.2); --code-size: calc(var(--tile-text-size) * 1.15);
-    --caption-size: 10.5pt; --h3-size: var(--text-size); --h4-size: var(--text-size);
-    font-size: var(--text-size); box-shadow: 0 6pt 22pt rgba(0, 0, 0, 0.22); }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed > .tile-head { cursor: auto; padding-right: 22pt; }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed > .tile-head > :is(h1, h2, h3, h4, h5, h6) { font-size: calc(var(--tile-head-size) * 1.35); }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed > .tile-zoom-btn,
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed .tile-clip,
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed .tile-more { display: none; }
-  /* 본문: 잘림 없이 굴린다(끝에서 바깥으로 번지지 않게). 그림·차트 높이 상한은 타일 높이에서 머리·여백을 뺀 만큼(인라인 --img-max-h 를 덮는다) */
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed > .tile-body { overflow: auto; overscroll-behavior: contain; --img-max-h: calc(var(--tz-height, var(--page-h)) - 90px) !important; }
-  /* 호스트가 [hidden] 을 !important 로 숨겨도(hyve app.css) 크게 보기 동안은 보인다 — 같은 !important 에서 명시도가 더 높다 */
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed > .tile-body tr[hidden] { display: table-row !important; }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed .kpi-tiles { --kpi-fit: initial !important; }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed .kpi-item > dd:first-of-type { font-size: calc(var(--kpi-size) * 2.2); }
-  :where(.page.board) .page-body.board-grid .tile.tile-zoomed .kpi-tiles.kpi-noaux .kpi-item > dd:first-of-type ~ dd { display: block; }
-}
-@media screen and (hover: none) {
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn { opacity: 0.75; }
-}
-@media print {
-  :where(.page.board) .page-body.board-grid .tile-zoom-btn, :where(.page.board) .page-body.board-grid .tile-zoom-close { display: none; }
-}
-
-/* ---- 보드 움직임의 keyframes(itda-work/itda-hyve#1038 3단계 C — 쓰는 규칙은 위 보드 절의 @media screen and (prefers-reduced-motion: no-preference)).
-   처음 모양(from)만 적는다 — 끝 모양은 타일의 기본 모양이다. 등장: 조금 아래·투명에서 제자리·또렷하게. 강조: 강조색 테두리·옅은 강조색 바탕에서 제 모양으로 */
-@keyframes itda-tile-enter {
-  from { opacity: 0; transform: translateY(var(--board-enter-rise)); }
-}
-@keyframes itda-tile-flash {
-  from { outline-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 18%, var(--tile-bg)); }
-}

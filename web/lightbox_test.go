@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// 기본 크게 보기 부품(lightbox.js — itda-doc#174, 원본은 데스크톱 itda-hyve 의 같은 이름 파일과 그 캡션 시험 24 사례)의 사례 수.
+// 기본 크게 보기 부품(lightbox.js — itda-markdown#174, 원본은 데스크톱 itda-hyve 의 같은 이름 파일과 그 캡션 시험 24 사례)의 사례 수.
 // testdata/lightbox.cjs: 원본 24 사례 그대로 + 크기 규칙(창 90%·원본/쪽 크기·root 상자)·닫힘(페이드 뒤 비움·다시 열기)·relayout·표(카드·껍데기·번호·3배 상한·
 // 쪽 배율)·SVG(viewBox·카드 여백)·스크롤 막대 35 사례.
 const (
@@ -22,8 +22,8 @@ func needNodeStrict(t *testing.T) string {
 	t.Helper()
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}

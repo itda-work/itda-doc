@@ -1,8 +1,8 @@
-// itda-doc.js — 브라우저용 렌더 입구(cmd/itda-doc-wasm 의 globalThis.itdaDoc)를 감싸는 얇은 로더(itda-work/itda-hyve#577 2b).
-// 페이지는 wasm_exec.js → temml.min.js → 이 파일 순으로 올린 뒤 ItdaDocLoader.load({ wasm: "itda-doc.wasm" }) 를 부른다.
+// itda-markdown.js — 브라우저용 렌더 입구(cmd/itda-markdown-wasm 의 globalThis.itdaMarkdown)를 감싸는 얇은 로더(itda-work/itda-hyve#577 2b).
+// 페이지는 wasm_exec.js → temml.min.js → 이 파일 순으로 올린 뒤 ItdaMarkdownLoader.load({ wasm: "itda-markdown.wasm" }) 를 부른다.
 //
-//   ItdaDocLoader.load(opts) → Promise<doc>   opts: { wasm(주소 — 기본 "itda-doc.wasm"), fetch(기본 globalThis.fetch), timeoutMs(기본 5000) }
-//   ItdaDocLoader.wrap(itdaDoc) → doc         이미 올린 itdaDoc 을 감싼다(node 시험이 쓴다)
+//   ItdaMarkdownLoader.load(opts) → Promise<doc>   opts: { wasm(주소 — 기본 "itda-markdown.wasm"), fetch(기본 globalThis.fetch), timeoutMs(기본 5000) }
+//   ItdaMarkdownLoader.wrap(itdaMarkdown) → doc         이미 올린 itdaMarkdown 을 감싼다(node 시험이 쓴다)
 //   doc.render(src, opts) → View 객체          opts: { theme(글자), allowRemoteImages(참거짓), dropNotes(참거짓),
 //                                              folderMeta([{rel(글자), yaml(글자), err(글자)}] — 폴더 _metadata.yml, 먼 폴더 →
 //                                              가까운 폴더 순. 항목의 키도 이 셋뿐이고 rel 은 빠질 수 없다) } — 생략 가능
@@ -11,8 +11,8 @@
 //   doc.version → {commit, go}
 //
 // 옵션 오류는 throw 한다(TypeError — 2a 의 열린 결정 4 (b)): 객체가 아닌 옵션, 모르는 키, 꼴이 틀린 값, 글자가 아닌 원문·테마 이름.
-// itdaDoc 자신은 render 의 옵션 오류를 View.error 로, themeCSS 의 옵션 오류를 null 로 돌려준다(Go 콜백은 JS 예외를 던지지 못한다 —
-// cmd/itda-doc-wasm/main.go). 그래서 로더가 부르기 전에 본다. 키는 정확히 이 이름이어야 한다(itdaDoc 은 encoding/json 이라 대소문자를
+// itdaMarkdown 자신은 render 의 옵션 오류를 View.error 로, themeCSS 의 옵션 오류를 null 로 돌려준다(Go 콜백은 JS 예외를 던지지 못한다 —
+// cmd/itda-markdown-wasm/main.go). 그래서 로더가 부르기 전에 본다. 키는 정확히 이 이름이어야 한다(itdaMarkdown 은 encoding/json 이라 대소문자를
 // 가리지 않지만 로더는 가린다 — 더 좁다). 원문을 그리다 생긴 오류(렌더하지 못함 등)는 그대로 View.error 다.
 //
 // 이 파일은 네트워크로 문서를 보내지 않는다. 쓰는 요청은 wasm 받기(GET) 하나다.
@@ -53,7 +53,7 @@
 
   function wrap(raw) {
     if (!raw || typeof raw.render !== "function" || typeof raw.themes !== "function" || typeof raw.themeCSS !== "function") {
-      throw new TypeError("itdaDoc 이 아님(render·themes·themeCSS 가 없음)");
+      throw new TypeError("itdaMarkdown 이 아님(render·themes·themeCSS 가 없음)");
     }
     return {
       render(src, opts) {
@@ -72,11 +72,11 @@
     };
   }
 
-  // load 는 wasm 을 받아 올리고 itdaDoc 이 생기면 감싸 돌려준다. wasm_exec.js(전역 Go)가 먼저 올라 있어야 한다.
+  // load 는 wasm 을 받아 올리고 itdaMarkdown 이 생기면 감싸 돌려준다. wasm_exec.js(전역 Go)가 먼저 올라 있어야 한다.
   // 서버가 application/wasm 으로 내면 instantiateStreaming, 아니면 바이트를 다 받아 instantiate 한다.
   async function load(opts) {
     const o = checkOpts("load", opts, LOAD_KEYS);
-    const url = o.wasm || "itda-doc.wasm";
+    const url = o.wasm || "itda-markdown.wasm";
     const fetchFn = o.fetch || g.fetch;
     if (typeof g.Go !== "function") throw new Error("wasm_exec.js 를 먼저 올려야 한다(전역 Go 가 없음)");
     if (typeof fetchFn !== "function") throw new Error("fetch 가 없음");
@@ -90,14 +90,14 @@
     } else {
       inst = (await WebAssembly.instantiate(await r.arrayBuffer(), go.importObject)).instance;
     }
-    go.run(inst); // main 은 itdaDoc 을 두고 select{} 로 머문다 — 돌려준 Promise 는 기다리지 않는다
+    go.run(inst); // main 은 itdaMarkdown 을 두고 select{} 로 머문다 — 돌려준 Promise 는 기다리지 않는다
     const until = Date.now() + (o.timeoutMs || 5000);
-    while (!g.itdaDoc) {
-      if (Date.now() > until) throw new Error("itdaDoc 이 올라오지 않음");
+    while (!g.itdaMarkdown) {
+      if (Date.now() > until) throw new Error("itdaMarkdown 이 올라오지 않음");
       await new Promise(res => setTimeout(res, 10));
     }
-    return wrap(g.itdaDoc);
+    return wrap(g.itdaMarkdown);
   }
 
-  g.ItdaDocLoader = { load, wrap, checkOpts };
+  g.ItdaMarkdownLoader = { load, wrap, checkOpts };
 })(globalThis);

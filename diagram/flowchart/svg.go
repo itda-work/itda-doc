@@ -3,8 +3,8 @@ package flowchart
 import (
 	"strings"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // SVG 쓰기. 쓰는 요소·속성은 이것뿐이다(mdoc/security_test.go 의 허용 목록이 고정한다 — 차트와 같은 목록에 경로의 C):

@@ -15,11 +15,11 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 발표에서는 섹션 묻기 단추를 숨긴다. 청중 화면에서는 코드 복사 단추도 숨긴다. */
 #present .itda-section-ask, #present.pr-audience .pr-deck .itda-codecopy { display: none !important; }
 /* 검은 화면 동안 덱 안 복사 단추도 숨긴다 — 덮개(.pr-black)는 누르기를 통과시키므로 단추가 남으면 가려진 코드를 복사한다. 그 자리 누르기는 발표의 「다음」이다.
-   덮개 위에 따로 보이는 노트 칸의 단추는 그대로다(itda-doc#160) */
+   덮개 위에 따로 보이는 노트 칸의 단추는 그대로다(itda-markdown#160) */
 #present.pr-black-on .pr-deck .itda-codecopy { display: none !important; }
-/* 터미널에 입력 단추(codecopy.js setDraft — itda-doc#168 5차)도 복사 단추와 같다: 청중 화면·검은 화면의 덱에서는 숨기고, 노트 칸의 것은 그대로 */
+/* 터미널에 입력 단추(codecopy.js setDraft — itda-markdown#168 5차)도 복사 단추와 같다: 청중 화면·검은 화면의 덱에서는 숨기고, 노트 칸의 것은 그대로 */
 #present.pr-audience .pr-deck .itda-codedraft, #present.pr-black-on .pr-deck .itda-codedraft { display: none !important; }
-/* 코드 복사 알림(itda-doc#160 — codecopy.js presentStatus): 발표 중에는 body 의 토스트가 가려지므로 #present 안 상태 칸에 같은 글을 잠깐 보인다.
+/* 코드 복사 알림(itda-markdown#160 — codecopy.js presentStatus): 발표 중에는 body 의 토스트가 가려지므로 #present 안 상태 칸에 같은 글을 잠깐 보인다.
    누르기를 가리지 않는다(pointer-events: none). 청중 화면에는 만들지 않는다 */
 #present .itda-codecopy-status { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 60; max-width: 80vw;
   padding: 8px 14px; border-radius: 8px; background: rgba(20, 22, 26, .92); color: #e9edf3; font-size: 13px; line-height: 1.4;
@@ -31,11 +31,6 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 #present.pr-notes-on.pr-dock .pr-stage { right: var(--pr-notes-w, 34%); }
 /* 목차를 왼쪽에 붙였을 때(.pr-toc-dock)도 같다 — 무대 왼쪽이 칸 너비만큼. 노트도 붙였으면 양쪽이 다 준다 */
 #present.pr-toc-on.pr-toc-dock .pr-stage { left: var(--pr-toc-w, 22%); }
-/* 보드 발표(present.js startBoard): 무대가 굴림 칸이고 상자(.pr-board-box)가 그린 높이를 갖는다 */
-#present.pr-board .pr-stage { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
-#present.pr-board .pr-stage::-webkit-scrollbar { display: none; }
-.pr-board-box { position: relative; width: 100%; overflow: hidden; }
-#present.pr-board .pr-deck .page { position: relative; }
 .pr-deck.pages { position: absolute; left: 0; top: 0; display: block; padding: 0; gap: 0; transform-origin: 0 0; }
 .pr-deck .page { position: absolute; left: 0; top: 0; visibility: hidden; box-shadow: none !important; }
 .pr-deck .page.pr-cur, .pr-deck .page.pr-out { visibility: visible; }
@@ -90,10 +85,10 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 목록 항목은 visibility 를 물려받는다 — 멈춤 뒤 목록처럼 감싼 블록이 아직 숨어 있으면 항목도 숨는다 */
 .pr-deck [data-step].pr-pending { visibility: hidden; opacity: 0; }
 .pr-deck li[data-step].pr-pending { visibility: inherit; opacity: 0.3; }
-/* 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-doc#161).
-   무대(슬라이드 자리)의 터치는 웹뷰가 굴리기·집어 확대로 가져가지 않는다 — 두 손가락 집기·확대 중 끌기가 Pointer Events 로 온다. 보드 발표는 무대가 굴림 칸이라 뺀다.
+/* 집어 확대·돋보기(present.js 머리 주석 「집어 확대·돋보기」 — itda-markdown#161).
+   무대(슬라이드 자리)의 터치는 웹뷰가 굴리기·집어 확대로 가져가지 않는다 — 두 손가락 집기·확대 중 끌기가 Pointer Events 로 온다.
    touch-action 은 조상과의 교집합이라 호스트가 뿌리에 pan-y 를 걸어도 무대는 none 이고, 노트·목차 칸(무대 밖)의 세로 굴리기는 그대로다 */
-#present:not(.pr-board) .pr-stage { touch-action: none; }
+#present .pr-stage { touch-action: none; }
 /* 「원래 크기」 단추 — 확대 중에만(한눈에 보기·크게 보기·검은 화면에서는 숨는다). 왼쪽 아래(아래 줄 위), 목차를 왼쪽에 붙였으면 칸 오른쪽 */
 .pr-zoom-reset { position: absolute; left: 14px; bottom: 50px; z-index: 6; display: none; height: 32px; padding: 0 12px; border: 0; border-radius: 8px;
   background: rgba(20, 22, 26, 0.88); color: #e9edf3; font: 600 13px/1 var(--ui-font); font-variant-numeric: tabular-nums; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4); }
@@ -121,11 +116,12 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 5; }
 #present.pr-black-on .pr-black { opacity: 1; }
 /* 가장자리 넘김(present.js edgeAt·머리 주석 「조작」 누르기): 무대 왼쪽·오른쪽 가장자리의 흐린 ‹ ›·화살표 커서. 폭은 present.js
-   EDGE_FRAC·EDGE_MIN·EDGE_MAX 와 같다(무대 너비의 7%, 48~96px). 넘김 판정은 누른 자리(edgeAt)로 하고 이 상자는 모양뿐이다. 덱 위·검은 화면(5) 아래다.
+   EDGE_FRAC·EDGE_MIN·EDGE_MAX 와 같다(무대 너비의 7%, 48~96px). 넘김 판정은 누른 자리(edgeAt — 열 링크 위는 빼고)로 하고 이 상자는 모양뿐이다. 덱 위·검은 화면(5) 아래다.
    마우스가 그 가장자리에 있을 때만 보이고, 커서를 숨긴 동안(pr-idle)·판서 도구가 켜진 동안·검은 화면·크게 보기·한눈에 보기에서는 없다.
    상자는 누르기를 받지 않는다(pointer-events: none) — 덱 위 층이라 받으면 띠 안의 코드 복사 단추·링크를 덮는다(실기 2026-12-02: 탭의 대상이 모두
    .pr-edge 였다). 그래서 :hover 가 없고, 마우스가 띠에 있는 동안 present.js edgeHover 가 root 에 거는 pr-edge-at-prev·pr-edge-at-next 로
-   표시를 진하게 하고 화살표 커서를 쓴다(단추·파일명 띠는 제 커서) */
+   표시를 진하게 하고 화살표 커서를 쓴다(단추·파일명 띠는 제 커서). 띠 위 열 링크(present.js linkAt — 누르면 넘기지 않고 연다)에서는 edgeHover 가
+   클래스를 걸지 않아 표시가 진해지지 않고 링크 제 커서가 보인다(sideAt — 누르기와 같은 판정) */
 .pr-edge { position: absolute; top: 0; bottom: 0; width: clamp(48px, 7%, 96px); z-index: 3; display: flex; align-items: center; justify-content: center;
   pointer-events: none; font: 200 64px/1 var(--ui-font); color: #fff; text-shadow: 0 0 6px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.2s; }
 .pr-edge-prev { left: 0; }
@@ -155,7 +151,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 /* 현재 시각(present.js 머리 주석 「발표자 보조」 — 기본 꺼짐, 켜면 #present.pr-clock-on) — 경과 시간 옆 */
 .pr-clock { display: none; flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; color: rgba(255, 255, 255, 0.82); }
 #present.pr-clock-on .pr-clock { display: inline; }
-/* 발표자 노트 — N 으로 편다. 기본은 슬라이드 위에 떠 있는 카드(청중과 함께 읽으므로 짙은 바탕에 밝은 글자로 대비를 크게 둔다),
+/* 슬라이드 노트 — N 으로 편다. 기본은 슬라이드 위에 떠 있는 카드(청중과 함께 읽으므로 짙은 바탕에 밝은 글자로 대비를 크게 둔다),
    머리 단추로 고르면 오른쪽에 붙인 칸(.pr-dock). 카드 자리·높이는 present.js layoutCard 가 --pr-card-x·y·h 로 건다(화면 안에 가둔다) */
 .pr-notes { position: absolute; width: var(--pr-notes-w, 34%); box-sizing: border-box; padding: 22px 26px; overflow: auto; display: none; z-index: 7;
   font: calc(var(--note-fs, 17) * 1px)/1.65 var(--ui-font); color: #eef1f5; -webkit-user-select: text; user-select: text; }
@@ -182,7 +178,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
   padding: 4px 7px; cursor: pointer; }
 .pr-notes-head button:hover { background: #2c323d; }
 .pr-notes-head .pr-fs-val { min-width: 2.4em; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0; }
-/* 닫기 단추(×, itda-doc#159 — present.js closeBtn): 머리 끝. 좁은 칸(노트 22%)에서는 머리가 넘치지 않고 다음 줄로 접힌다(flex-wrap).
+/* 닫기 단추(×, itda-markdown#159 — present.js closeBtn): 머리 끝. 좁은 칸(노트 22%)에서는 머리가 넘치지 않고 다음 줄로 접힌다(flex-wrap).
    보이는 크기는 이웃 단추와 맞추고, 누르는 자리는 ::after 로 사방을 넓혀 터치 대상 44pt 근처로 한다(머리 여백 안) */
 .pr-notes-head .pr-close, .pr-toc-head .pr-close { position: relative; margin-left: 4px; padding: 3px 7px 4px; font-size: 15px; }
 .pr-close::after { content: ""; position: absolute; inset: -10px -8px; }
@@ -319,7 +315,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 .pr-ink-w.w2 i { height: 7px; }
 .pr-ink-note { display: none; text-align: center; padding: 4px 0 2px; color: #ffd27a; }
 .pr-ink-bar.has-note .pr-ink-note { display: block; }
-/* 모든 장 지우기 확인(ink.js askAll — itda-doc#162): 막대 안 행 아래 한 줄. 막대에 asking 이 걸린 동안만 보인다. 「전부 지우기」 단추는 길게 누르기를
+/* 모든 장 지우기 확인(ink.js askAll — itda-markdown#162): 막대 안 행 아래 한 줄. 막대에 asking 이 걸린 동안만 보인다. 「전부 지우기」 단추는 길게 누르기를
    받으므로 터치 기본 메뉴·말풍선을 끈다 */
 .pr-ink-ask { display: none; align-items: center; justify-content: center; gap: 6px; padding: 5px 0 2px; color: #ffd27a; }
 .pr-ink-bar.asking .pr-ink-ask { display: flex; }
@@ -330,7 +326,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
    글 단추·굵기 단추는 상자 자체를 44px 로 키운다. 색 표본은 그림(20px 동그라미)을 그대로 두고 둘레에 12px 여백을 두어, 그 여백을 덮는
    가상 요소(::after — 단추의 일부라 누르기를 받는다)로 표적을 44px 로 넓힌다 — 여백 안이라 이웃 단추의 표적과 겹치지 않는다 */
 /* 단추 행은 한 줄(표적 44px + 막대 위아래 5px = 54px)로 두고 넘치면 가로로 굴린다 — 세로로 자라 아래 조작(호스트 단추 줄 등)과 겹치지 않게
-   (itda-doc#161). 단추는 줄이지 않고(flex-shrink 0), 왼쪽부터 놓는다(가운데 정렬이면 넘칠 때 첫 단추가 굴림 시작점 밖에 놓인다).
+   (itda-markdown#161). 단추는 줄이지 않고(flex-shrink 0), 왼쪽부터 놓는다(가운데 정렬이면 넘칠 때 첫 단추가 굴림 시작점 밖에 놓인다).
    굴림 막대는 숨기고, 가려진 쪽 가장자리를 흐리게 덮어(more-l·more-r — ink.js paintMore, 누르기는 통과) 더 있다는 것을 보인다.
    행은 가로 굴리기만 받는다(pan-x — 굴림 칸이라 그 위 뿌리의 touch-action 과 따로다). 막대는 판서·밀기·넘김의 제외 자리다(ink.js BLOCKED·present.js·호스트) */
 @media (hover: none) {
@@ -347,7 +343,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 }
 /* 노트 있는 슬라이드 썸네일의 점 */
 .pr-cell-note { position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border-radius: 50%; background: #4b86f5; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
-/* 노트 표지 점(present.js 머리 주석 「노트 표지 점」 — itda-doc#126): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 .on. 단추(22px — 누르는 자리)는 위·오른쪽
+/* 노트 표지 점(present.js 머리 주석 「노트 표지 점」 — itda-markdown#126): 지금 장에 노트가 있고 노트 칸이 닫혀 있으면 .on. 단추(22px — 누르는 자리)는 위·오른쪽
    12px 에 두고 그 가운데 9px 점(::before — 위·오른쪽 여백 약 18px)을 그린다. 누르기는 이 단추에만 닿는다(꺼지면 pointer-events: none).
    켜질 때 서서히 나타나고(opacity·scale 전환) 켜진 동안 느리게 숨 쉰다. 꺼질 때는 사라진 뒤 visibility 를 내린다. 커서 숨김(pr-idle)과 무관하게 보인다.
    판서 도구 막대(.pr-ink-bar — 위 가운데, z 6)와 같은 위 행이고, 점이 보이는 동안(뿌리 .pr-hint-on) 막대는 오른쪽 46px 를 비워 점을 덮지 않는다. 동작 줄이기에서는 아래 미디어 규칙(#present *)이 전환·숨쉬기를 끈다 */
@@ -365,7 +361,7 @@ body.presenting.pr-overlay-hidden [data-pr-overlay], body.presenting.pr-overlay-
 @keyframes pr-hint-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 /* 동작 줄이기: 움직임을 끄고, 나가는 장(pr-out)은 곧바로 숨긴다 — 전환 종류와 무관하게 none 과 같은 화면이다. present.js 는 시작할 때만
    설정을 읽어 t-none 으로 여므로, 발표 중에 설정을 켜면 t-cover 등이 남는다. 그때 움직이지 않는 나가는 장이 OUT_MS 동안 남아
-   cover 뒤로(z-index 3)처럼 새 장을 가리지 않게 여기서 숨긴다(itda-doc#99 리뷰 1회차) */
+   cover 뒤로(z-index 3)처럼 새 장을 가리지 않게 여기서 숨긴다(itda-markdown#99 리뷰 1회차) */
 @media (prefers-reduced-motion: reduce) {
   #present *, #present .page { animation: none !important; transition: none !important; } /* 노트 표지 점(.pr-note-hint)의 숨쉬기·전환도 여기서 꺼져 켜져만 있다 */
   #present .pr-deck .page.pr-out { visibility: hidden !important; }

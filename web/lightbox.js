@@ -1,9 +1,9 @@
-// 라이트박스(크게 보기 — itda-doc#174, 원본은 데스크톱 itda-hyve 의 같은 이름 파일: itda-hyve#556 발표 → itda-hyve#787 공용) — 쪽 안 이미지·표·그림(차트·다이어그램 SVG)의
+// 라이트박스(크게 보기 — itda-markdown#174, 원본은 데스크톱 itda-hyve 의 같은 이름 파일: itda-hyve#556 발표 → itda-hyve#787 공용) — 쪽 안 이미지·표·그림(차트·다이어그램 SVG)의
 // 복제본을 어두운 바탕 위 창의 90% 안에 크게 보인다. 발표(present.js — root=#present, 쪽 카드는 지금 슬라이드)와 공유 보기·웹 뷰어의 그림 크게 보기
-// (share.js figTips — root=document.body, 쪽 카드는 대상이 든 .page, itda-doc#121)가 같은 코드를 쓴다(데스크톱 문서 창 미리보기도 자기 사본으로 같다).
+// (share.js figTips — root=document.body, 쪽 카드는 대상이 든 .page, itda-markdown#121)가 같은 코드를 쓴다(데스크톱 문서 창 미리보기도 자기 사본으로 같다).
 // 이 모듈은 그리기·크기 규칙·닫힘 페이드·스크롤 막대 판정만 갖는다 — 무엇을 눌러 여는지, 열린 동안의 키·누르기(닫기만)는 부른 쪽이 정한다.
 // 모양은 창 틀 CSS 의 .lb·.lb-* 이고(기본판은 web/viewer/viewer.css — 자기 창 틀 CSS 를 내는 호스트는 자기 것), 열린 동안 root 에 .lb-on 을 붙인다.
-// 이 파일은 itda-doc 이 내는 기본판이다 — 같은 자리(_/lightbox.js)를 스스로 내는 호스트는 자기 파일을 쓴다.
+// 이 파일은 itda-markdown 이 내는 기본판이다 — 같은 자리(_/lightbox.js)를 스스로 내는 호스트는 자기 파일을 쓴다.
 //
 // ItdaLightbox.create(root, opts) 는 root 안에 .lb 요소를 만들고 { el, open(hit), close(), kind(), zoom(), relayout(), hit(), onScrollbar(e) } 를 돌려준다.
 //   opts = { scale() → 쪽이 화면에 그려진 배율(발표 P.scale·공유 보기 쪽 배율 — 없으면 1),
@@ -11,7 +11,7 @@
 //            scope(hit) → 표 번호(caption 카운터)를 세는 범위(발표 덱 — 없으면 card(hit)),
 //            onOpen(kind, k), onClose() — 열고 닫을 때(부른 쪽 상태 — 발표 P.lightbox·P.lbZoom 등),
 //            cls — .lb 에 함께 다는 표지(발표는 옛 이름 "pr-lightbox" — ink.js BLOCKED(판서 입력 제외)·호스트의 YouTube 재생이 그 이름으로 가른다. 공유 보기는 "fig-lb"),
-//            caption(hit) → 이미지 아래에 보일 설명 글(itda-doc#121 공유 읽기 화면 — 없거나 빈 글이면 캡션 없이 지금 꼴 그대로. 발표는 넘기지 않는다) }
+//            caption(hit) → 이미지 아래에 보일 설명 글(itda-markdown#121 공유 읽기 화면 — 없거나 빈 글이면 캡션 없이 지금 꼴 그대로. 발표는 넘기지 않는다) }
 (function () {
   "use strict";
 
@@ -91,7 +91,7 @@
       if (kd === "img") {
         const c = h.cloneNode(false);
         c.removeAttribute("style");
-        if (c.removeAttribute) { c.removeAttribute("id"); c.removeAttribute("tabindex"); } // 복제본은 포커스를 받지 않는다(원본의 tabindex — itda-doc#121)
+        if (c.removeAttribute) { c.removeAttribute("id"); c.removeAttribute("tabindex"); } // 복제본은 포커스를 받지 않는다(원본의 tabindex — itda-markdown#121)
         c.className = "lb-img";
         const nw = h.naturalWidth || 0, nh = h.naturalHeight || 0;
         const ar = nw && nh ? nw / nh : (r.width && r.height ? r.width / r.height : 1);

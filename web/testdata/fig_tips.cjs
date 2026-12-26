@@ -1,4 +1,4 @@
-// 그림 설명 툴팁·크게 보기(itda-doc#121 — share.js figTarget·figText·figFocus·figTipPlace·figTips) 시험. Go 시험(figtip_test.go)이
+// 그림 설명 툴팁·크게 보기(itda-markdown#121 — share.js figTarget·figText·figFocus·figTipPlace·figTips) 시험. Go 시험(figtip_test.go)이
 // pager.js·slides.js·share.js 경로를 넘긴다. DOM·크게 보기 부품(ItdaLightbox)은 작은 흉내다 — 상태·이벤트(누가 받고 누가 막는지)만 본다.
 // 실제 배치·좌표·인쇄·화면 읽기 프로그램은 브라우저로 본다.
 "use strict";
@@ -217,7 +217,7 @@ eq("자리: 아래로 넘치는 그림도 위에 자리가 있으면 위", S.fig
 }
 {
   const s = setup({ active: false });
-  ok("arm(대상 꼴 아님 — 보드): 표지를 달지 않는다", !s.imgs.desc.hasAttribute("data-fig") && !s.imgs.desc.hasAttribute("tabindex"));
+  ok("arm(대상 꼴 아님): 표지를 달지 않는다", !s.imgs.desc.hasAttribute("data-fig") && !s.imgs.desc.hasAttribute("tabindex"));
   fire(s.imgs.desc, "pointerover", { pointerType: "mouse" });
   ok("대상 꼴 아님: 올려도 툴팁 없음", !s.F.tipOn());
   const e = fire(s.imgs.desc, "click");

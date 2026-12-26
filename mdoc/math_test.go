@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/internal/timingtest"
-	"github.com/itda-work/itda-doc/texmath"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
+	"github.com/itda-work/itda-markdown/texmath"
 )
 
 // 1.10 수식 — 표기(Pandoc tex_math_dollars)

@@ -17,8 +17,8 @@ const askCases = 58
 func TestAsk(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -37,19 +37,19 @@ func TestAsk(t *testing.T) {
 func askSource(t *testing.T, name string) string {
 	t.Helper()
 	src, _ := filepath.Abs(name)
-	p := os.Getenv("ITDA_DOC_TEST_OVERLAY")
+	p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY")
 	if p == "" {
 		return src
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 	}
 	var ov struct {
 		Replace map[string]string `json:"Replace"`
 	}
 	if json.Unmarshal(b, &ov) != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 	}
 	if r, ok := ov.Replace[src]; ok {
 		return r

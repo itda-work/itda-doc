@@ -12,7 +12,7 @@ import (
 
 // 원문 줄 출처(itda-work/itda-hyve#1038 2단계 — 접근 방식 리뷰 권장안 A): data-line 은 렌더러가 계산한 원문 줄만이다. 사용자 속성 line=(키는 대소문자
 // 무관)은 HTML 로 나가지 않는다(render.go userData) — 제목의 단계·ATX/setext·닫는 #·중첩 여부와 상관없다. 원문 위치가 있는 맨 위 블록만 data-line 을
-// 한 번 낸다. 문서 창의 목차 이동·편집기에서 이 줄로·고쳐 달라기·보드 끌기가 이 값을 원문 줄로 쓴다.
+// 한 번 낸다. 문서 창의 목차 이동·편집기에서 이 줄로·고쳐 달라기가 이 값을 원문 줄로 쓴다.
 
 var startTagRe = regexp.MustCompile(`<(h[1-6]|div)\b[^>]*>`)
 

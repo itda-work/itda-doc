@@ -15,7 +15,7 @@ import (
 // 화이트보드(wbcore.js·whiteboard.js — 화이트보드 기획 ④-1a): 순수 함수(좌표·외곽선·curve·색인·타일), 파일 형식(왕복·반올림·검증 거부·모르는 키 보존·
 // 큰 v 읽기 전용), 좌표 지킴이(엉뚱한 coalesced·predicted 버리기, 마우스는 예측 없음), 입력 규칙(펜·손가락 이동·오므리기·손바닥·지우개·휠·Space),
 // 자동 저장(2초 조용·저장 중 재변경·실패 뒤 재시도·숨김·닫기 실패), 판 목록의 store 호출 차례(전환·새 판·복제·이름·삭제), 열린 동안 아래 화면이
-// 키·포인터를 받지 않음, 발표의 W(계약 있음·없음·청중·보드 발표)를 가짜 DOM 위에서 node 로 돌린다(testdata/whiteboard.cjs).
+// 키·포인터를 받지 않음, 발표의 W(계약 있음·없음·청중)를 가짜 DOM 위에서 node 로 돌린다(testdata/whiteboard.cjs).
 // 리뷰 1회차 반영분: 판을 바꾸거나 닫는 동안의 잠금, 떠나는 길마다 진행 중 획 확정, store 별 메모리, 복제 전 저장, store 요청 8초 끝(지연·거부·
 // 끝나지 않는 Promise)과 한 판에 save 하나, 수치 범위(좌표·굵기·보기·색인·타일), 굵기 왕복, 발표 whiteboard() 조건, 미리보기 캐시, 획 점 상한.
 // 접근 방식 리뷰 반영분: 판별 기록기(번호·합치기·거부 뒤 멈춤과 retry·동기 throw), 떠나기(그 자리 put·시도 토큰·전체 기한), 관리 작업(복제·삭제 철회,
@@ -34,13 +34,13 @@ import (
 // 뷰어가 같다, 없음은 기준 커밋과 해시까지 같은 reset·증분, 작은 값은 8KB 로 눌러 쓴다, 8KB 에서 제어 문자 200자 이름·긴 획, 수가 아닌 값은
 // TypeError 이고 앞 출구가 그대로 돈다), image 없는 출구(i·g·x 만).
 // 실제 그리기(canvas 픽셀)·CSS 배치·실기 Pencil 입력·실제 그림 디코드·인코드는 보지 않는다(미검증 — 데모로 본다).
-const whiteboardCases = 762
+const whiteboardCases = 761
 
 func TestWhiteboard(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_DOC_STRICT=1(just test·CI)은 node 가 필요하다")
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
+			t.Fatal("node 가 없어 실행 검사를 할 수 없다 — ITDA_MARKDOWN_STRICT=1(just test·CI)은 node 가 필요하다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
 	}
@@ -55,24 +55,24 @@ func TestWhiteboard(t *testing.T) {
 	}
 }
 
-// whiteboardSources 는 node 실행 검사가 읽을 폴더다 — 보통은 web/ 그대로다. ITDA_DOC_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에
+// whiteboardSources 는 node 실행 검사가 읽을 폴더다 — 보통은 web/ 그대로다. ITDA_MARKDOWN_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 에
 // 아래 파일이 있으면 바꿔 끼운 채 임시 폴더에 모아 그 폴더를 준다(presentSources 와 같은 약속 — 뮤테이션 시험이 디스크 대신 바꿔 끼운 소스를 보게).
 func whiteboardSources(t *testing.T) string {
 	t.Helper()
 	dir, _ := filepath.Abs(".")
-	p := os.Getenv("ITDA_DOC_TEST_OVERLAY")
+	p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY")
 	if p == "" {
 		return dir
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 	}
 	var ov struct {
 		Replace map[string]string `json:"Replace"`
 	}
 	if json.Unmarshal(b, &ov) != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 	}
 	tmp := t.TempDir()
 	for _, name := range []string{"wbcore.js", "whiteboard.js", "present.js", "ink.js", "inkshape.js"} {

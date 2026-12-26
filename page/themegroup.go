@@ -2,7 +2,7 @@ package page
 
 import "strings"
 
-// ThemeGroup 은 테마의 성격 묶음 하나다(theme.json 의 group, itda-doc#24). 묶음 기준은 쓰임새가 아니라 성격·무드다.
+// ThemeGroup 은 테마의 성격 묶음 하나다(theme.json 의 group, itda-markdown#24). 묶음 기준은 쓰임새가 아니라 성격·무드다.
 type ThemeGroup struct {
 	Name  string `json:"name"`  // theme.json 에 적는 값
 	Title string `json:"title"` // 테마 고르기에 보일 한글 이름

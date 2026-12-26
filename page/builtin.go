@@ -3,7 +3,7 @@ package page
 import (
 	"io/fs"
 
-	"github.com/itda-work/itda-doc/themes"
+	"github.com/itda-work/itda-markdown/themes"
 )
 
 // Builtin 은 내장 테마 묶음이다(맨 위 폴더마다 테마 하나). 기본은 중립 다섯(themes.FS). BuiltinThemes·ThemeSet·
