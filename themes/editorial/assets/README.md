@@ -5,7 +5,7 @@
   그쪽 `METADATA.pb` 는 이 파일이 notofonts/noto-cjk 커밋 `985fa52c81c1d6692ccdd82bc3656e8fb932fd89` 의 `google-fonts/NotoSerifKR[wght].ttf` 라고 적는다.
   글꼴 이름표 0번 `(c) 2017-2024 Adobe (http://www.adobe.com/).`. SIL Open Font License 1.1. 원문은 `OFL-NotoSerifKR.md`(위 커밋의 `ofl/notoserifkr/OFL.txt` 를 그대로 옮겼다).
   이 라이선스 원문에는 예약 글꼴 이름(Reserved Font Name)이 적혀 있지 않다. 「Noto」 는 Google 의 상표다(글꼴 이름표 7번).
-- CFF(OTF 기반) 판을 쓰지 않는다 — macOS PDF 에서 글자층(ToUnicode)이 비어 제목의 검색·복사가 깨졌다(itda-hyve#666 실측, itda-doc#50). 내장 테마의 woff2 가 TrueType 인지는 `TestBuiltinWoff2TrueType`(`themes/themes_test.go`)이 막는다.
+- CFF(OTF 기반) 판을 쓰지 않는다 — macOS PDF 에서 글자층(ToUnicode)이 비어 제목의 검색·복사가 깨졌다(itda-hyve#666 실측, itda-markdown#50). 내장 테마의 woff2 가 TrueType 인지는 `TestBuiltinWoff2TrueType`(`themes/themes_test.go`)이 막는다.
 - editorial 테마의 제목·큰 인용에만 쓴다(`--font-heading`). 본문은 바탕의 Pretendard 그대로다.
   테마 자산을 제공하는 호스트에서 사용하도록 묶었다(OFL 은 문서 임베드를 허용한다). 앱 화면 로딩·PDF 임베드는 미검증이다. 글꼴을 따로 팔지 않는다.
   `GOOS=js` 빌드에는 넣지 않는다(`themes/themes_js.go`) — wasm·웹 뷰어 번들에 이 글꼴과 라이선스 원문이 없고, 웹 뷰어의 제목은 Pretendard 로 나온다.

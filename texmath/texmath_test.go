@@ -204,7 +204,7 @@ func TestUnsupported(t *testing.T) {
 }
 
 // Temml 이 ParseError 가 아닌 것(안의 TypeError)을 던지는 입력은 JS 엔진 문장 대신 정해진 한 문장이고(itda-work/itda-hyve#577
-// 결정 1 — wasm 판과 같은 글, cmd/itda-doc-wasm/wasm_test.go), CodeEngine 이라 기억하지 않는다.
+// 결정 1 — wasm 판과 같은 글, cmd/itda-markdown-wasm/wasm_test.go), CodeEngine 이라 기억하지 않는다.
 func TestInternalError(t *testing.T) {
 	for _, tex := range []string{`x^`, `x_`, `\operatorname{__proto__}`} {
 		_, err := Render(tex, false)

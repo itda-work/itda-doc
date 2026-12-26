@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/internal/timingtest"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
 )
 
 // 공통 배치 자체 시험(itda-hyve#409 ④-1 후속) — 흐름도·ER 을 거치지 않고 Layout 을 직접 부른다. 정답은 구현 상수·도우미가 아니라

@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdsyntax"
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/mdsyntax"
+	"github.com/itda-work/itda-markdown/web"
 )
 
-// 회의록·절차 어휘 넷(itda-doc#28)은 표준 어휘다 — 모든 테마에서 기본 모양이 있다.
+// 회의록·절차 어휘 넷(itda-markdown#28)은 표준 어휘다 — 모든 테마에서 기본 모양이 있다.
 var standardVocab = []string{"decisions", "actions", "steps", "result"}
 
 const vocabDoc = `---
@@ -43,7 +43,7 @@ title: 어휘 견본
 `
 
 // 경고 0 회귀 방지: 내장 다섯 테마 각각에서 넷을 쓴 문서가 경고 없이 그려지고, 넷이 제 클래스의 블록으로 나간다.
-// 모르는 이름도 원래 <div class> 로 경고 없이 나가므로 이 시험은 표준 어휘가 된 것을 묶지 않는다 — 그 묶음은
+// 테마 CSS 에만 있는 이름도 경고 없이 나가므로(containernames.go) 이 시험은 표준 어휘가 된 것을 묶지 않는다 — 그 묶음은
 // TestStandardVocabBaseCSS(기본 모양)와 아래 완성 후보 확인(컨테이너 표)의 몫이다.
 func TestStandardVocabRendersInEveryBuiltinTheme(t *testing.T) {
 	names := map[string]bool{}
@@ -132,7 +132,7 @@ func TestStandardVocabBaseCSS(t *testing.T) {
 		t.Errorf("어휘 규칙(%d)이 번호 목록 들여쓰기 규칙(%d)보다 앞에 있음", firstVocab, last)
 	}
 	// 단계 모양은 :::steps 바로 아래 번호 목록에만 건다 — 후손(.steps ol)·하위 목록(.steps ol ol)에 걸면 단계 안 하위 목록이
-	// 기호 사다리(공문 가.)·.ol-d* 들여쓰기를 잃는다(itda-doc#28 리뷰 1회차 [1])
+	// 기호 사다리(공문 가.)·.ol-d* 들여쓰기를 잃는다(itda-markdown#28 리뷰 1회차 [1])
 	if m := regexp.MustCompile(`\.steps\s+ol|\.steps\s*>\s*ol[^{,]*\bol\b`).FindString(css); m != "" {
 		t.Errorf("base.css 의 steps 규칙이 직계가 아님: %q", m)
 	}
@@ -169,7 +169,7 @@ func splitTopComma(sel string) []string {
 	return append(out, sel[start:])
 }
 
-// 내장 중립 테마에는 새 문서 서식(template.md)이 없다 — 서식은 앱의 서식 갤러리가 맡는다(itda-doc#28).
+// 내장 중립 테마에는 새 문서 서식(template.md)이 없다 — 서식은 앱의 서식 갤러리가 맡는다(itda-markdown#28).
 // 회사 테마의 template.md 경로는 견본 acme(TestSampleCompanyTheme)가 묶는다.
 func TestBuiltinThemesHaveNoTemplate(t *testing.T) {
 	ts := builtin(t)

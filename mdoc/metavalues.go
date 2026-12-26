@@ -51,6 +51,8 @@ func MetaValues(m Meta) map[string]string {
 	put("classification", m.Classification)
 	put("organization", m.Organization)
 	put("list-style", m.ListStyle)
+	put("image-margin", m.ImageMargin)
+	put("image-padding", m.ImagePadding)
 	if s := m.Slides; s != nil {
 		put("slides.ratio", s.Ratio)
 		if s.Level > 0 {
@@ -100,7 +102,7 @@ type FrontmatterKey struct {
 // 폴더 맵이 채운다. code: false 도 같이 하위를 억제한다(fill 이 통째로 이긴다).
 func ResolveFrontmatter(src []byte, folder []FolderMeta) (Meta, map[string]FrontmatterKey, []Warning) {
 	meta, keys, _, warns, _, _ := frontmatterCore(src, folder)
-	return meta, keys, warns
+	return meta, keys, withSeverity(warns)
 }
 
 // nodeValueText 는 스칼라(빈 값 null 은 제외)·목록(요소를 공백으로 이은 글자)의 값이다.

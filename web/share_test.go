@@ -4,7 +4,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -35,7 +34,7 @@ func TestShareHookContained(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -60,7 +59,7 @@ func TestShareHookContained(t *testing.T) {
 func TestGlobalNamesAndTitle(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -83,7 +82,7 @@ func TestGlobalNamesAndTitle(t *testing.T) {
   eq("없음", S.appName(null), "");
   eq("제목 + 앱", S.docTitle("보고서", "Itda Hyve Docs"), "보고서 — Itda Hyve Docs");
   eq("제목만", S.docTitle("보고서", ""), "보고서");
-  eq("고정 제목(뷰어)", S.docTitle("보고서", "앱", "itda-doc 뷰어"), "itda-doc 뷰어");
+  eq("고정 제목(뷰어)", S.docTitle("보고서", "앱", "itda-markdown 뷰어"), "itda-markdown 뷰어");
   eq("고정 제목 없음", S.docTitle("보고서", "앱", undefined), "보고서 — 앱");
   // 호스트 전역 물러서기(pick — hostPart·extInit 가 쓴다): 정식 이름 Itda* 먼저, 없으면 옛 이름 Hyve*
   const a = {}, b = {};
@@ -164,9 +163,9 @@ func TestShareYouTubeFollowGate(t *testing.T) {
 }
 
 // 발표 꼴 따라가기의 화면 연결(itda-work/itda-hyve#362 리뷰 1회차 [2]): share.js 의 fol 선언(align·release)을 그대로 떼어 node 로
-// 돌린다 — follower 는 받은 선택을 돌려주는 가짜이고 followAction·restoreOwnLook 은 같은 파일의 진짜다. 보는 것 셋:
-// align 이 호스트의 발표 꼴(want)을 followAction 에 넘기는지(이미 보드면 다시 그리지 않고 맞춘다), redraw 가 그 꼴을 고르는지
-// (state.chosen = "dashboard"), release 가 슬라이드·보드 문서를 제 꼴로 되돌리는지(restoreOwnLook).
+// 돌린다 — follower 는 받은 선택을 돌려주는 가짜이고 followAction 은 같은 파일의 진짜다. 보는 것 셋:
+// 쪽 보기에서 발표 슬라이드를 맞추면 슬라이드로 다시 그리는지(state.chosen = "slides"), 이미 슬라이드면 다시 그리지 않고 맞추는지,
+// 슬라이드 문서를 슬라이드로 보던 중 풀리면 다시 그리지 않는지(release).
 func TestShareFollowerWiring(t *testing.T) {
 	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
 	if err != nil {
@@ -180,7 +179,7 @@ func TestShareFollowerWiring(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")
@@ -191,30 +190,30 @@ func TestShareFollowerWiring(t *testing.T) {
   const ctx = { console }; ctx.window = ctx; vm.createContext(ctx);
   vm.runInContext(require("fs").readFileSync(process.env.SRC_FILE, "utf8"), ctx);
   const S = ctx.window.ItdaShare;
-  const make = new Function("follower", "followAction", "restoreOwnLook", "state", "$", "window", "draw", "scrollToFollow", "paintLookSwitch",
+  const make = new Function("follower", "followAction", "state", "$", "window", "draw", "scrollToFollow", "paintLookSwitch",
     ` + "`" + `${process.env.DECL}; return fol;` + "`" + `);
   function rig(view, look, chosen) {
     const r = { draws: 0, scrolls: 0 };
     r.state = { ended: false, look, view, chosen };
     const el = { hidden: true, textContent: "", classList: { remove() {} }, querySelectorAll: () => [] };
-    r.fol = make(o => o, S.followAction, S.restoreOwnLook, r.state, () => el, { innerWidth: 1200 },
+    r.fol = make(o => o, S.followAction, r.state, () => el, { innerWidth: 1200 },
       () => { r.draws++; }, () => { r.scrolls++; }, () => {});
     return r;
   }
   const bad = [];
-  const doc = {}, board = { board: { present: true } };
-  // 쪽 문서를 보드 발표로 따라가면 보드로 다시 그린다
+  const doc = {}, slide = { slides: { present: true } };
+  // 쪽 문서를 슬라이드 발표로 따라가면 슬라이드로 다시 그린다
   let r = rig(doc, "doc", "");
-  r.fol.align(0, "slide", 0, "dashboard");
-  if (r.state.chosen !== "dashboard" || r.draws !== 1) bad.push("보드 발표 → chosen " + r.state.chosen + " · 그리기 " + r.draws);
-  // 이미 보드로 보고 있으면 다시 그리지 않고 번호로 맞춘다(want 가 빠지면 슬라이드로 다시 그린다)
-  r = rig(board, "dashboard", "");
-  r.fol.align(0, "slide", 0, "dashboard");
-  if (r.draws !== 0 || r.scrolls !== 1) bad.push("보드 위 보드 발표 → 그리기 " + r.draws + " · 맞춤 " + r.scrolls);
-  // 보드 문서를 슬라이드로 따라갔다가 풀리면 제 꼴(보드)로 되돌린다
-  r = rig(board, "slides", "slides");
+  r.fol.align(0, "slide", 0, "slides");
+  if (r.state.chosen !== "slides" || r.draws !== 1) bad.push("슬라이드 발표 → chosen " + r.state.chosen + " · 그리기 " + r.draws);
+  // 이미 슬라이드로 보고 있으면 다시 그리지 않고 번호로 맞춘다
+  r = rig(doc, "slides", "slides");
+  r.fol.align(0, "slide", 0, "slides");
+  if (r.draws !== 0 || r.scrolls !== 1) bad.push("슬라이드 위 슬라이드 발표 → 그리기 " + r.draws + " · 맞춤 " + r.scrolls);
+  // 슬라이드 문서를 슬라이드로 보던 중 풀리면 제 꼴 그대로라 다시 그리지 않는다
+  r = rig(slide, "slides", "slides");
   r.fol.release();
-  if (r.state.chosen !== "" || r.draws !== 1) bad.push("풀림 → chosen " + JSON.stringify(r.state.chosen) + " · 그리기 " + r.draws);
+  if (r.state.chosen !== "slides" || r.draws !== 0) bad.push("풀림 → chosen " + JSON.stringify(r.state.chosen) + " · 그리기 " + r.draws);
   process.stdout.write(bad.length ? "FOL FAIL " + bad.join(" / ") : "FOL OK");
 `
 	cmd := exec.Command(node, "-e", js)
@@ -222,91 +221,6 @@ func TestShareFollowerWiring(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 	if err != nil || string(out) != "FOL OK" {
 		t.Fatalf("발표 꼴 따라가기 연결: %v\n%s", err, out)
-	}
-}
-
-// 공유 보는 화면의 보드 움직임 기억(itda-work/itda-hyve#1038 3단계 C): render 는 그릴 때마다 새 target 을 만들므로 build 에 늘 남는 #pages 를
-// motionScope 로, 목차 따라가기와 같은 문서 열쇠(tocDocKey(source, v))를 motionDoc 으로 넘긴다 — 같은 문서의 호스트 갱신은 등장 없이 바뀐 타일만
-// 강조하고, 다른 문서는 처음 그림으로 다룬다(그 판단은 board_motion.cjs 가 node 로 본다). 발표를 따라가는 동안은 등장만 끈다(enter). 여기서는 연결만 글로 본다 —
-// render 안의 보드 build 호출 하나에 세 옵션이 있고, source 가 render 보다 앞에 정해진다. 실제 화면 움직임은 미검증(Chrome 캡처는 dashboard.js 단독 하네스).
-func TestShareBoardMotionScope(t *testing.T) {
-	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
-	r := strings.Index(src, "\n  async function render(v, sort) {")
-	end := strings.Index(src, "\n  async function draw(sort) {")
-	if r < 0 || end < r {
-		t.Fatal("share.js 에서 render 를 찾지 못함")
-	}
-	body := src[r:end]
-	calls := regexp.MustCompile(`(?s)window\.ItdaBoard\.build\(flow, target, \{(.*?)\}\);`).FindAllStringSubmatch(body, -1)
-	if len(calls) != 1 {
-		t.Fatalf("render 안의 보드 build 호출이 %d 개 — 하나여야 함", len(calls))
-	}
-	// enter: 발표를 따라가는 동안 등장을 끈다 — scrollToFollow 가 그린 직후 블록 자리를 재므로(등장 중 translateY 만큼 어긋남)
-	for _, want := range []string{`motionScope: $("pages")`, "motionDoc: tocDocKey(source, v)", "enter: !fol.holdsLook()"} {
-		if !strings.Contains(calls[0][1], want) {
-			t.Errorf("share.js render 의 보드 build 에 %s 가 없음", want)
-		}
-	}
-	if s := strings.Index(src, "\n  const source = pickSource("); s < 0 || s > r {
-		t.Error("share.js 의 source 가 render 보다 앞에 정해지지 않음")
-	}
-}
-
-// 보드를 그릴 수 없는 화면(itda-work/itda-hyve#362 — 웹 뷰어는 dashboard.js 를 싣지 않는다, scripts/build-web.sh): boardOK 가 거짓이면
-// 보드 문서도 발표 꼴 "dashboard" 도 보드를 고르지 않고 쪽 문서와 같이 고른다(lookFor). 따라가기는 보드로 다시 그리지 않고(followAction
-// "none"), 꼴 단추도 숨기지 않는다(lookSwitchHidden). 참이면(공유 화면 — 기본값) 종전대로 보드다. 화면 연결은 share.js 가 화면을 시작할 때
-// window.ItdaBoard 로 setBoardOK 를 부르는지를 글로 본다 — 첫 그리기(linked.start) 전에. 실제 화면은 Chrome 헤드리스 실측(처리 보고).
-func TestShareBoardUnavailable(t *testing.T) {
-	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
-	at := strings.Index(src, "\n  setBoardOK(!!window.ItdaBoard);")
-	if at < 0 || at < strings.Index(src, "\n  if (!source) return;\n") || at > strings.Index(src, "\n  linked.start();") {
-		t.Error("share.js 가 화면 시작(원천을 고른 뒤·첫 그리기 전)에 setBoardOK(!!window.ItdaBoard) 를 부르지 않음")
-	}
-	node, err := exec.LookPath("node")
-	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
-			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
-		}
-		t.Skip("node 가 없어 실행 검사를 건너뜀")
-	}
-	js := `
-  const vm = require("vm");
-  const ctx = { console }; ctx.window = ctx; vm.createContext(ctx);
-  vm.runInContext(require("fs").readFileSync(process.env.SRC_FILE, "utf8"), ctx);
-  const S = ctx.window.ItdaShare, bad = [];
-  const eq = (name, got, want) => { if (got !== want) bad.push(name + ": " + JSON.stringify(got) + " ≠ " + JSON.stringify(want)); };
-  const doc = {}, board = { board: { present: true } }, both = { board: { present: true }, slides: { present: true } };
-  // 기본값(참) — 공유 화면
-  eq("참: 보드 문서", S.lookFor(board, 1400, ""), "dashboard");
-  eq("참: 발표 꼴 dashboard", S.lookFor(doc, 1400, "dashboard"), "dashboard");
-  eq("참: 보드 발표로 다시 그림", S.followAction("slide", "doc", doc, 1400, "dashboard"), "redraw");
-  eq("참: 꼴 단추 숨김", S.lookSwitchHidden(board, "dashboard", false), true);
-  S.setBoardOK(false);
-  eq("거짓: 보드 문서(넓음) → 쪽", S.lookFor(board, 1400, ""), "doc");
-  eq("거짓: 보드 문서(좁음) → 이어보기", S.lookFor(board, 390, ""), "flow");
-  eq("거짓: 보드+슬라이드 문서 → 슬라이드", S.lookFor(both, 1400, ""), "slides");
-  eq("거짓: 발표 꼴 dashboard → 쪽", S.lookFor(doc, 1400, "dashboard"), "doc");
-  eq("거짓: 보드 발표 → 다시 그리지 않음", S.followAction("slide", "doc", board, 1400, "dashboard"), "none");
-  eq("거짓: 슬라이드 발표는 그대로", S.followAction("slide", "doc", board, 1400, "slides"), "redraw");
-  eq("거짓: 꼴 단추 보임", S.lookSwitchHidden(board, "doc", false), false);
-  eq("거짓: 고른 꼴(쪽)", S.lookFor(board, 1400, "flow"), "flow");
-  S.setBoardOK(true);
-  eq("다시 참: 보드 문서", S.lookFor(board, 1400, ""), "dashboard");
-  process.stdout.write(bad.length ? "BOARD FAIL " + bad.join("; ") : "BOARD OK");
-`
-	cmd := exec.Command(node, "-e", js)
-	cmd.Env = append(os.Environ(), "SRC_FILE="+srcFile(t, src))
-	out, err := cmd.CombinedOutput()
-	if err != nil || string(out) != "BOARD OK" {
-		t.Fatalf("보드를 그릴 수 없는 화면: %v\n%s", err, out)
 	}
 }
 
@@ -854,7 +768,7 @@ func TestSharePauseBandParts(t *testing.T) {
 	}
 }
 
-// 글꼴을 받은 뒤 나누기(itda-doc#62): share.js 의 render·draw·fontWait·fontsLate 정의를 그대로 떼어 node 로 돌린다. 화면 부품은 가짜(이름을 모르면 빈 함수)이고
+// 글꼴을 받은 뒤 나누기(itda-markdown#62): share.js 의 render·draw·fontWait·fontsLate 정의를 그대로 떼어 node 로 돌린다. 화면 부품은 가짜(이름을 모르면 빈 함수)이고
 // 나누기는 ItdaSlides.build 호출로 센다. 글꼴·타이머는 시험이 손으로 끝낸다.
 func TestShareFontsBeforeSplit(t *testing.T) {
 	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
@@ -905,13 +819,12 @@ func TestShareFontsBeforeSplit(t *testing.T) {
     const el = element();
     r.state = { view: null, look: "", chosen: "", ratio: "16:9", ended: false, rendering: null, again: false, slideNotes: [], hasNotes: false, tableSort: null, fontStale: false };
     const env = { state: r.state, fontGate: S.fontGate, applyTheme: async () => true, $: () => el, docTitle: () => "", app: "", source: {}, fol: { active: () => false, holdsLook: () => false },
-      findHeading: { refresh: noop }, jumper: { jump: noop }, TableSort: { mark: noop, apply: (f, sort) => { r.sorts.push(sort); return true; } }, CodeLines: null, CodeCopy: null, Ask: null, boardZoom: null, figs: { arm: noop, reset: noop }, hook: name => { if (name === "tick") r.ticks++; }, imagesSettled: () => r.imgs ? r.imgs.done : null,
+      findHeading: { refresh: noop }, jumper: { jump: noop }, TableSort: { mark: noop, apply: (f, sort) => { r.sorts.push(sort); return true; } }, CodeLines: null, CodeCopy: null, Ask: null, figs: { arm: noop, reset: noop }, hook: name => { if (name === "tick") r.ticks++; }, imagesSettled: () => r.imgs ? r.imgs.done : null,
       lookFor: (v, w, chosen) => v.look || chosen || "slides",
       document: { fonts: set, title: "", body: el, documentElement: el, createElement: () => element(), createDocumentFragment: () => element(), querySelectorAll: () => [] },
       setTimeout: (f, ms) => { r.timers.push({ f, ms }); return r.timers.length; },
       window: { innerWidth: 1200, ItdaPager: { numberBlocks: noop, prepareTOC: noop, adoptWidths: () => { r.builds.push("flow"); log.push("build"); }, paginate: (f, t, o) => { r.builds.push("page"); log.push("build"); } },
-        ItdaSlides: { SIZE: { "16:9": [960, 540], "4:3": [960, 720] }, placeNotes: noop, build: () => { r.builds.push("slides"); log.push("build"); return {}; } },
-        ItdaBoard: { build: () => { r.builds.push("board"); log.push("build"); } } } };
+        ItdaSlides: { SIZE: { "16:9": [960, 540], "4:3": [960, 720] }, placeNotes: noop, build: () => { r.builds.push("slides"); log.push("build"); return {}; } } } };
     const scope = new Proxy(env, { has: () => true, get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : k in globalThis ? globalThis[k] : noop });
     Object.assign(r, load(scope));
     r.show = v => { r.state.view = v; return r.draw(); };
@@ -936,8 +849,8 @@ func TestShareFontsBeforeSplit(t *testing.T) {
     r.fontsLate(); await settle();
     eq("끝난 뒤에는 다시 그리지 않음", r.builds.length, 1);
 
-    // 쪽·보드·이어보기도 같다 — 기다린 뒤 그리고, 상한을 넘기면 도착 뒤 다시 그린다(이어보기는 adoptWidths 로 센다)
-    for (const [look, kind] of [["doc", "page"], ["dashboard", "board"], ["flow", "flow"]]) {
+    // 쪽·이어보기도 같다 — 기다린 뒤 그리고, 상한을 넘기면 도착 뒤 다시 그린다(이어보기는 adoptWidths 로 센다)
+    for (const [look, kind] of [["doc", "page"], ["flow", "flow"]]) {
       r = rig(l => [face(l, "본문")]);
       r.show({ html: "", look }); await settle();
       eq(look + ": 기다림", r.builds, []);
@@ -1110,7 +1023,7 @@ func TestShareFontsBeforeSplit(t *testing.T) {
 	}
 }
 
-// 호스트 꼴 적용(itda-hyve#748): lookFor 표, setLook·꼴 단추·release 의 forced 수명, 발표 흐름. share.js 의 fol 선언·setLook·꼴 단추 처리를 소스 그대로 떼어 진짜 follower·followAction·restoreOwnLook·lookSwitchHidden 위에서 돌린다.
+// 호스트 꼴 적용(itda-hyve#748): lookFor 표, setLook·꼴 단추·release 의 forced 수명, 발표 흐름. share.js 의 fol 선언·setLook·꼴 단추 처리를 소스 그대로 떼어 진짜 follower·followAction·lookSwitchHidden 위에서 돌린다.
 // draw 는 render 의 꼴 정하기만 한다(소스에서 render 가 state.forced 를 넘기는지는 글로 본다). 실제 화면은 미검증.
 func TestShareForcedLook(t *testing.T) {
 	b, err := FS.ReadFile("share.js") // 내장 FS 로 읽어 go test -overlay 변이가 닿는다
@@ -1145,14 +1058,12 @@ func TestShareForcedLook(t *testing.T) {
   vm.runInContext(require("fs").readFileSync(process.env.SRC_FILE, "utf8"), ctx);
   const S = ctx.window.ItdaShare, bad = [];
   const eq = (name, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) bad.push(name + ": " + a + " ≠ " + b); };
-  const doc = {}, slide = { slides: { present: true } }, board = { board: { present: true } }, both = { board: { present: true }, slides: { present: true } };
+  const doc = {}, slide = { slides: { present: true } };
 
   // ---- lookFor: forced 없음은 기존 값 그대로
   const table = [
-    [doc, 1200, "", "doc"], [doc, 500, "", "flow"], [doc, 1200, "flow", "flow"], [doc, 500, "doc", "doc"], [doc, 1200, "slides", "slides"], [doc, 1200, "dashboard", "dashboard"],
-    [slide, 1200, "", "slides"], [slide, 500, "", "slides"], [slide, 1200, "doc", "slides"], [slide, 1200, "flow", "slides"], [slide, 500, "flow", "slides"], [slide, 1200, "slides", "slides"], [slide, 1200, "dashboard", "dashboard"],
-    [board, 1200, "", "dashboard"], [board, 500, "", "dashboard"], [board, 1200, "doc", "dashboard"], [board, 1200, "flow", "dashboard"], [board, 1200, "slides", "slides"], [board, 1200, "dashboard", "dashboard"],
-    [both, 1200, "", "dashboard"], [both, 1200, "flow", "dashboard"], [both, 1200, "slides", "slides"],
+    [doc, 1200, "", "doc"], [doc, 500, "", "flow"], [doc, 1200, "flow", "flow"], [doc, 500, "doc", "doc"], [doc, 1200, "slides", "slides"],
+    [slide, 1200, "", "slides"], [slide, 500, "", "slides"], [slide, 1200, "doc", "slides"], [slide, 1200, "flow", "slides"], [slide, 500, "flow", "slides"], [slide, 1200, "slides", "slides"],
   ];
   for (const [v, w, c, want] of table) {
     const name = JSON.stringify(v) + " " + w + " " + JSON.stringify(c);
@@ -1161,23 +1072,17 @@ func TestShareForcedLook(t *testing.T) {
     // forced 는 쪽·이어보기 chosen 만 바꾼다
     eq("forced 참 " + name, S.lookFor(v, w, c, true), c === "doc" || c === "flow" ? c : want);
   }
-  for (const v of [slide, board, both]) for (const c of ["doc", "flow"]) for (const w of [1200, 500]) eq("forced 가 문서 꼴을 이김 " + JSON.stringify(v) + c + w, S.lookFor(v, w, c, true), c);
-  S.setBoardOK(false);
-  eq("boardOK 거짓: forced 이어보기", S.lookFor(board, 1200, "flow", true), "flow");
-  eq("boardOK 거짓: forced 쪽(슬라이드 문서)", S.lookFor(both, 1200, "doc", true), "doc");
-  eq("boardOK 거짓: forced 없는 보드 문서", S.lookFor(board, 1200, ""), "doc");
-  eq("boardOK 거짓: 발표 꼴 dashboard 는 forced 여도 고르지 않음", S.lookFor(both, 1200, "dashboard", true), "slides");
-  S.setBoardOK(true);
+  for (const v of [slide]) for (const c of ["doc", "flow"]) for (const w of [1200, 500]) eq("forced 가 문서 꼴을 이김 " + JSON.stringify(v) + c + w, S.lookFor(v, w, c, true), c);
 
   // ---- 호스트 꼴이 아닌 길은 슬라이드 문서를 바꾸지 않는다: view.json 의 look·폴더의 기억한 꼴·좁은 화면의 처음 꼴
   eq("view.json look", S.lookFor(slide, 1200, S.initialLook("", "", "flow")), "slides");
-  eq("기억한 꼴", S.lookFor(board, 1200, S.initialLook("", "doc", "flow")), "dashboard");
+  eq("기억한 꼴", S.lookFor(slide, 1200, S.initialLook("", "doc", "flow")), "slides");
   eq("좁은 화면 처음 꼴", S.lookFor(slide, 500, "flow"), "slides");
   eq("일반 문서 view.json look", S.lookFor(doc, 500, S.initialLook("", "", "doc")), "doc");
   eq("일반 문서 기억한 꼴", S.lookFor(doc, 1200, S.initialLook("", "flow", "doc")), "flow");
 
   // ---- 화면: 소스 그대로
-  const make = new Function("follower", "followAction", "restoreOwnLook", "lookSwitchHidden", "state", "$", "window", "draw", "scrollToFollow", "paintLookSwitch", "nav", "b",
+  const make = new Function("follower", "followAction", "lookSwitchHidden", "state", "$", "window", "draw", "scrollToFollow", "paintLookSwitch", "nav", "b",
     process.env.DECL + "\n" + process.env.SET + "\nconst click = []; const on = (n, f) => click.push(f); const btn = { dataset: b.dataset, addEventListener: on };\n" +
     "(b => { " + process.env.CLICK + " })(btn);\nreturn { fol, setLook, click: () => click[0]() };");
   function rig(view, chosen) {
@@ -1185,7 +1090,7 @@ func TestShareForcedLook(t *testing.T) {
     r.state = { ended: false, view, look: "", chosen: chosen || "", forced: false, rendering: null, again: false };
     const el = { hidden: true, textContent: "", classList: { remove() {} }, querySelectorAll: () => [] };
     const draw = () => { r.draws++; r.state.look = S.lookFor(r.state.view, 1200, r.state.chosen, r.state.forced); return Promise.resolve(); };
-    const m = make(S.follower, S.followAction, S.restoreOwnLook, S.lookSwitchHidden, r.state, () => el, { innerWidth: 1200 }, draw, () => { r.scrolls++; }, () => {},
+    const m = make(S.follower, S.followAction, S.lookSwitchHidden, r.state, () => el, { innerWidth: 1200 }, draw, () => { r.scrolls++; }, () => {},
       { setLook: x => r.saved.push(x) }, { dataset: r.label });
     r.fol = m.fol; r.setLook = m.setLook; r.click = m.click;
     draw(); r.draws = 0;
@@ -1205,9 +1110,6 @@ func TestShareForcedLook(t *testing.T) {
   eq("setLook 쪽", [r.at(), r.draws], [["doc", "doc", true], 2]);
   r.setLook("slides");
   eq("setLook 슬라이드는 forced 를 내린다", r.at(), ["slides", "slides", false]);
-  r.setLook("flow");
-  r.setLook("dashboard");
-  eq("setLook 보드도", r.at(), ["dashboard", "dashboard", false]);
   r = rig(doc);
   r.setLook("flow");
   eq("일반 문서 setLook", r.at(), ["flow", "flow", true]);
@@ -1225,7 +1127,7 @@ func TestShareForcedLook(t *testing.T) {
   eq("단추 — 그리지 않아도 forced 를 내린다", [r.at(), r.draws], [["doc", "doc", false], 0]);
 
   // release: 따라가기 끔
-  for (const [name, v, own] of [["슬라이드", slide, "slides"], ["보드", board, "dashboard"]]) {
+  for (const [name, v, own] of [["슬라이드", slide, "slides"]]) {
     r = rig(v);
     r.fol.onSlide(end);
     r.setLook("flow");
@@ -1274,25 +1176,7 @@ func TestShareForcedLook(t *testing.T) {
   r.fol.onSlide({ index: 0, total: 5, look: "slides", follow: true });
   eq("F5 가 먼저: align 이 forced 를 내린다", r.at(), ["slides", "slides", false]);
   r.fol.onSlide(off);
-  eq("발표 중 끔: forced 가 없어 restoreOwnLook 길", r.at(), ["slides", "slides", false]);
-
-  // 보드 문서를 슬라이드로 발표 → 끝 → 문서 꼴, 이어서 호스트의 지금 꼴
-  r = rig(board);
-  r.fol.onPos({ block: 3, frac: 0, total: 9, follow: true });
-  r.setLook("flow");
-  r.fol.onSlide({ index: 0, total: 5, look: "slides", follow: true });
-  eq("보드 문서 F5", r.at(), ["slides", "slides", false]);
-  r.fol.onSlide(end);
-  eq("보드 문서 발표 끝 → 문서 꼴", r.at(), ["dashboard", "", false]);
-  r.setLook("slides");
-  eq("이어서 호스트의 지금 꼴", r.at(), ["slides", "slides", false]);
-
-  // 보드 발표의 내용 위치도 forced 를 내린다
-  r = rig(board);
-  r.fol.onPos({ block: 3, frac: 0, total: 9, follow: true });
-  r.setLook("flow");
-  r.fol.onSlide({ index: 0, total: 1, look: "dashboard", follow: true });
-  eq("보드 발표", r.at(), ["dashboard", "dashboard", false]);
+  eq("발표 중 끔: forced 가 없어 꼴 그대로", r.at(), ["slides", "slides", false]);
 
   // 따라가기를 끈 뒤 다시 켜면 확장이 setLook 을 다시 부른다 — 그 길이 다시 forced 를 세운다
   r = rig(slide);
@@ -1685,7 +1569,7 @@ func TestShareNoteWidth(t *testing.T) {
 	}
 }
 
-// 노트 「오른쪽」 이 들어가지 않는 너비(itda-work/itda-doc#84): 판정(notesRightFits)은 notesLayout 의 문턱과 같고, 단추 칠하기(notesSwitchState)는
+// 노트 「오른쪽」 이 들어가지 않는 너비(itda-work/itda-markdown#84): 판정(notesRightFits)은 notesLayout 의 문턱과 같고, 단추 칠하기(notesSwitchState)는
 // 실제 배치에 켜진 표시를 붙이며 좁으면 「오른쪽」 을 비활성으로 둔다. 고른 값은 그대로라 넓히면 오른쪽으로 돌아온다. 단추 칠하기(paintNotesButtons)는
 // 가짜 단추로 실제로 돌린다. applyZoom·ResizeObserver 에서 paintNotesSwitch 로 오는 연결은 글로 본다.
 func TestShareNotesRightFit(t *testing.T) {
@@ -1796,7 +1680,7 @@ func TestShareSlideFitShortView(t *testing.T) {
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		if os.Getenv("ITDA_DOC_STRICT") == "1" {
+		if os.Getenv("ITDA_MARKDOWN_STRICT") == "1" {
 			t.Fatal("node 가 없어 실행 검사를 할 수 없다")
 		}
 		t.Skip("node 가 없어 실행 검사를 건너뜀")

@@ -11,7 +11,8 @@
 
   // 위치 속성 목록 — 이 한 곳에서만 정한다. 줄 속성(원문 줄 번호, 1부터)과 블록 번호(numberBlocks 의 data-n, 0부터)다.
   // 코드 줄 span(class 첫 낱말이 ln — 코드 줄 번호 감싸기, itda-hyve codelines.js)의 data-n 은 코드 안 줄 순번이라 위치가 아니다 — 빼고 본다.
-  const LINE_ATTRS = ["data-line", "data-body-line", "data-table-line"];
+  // data-slot-line 은 장 안에 남은 노트 자리의 줄이다(slides.js makeGroup).
+  const LINE_ATTRS = ["data-line", "data-body-line", "data-table-line", "data-slot-line"];
   const N_ATTR = "data-n";
   const POS = [...LINE_ATTRS, N_ATTR];
   const SEL = POS.map(a => "[" + a + "]").join(",");

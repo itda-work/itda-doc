@@ -1,10 +1,10 @@
-// 표지 id 옮기기(itda-hyve#979): 슬라이드 꼴(slides.js titleSlide)·보드 꼴(dashboard.js board-head)이 새로 만든 표지가
-// 원본 표지(section.cover·header.title-block)의 id 를 갖는지 가짜 DOM 위 실제 build 로 본다(cover_id_test.go). 인자: slides.js·dashboard.js 경로.
+// 표지 id 옮기기(itda-hyve#979): 슬라이드 꼴(slides.js titleSlide)이 새로 만든 표지가
+// 원본 표지(section.cover·header.title-block)의 id 를 갖는지 가짜 DOM 위 실제 build 로 본다(cover_id_test.go). 인자: slides.js 경로.
 // 가짜 DOM 은 ask.cjs 와 같은 꼴이다(removeAttribute 를 더했다). 배치·쪽 나눔은 보지 않는다(쪽 나눔은 대역).
 "use strict";
 const fs = require("fs");
 const vm = require("vm");
-const [slidesPath, boardPath] = process.argv.slice(2);
+const [slidesPath] = process.argv.slice(2);
 let cases = 0, failed = 0;
 function ok(name, cond, detail) {
   cases++;
@@ -135,7 +135,6 @@ const win = { document: doc };
 const ctx = { window: win, document: doc, performance, getComputedStyle: () => ({ fontSize: "16px" }) };
 vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(slidesPath, "utf8"), ctx);
-vm.runInContext(fs.readFileSync(boardPath, "utf8"), ctx);
 // 쪽 나눔 대역: 쪽 하나에 받은 흐름을 본문(.page-body)으로 넣는다
 win.ItdaPager = {
   paginate(flow, target, opts) {
@@ -174,30 +173,5 @@ for (const [name, src] of [["section.cover", cover], ["header.title-block", titl
   }
 }
 
-// 보드 꼴
-for (const [name, src] of [["section.cover", cover], ["header.title-block", titleBlock]]) {
-  {
-    const flow = h("div", {}, src({ id: "hyve-cover" }), h("h1", { id: "s" }, "구역"));
-    const target = h("div");
-    win.ItdaBoard.build(flow, target, {});
-    const head = target.querySelector(".board-head");
-    ok("보드 " + name + ": 머리가 있다", !!head);
-    eq("보드 " + name + ": 원본 표지 id 가 머리에", head && head.id, "hyve-cover");
-    eq("보드 " + name + ": 그린 보드 안에 그 id 는 하나", ids(target).filter(x => x === "hyve-cover").length, 1);
-    ok("보드 " + name + ": 머리는 보드(.page)의 자손", !!head && head.parentNode.classList.contains("page") && !head.classList.contains("page"));
-  }
-  {
-    const flow = h("div", {}, src({}), h("h1", { id: "s" }, "구역"));
-    const target = h("div");
-    win.ItdaBoard.build(flow, target, {});
-    eq("보드 " + name + ": 원본에 id 가 없으면 머리에도 없음", target.querySelector(".board-head").hasAttribute("id"), false);
-  }
-}
-{
-  const flow = h("div", {}, h("h1", { id: "s" }, "구역"));
-  const target = h("div");
-  win.ItdaBoard.build(flow, target, {});
-  eq("보드: 표지가 없으면 머리에 id 없음", target.querySelector(".board-head").hasAttribute("id"), false);
-}
 console.log("COVERID DONE cases=" + cases + " failed=" + failed);
 process.exitCode = failed ? 1 : 0;

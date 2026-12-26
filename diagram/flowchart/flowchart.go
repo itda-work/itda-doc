@@ -19,8 +19,8 @@ package flowchart
 import (
 	"fmt"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 상한. 넘으면 그리지 않고 *Error 다(원문 + 경고). 계산 시간은 이 상한 안에서 묶인다.

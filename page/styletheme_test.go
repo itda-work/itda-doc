@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// 중립 스타일 테마(slate itda-doc#33 · swiss itda-doc#36 · contrast itda-doc#37 · verdant itda-doc#35 · editorial itda-doc#34 · graphite itda-doc#92)의 글자·면 조합 대비. 작은 글자에 쓰는 색은
+// 중립 스타일 테마(slate itda-markdown#33 · swiss itda-markdown#36 · contrast itda-markdown#37 · verdant itda-markdown#35 · editorial itda-markdown#34 · graphite itda-markdown#92)의 글자·면 조합 대비. 작은 글자에 쓰는 색은
 // 그 바탕 4.5:1(contrast 는 7:1 — 무드의 목표. 보장은 아래 쌍에 적은 조합까지), 차트 계열은 흰 바탕 3:1 이다. 조합은 테마마다 실제로 쓰는 것만 적는다(theme.css 와 base.css 의 어휘 규칙).
 // contrast 의 차트 6~8번(Okabe-Ito 주황·하늘·노랑)은 3:1 에 못 미쳐 이 기준에서 빼고, 대신 그 면을 두르는 테두리 색(--ink)이 3:1 인지 본다 —
 // 테두리가 실제로 그려지는지는 배치와 같이 PNG 로 확인한다.
@@ -55,7 +55,7 @@ func TestStyleThemeContrast(t *testing.T) {
 			{"--ink", "--code-bg"}, {"--code-kw", "--code-bg"}, {"--code-str", "--code-bg"}, {"--code-com", "--code-bg"},
 			{"--code-num", "--code-bg"}, {"--code-fn", "--code-bg"}, {"--code-type", "--code-bg"}, {"--code-op", "--code-bg"},
 			{"--code-title-fg", "--paper"},
-		}, chartEdged: map[int]bool{6: true, 7: true, 8: true}, chartLineShort: map[int]bool{6: true, 7: true, 8: true}}, // 선은 itda-doc#43(겹선) 전까지 미달
+		}, chartEdged: map[int]bool{6: true, 7: true, 8: true}, chartLineShort: map[int]bool{6: true, 7: true, 8: true}}, // 선은 itda-markdown#43(겹선) 전까지 미달
 		// verdant(spine 바탕): 숲색 --accent 면은 표 머리(결재란 머리는 투명이라 빼고)와 맨 구역 장이고, 잎색 --highlight 는 꼬리표 면(「제 n 장」·슬라이드 제목 번호·맨 구역 장 번호)과
 		// 절 번호·목차 번호 글자에 함께 쓴다. 차트 칸 안 값은 base 의 흰 글자(--chart-on)라 계열 색과의 직접 대비를 본다(테두리 보정 전).
 		// 숲색 면(일반 표 머리·맨 구역 장 제목) 안 code 의 상자(흰색 16% + 숲색 = 5.65:1)와 mark·kbd 안 code 상자는 합성 색이라 여기 넣지 않았다 — 계산과 PNG 로 확인한다.
@@ -88,7 +88,7 @@ func TestStyleThemeContrast(t *testing.T) {
 			{"--chart-on", "--chart-1"}, {"--chart-on", "--chart-2"}, {"--chart-on", "--chart-3"}, {"--chart-on", "--chart-4"},
 			{"--chart-on", "--chart-5"}, {"--chart-on", "--chart-6"}, {"--chart-on", "--chart-7"}, {"--chart-on", "--chart-8"},
 		}},
-		// graphite(classic 바탕, itda-doc#92): 먹 --ink·회색 --muted 와 회색 면(--panel 요약문·결정 상자, --box-bg 상자, --quote-bg 인용, --code-bg 코드)만 쓴다.
+		// graphite(classic 바탕, itda-markdown#92): 먹 --ink·회색 --muted 와 회색 면(--panel 요약문·결정 상자, --box-bg 상자, --quote-bg 인용, --code-bg 코드)만 쓴다.
 		// 기본 --accent 는 먹색이라 할 일 표 머리·단계 번호 원은 먹 면 위 흰 글자다. 차트 여덟 색은 모두 흰 바탕 3:1 이상이다(8번은 어둡게 한 황토 — 테두리 예외 없음).
 		// 칸 안 흰 값 글자는 1·2번 면과 직접 견준다 — 3번 이후 면 위 값은 먹색 테두리(theme.css 의 .val.in)에 기대므로 여기 넣지 않았다(보고서에 계산).
 		// 간트 막대 안 이름: 완료 막대(--diagram-bar-done)는 먹 글자(theme.css), 진행·위험 막대(먹 면)는 base 의 흰 글자(--chart-on).
@@ -172,9 +172,9 @@ func TestMarkBgToken(t *testing.T) {
 	}
 }
 
-// 어두운 보드 테마 night(itda-work/itda-hyve#1038 3단계 B)의 보드·슬라이드 글자·면 대비. 어두운 값은 theme.json 이 아니라 theme.css 의 첫 블록
-// (보드 머리·장식·격자와 슬라이드 요소에서 다시 정하는 토큰)에 있어 그 블록을 읽는다. 둘째 블록은 슬라이드에서 --paper 를 슬라이드 바탕으로 덮는다.
-// 바탕(--board-bg·--slide-bg)은 theme.json. 글자는 4.5:1, 차트 계열·상태 띠·표식 원 테두리(그림 표식)는 타일 면 3:1 이다.
+// 어두운 테마 night(itda-work/itda-hyve#1038 3단계 B)의 슬라이드 글자·면 대비. 어두운 값은 theme.json 이 아니라 theme.css 의 첫 블록
+// (슬라이드 요소에서 다시 정하는 토큰)에 있어 그 블록을 읽는다. 둘째 블록은 슬라이드에서 --paper 를 슬라이드 바탕으로 덮는다.
+// 바탕(--slide-bg)은 theme.json. 글자는 4.5:1, 차트 계열은 면 3:1 이다.
 // 쓰는 자리는 base.css 와 이 테마 CSS 의 규칙이다 — 그 규칙이 실제로 그 요소에 걸리는지는 이 시험이 묶지 못하고 Chrome 캡처로 확인했다.
 func TestNightDarkContrast(t *testing.T) {
 	th, ok := builtin(t).Get("night")
@@ -182,29 +182,25 @@ func TestNightDarkContrast(t *testing.T) {
 		t.Fatal("night 가 없음")
 	}
 	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(th.CSS, "")
-	blocks := regexp.MustCompile(`(?s)\n\.board-head:not\(:where\(\.page-body \*\)\), \.board-deco[^{]*\{([^}]*)\}`).FindStringSubmatch(css)
+	blocks := regexp.MustCompile(`(?s)\.slide-head:not\(:where\(\.page-body \*\)\)[^{]*\{(\s*--ink:[^}]*)\}`).FindStringSubmatch(css)
 	slide := regexp.MustCompile(`(?s)\n\.slide-deco:not\(:where\(\.page-body \*\)\), \.slide-head[^{]*\{( --paper:[^}]*)\}`).FindStringSubmatch(css)
 	if blocks == nil || slide == nil {
 		t.Fatal("night theme.css 에서 어두운 토큰 블록을 찾지 못함")
 	}
 	decl := regexp.MustCompile(`(--[a-z0-9-]+):\s*([^;]+);`)
-	board := map[string]string{}
+	sl := map[string]string{}
 	for _, kv := range th.Tokens {
-		board[kv[0]] = kv[1]
+		sl[kv[0]] = kv[1]
 	}
 	for _, m := range decl.FindAllStringSubmatch(blocks[1], -1) {
-		board[m[1]] = strings.TrimSpace(m[2])
-	}
-	sl := map[string]string{}
-	for k, v := range board {
-		sl[k] = v
+		sl[m[1]] = strings.TrimSpace(m[2])
 	}
 	for _, m := range decl.FindAllStringSubmatch(slide[1], -1) {
 		sl[m[1]] = strings.TrimSpace(m[2])
 	}
 	hex := regexp.MustCompile(`#[0-9a-fA-F]{6}`)
 	color := func(vals map[string]string, n string) string {
-		v := hex.FindString(vals[n]) // --tile-border·--table-top-rule 같은 border 값은 색만
+		v := hex.FindString(vals[n]) // --table-top-rule 같은 border 값은 색만
 		if v == "" {
 			t.Fatalf("night: %s 색 값을 풀지 못함 %q", n, vals[n])
 		}
@@ -216,12 +212,11 @@ func TestNightDarkContrast(t *testing.T) {
 		}
 	}
 	text := []string{"--ink", "--muted", "--accent", "--link", "--chart-text", "--chart-muted", "--diagram-text", "--diagram-muted", "--caption-color",
-		"--kpi-up", "--kpi-down", "--status-ok", "--status-warn", "--status-bad", "--alert-note", "--alert-tip", "--alert-important", "--alert-warning", "--alert-caution", "--alert-todo", "--alert-question"}
+		"--kpi-up", "--kpi-down", "--alert-note", "--alert-tip", "--alert-important", "--alert-warning", "--alert-caution", "--alert-todo", "--alert-question"}
 	for _, fg := range text {
-		check("보드 타일", board, fg, "--paper", 4.5)
+		check("슬라이드 면", sl, fg, "--paper", 4.5)
 	}
 	for _, p := range [][2]string{
-		{"--ink", "--board-bg"}, {"--muted", "--board-bg"}, {"--accent", "--board-bg"}, // 머리띠 제목·조직·날짜, 구역 제목 줄(바탕 위)
 		{"--table-head-ink", "--table-head-bg"}, {"--ink", "--table-stripe"}, {"--ink", "--quote-bg"}, {"--ink", "--box-bg"}, {"--ink", "--lead-bg"},
 		{"--ink", "--code-bg"}, {"--code-kw", "--code-bg"}, {"--code-str", "--code-bg"}, {"--code-com", "--code-bg"}, {"--code-num", "--code-bg"},
 		{"--code-fn", "--code-bg"}, {"--code-type", "--code-bg"}, {"--code-op", "--code-bg"}, {"--code-title-fg", "--code-bg"}, {"--ink", "--code-hl-bg"},
@@ -231,19 +226,18 @@ func TestNightDarkContrast(t *testing.T) {
 		{"--chart-on", "--chart-1"}, {"--chart-on", "--chart-2"}, {"--chart-on", "--chart-3"}, {"--chart-on", "--chart-4"}, // 칸 안 값(어두운 글자)
 		{"--chart-on", "--chart-5"}, {"--chart-on", "--chart-6"}, {"--chart-on", "--chart-7"}, {"--chart-on", "--chart-8"},
 		{"--chart-on", "--diagram-bar-done"}, {"--chart-on", "--diagram-bar-active"}, {"--chart-on", "--diagram-bar-crit"},
-		{"--tile-bg", "--status-bad"}, // 위험 표식: 채운 원 안의 글자(base.css .tile-status-bad)
 	} {
-		check("보드", board, p[0], p[1], 4.5)
+		check("슬라이드", sl, p[0], p[1], 4.5)
 	}
 	for i := 1; i <= 8; i++ {
-		check("보드 차트", board, "--chart-"+strconv.Itoa(i), "--paper", 3)
+		check("슬라이드 차트", sl, "--chart-"+strconv.Itoa(i), "--paper", 3)
 	}
 	for _, fg := range []string{"--ink", "--muted", "--accent", "--accent-2", "--link", "--slide-title-color", "--caption-color"} {
 		check("슬라이드", sl, fg, "--slide-bg", 4.5)
 	}
-	// 슬라이드의 --paper(표·차트 테두리 바탕)와 보드 바탕은 슬라이드 바탕과 같다
-	if color(sl, "--paper") != color(sl, "--slide-bg") || color(board, "--board-bg") != color(board, "--slide-bg") {
-		t.Errorf("night: 슬라이드 --paper(%s)·보드 바탕(%s)이 슬라이드 바탕(%s)과 다름", color(sl, "--paper"), color(board, "--board-bg"), color(sl, "--slide-bg"))
+	// 슬라이드의 --paper(표·차트 테두리 바탕)는 슬라이드 바탕과 같다
+	if color(sl, "--paper") != color(sl, "--slide-bg") {
+		t.Errorf("night: 슬라이드 --paper(%s)가 슬라이드 바탕(%s)과 다름", color(sl, "--paper"), color(sl, "--slide-bg"))
 	}
 	check("슬라이드 구역 번호(큰 글자)", sl, "--accent-3", "--slide-bg", 3)
 	// 문서(A4·이어보기)는 밝다 — base.css :root 의 # 값 위에 classic·night 의 theme.json 토큰을 얹은 값으로, 문서에서 글자에 쓰는 색을 잰다.
@@ -300,9 +294,9 @@ func TestNightDarkContrast(t *testing.T) {
 	}
 }
 
-// night 의 어두운 블록·보드·슬라이드 규칙은 판 구조 요소에만 닿아야 한다(itda-work/itda-hyve#1038 리뷰 1회차 [1]). 쪽·이어보기 문서의 :::slide-panel·{.board-head} 같은
+// night 의 어두운 블록·슬라이드 규칙은 판 구조 요소에만 닿아야 한다(itda-work/itda-hyve#1038 리뷰 1회차 [1]). 쪽·이어보기 문서의 :::slide-panel 같은
 // 같은 이름 컨테이너는 본문(.page-body) 안에 있고 판 구조 요소는 쪽의 직접 자식이다 — 그래서 구조 class 로 시작하는 조각은 모두 :not(:where(.page-body *)) 로 가둔다.
-// 허용 꼴: (1) 보드 격자 뿌리 .page-body.board-grid, (2) 구조 class 한 덩이 + 가둠, (3) 문서 h2·h3 번호 규칙. 이 시험은 꼴 검사다 — 실제 색은 Chrome 헤드리스로 봤다(보고서).
+// 허용 꼴: (1) 구조 class 한 덩이 + 가둠, (2) 문서 h2·h3 번호 규칙. 이 시험은 꼴 검사다 — 실제 색은 Chrome 헤드리스로 봤다(보고서).
 func TestNightStructureScoped(t *testing.T) {
 	own, err := fs.ReadFile(builtinFS(t), "night/theme.css") // night 자기 규칙만(th.CSS 는 classic 을 물려받은 것까지). 내장 FS 라 go test -overlay 변이가 닿는다
 	if err != nil {
@@ -312,13 +306,12 @@ func TestNightStructureScoped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	guarded := regexp.MustCompile(`^(\.(board-head|board-deco|slide-deco|slide-head|slide-foot|slide-panel)|\.page-body(\.k-(title|section|content)|:is\(\.k-title, \.k-section, \.k-content, \.k-single\)))(\.k-[a-z]+)?:not\(:where\(\.page-body \*\)\)([ :]|$)`)
+	guarded := regexp.MustCompile(`^(\.(slide-deco|slide-head|slide-foot|slide-panel)|\.page-body(\.k-(title|section|content)|:is\(\.k-title, \.k-section, \.k-content, \.k-single\)))(\.k-[a-z]+)?:not\(:where\(\.page-body \*\)\)([ :]|$)`)
 	n := 0
 	for _, r := range rules {
 		for _, p := range slideSelectorPieces(r.Prelude) {
 			n++
 			switch {
-			case p == ".page-body.board-grid" || strings.HasPrefix(p, ".page-body.board-grid "):
 			case guarded.MatchString(p):
 			case p == ".page-body:not(.k-title, .k-section, .k-content, .k-single) :is(h2, h3) .header-section-number":
 			default:
@@ -330,13 +323,13 @@ func TestNightStructureScoped(t *testing.T) {
 		t.Errorf("night: 조각이 %d 개뿐 — CSS 를 못 읽었을 수 있다", n)
 	}
 	for p, want := range map[string]bool{
-		".slide-panel:not(:where(.page-body *))":                     true,
-		".slide-panel":                                               false,
-		".board-head .bh-title":                                      false,
+		".slide-panel:not(:where(.page-body *))": true,
+		".slide-panel":                           false,
+		".slide-head .x":                         false,
 		".slide-deco.k-section:not(:where(.page-body *))::after":     true,
 		".page-body.k-content:not(:where(.page-body *)) :is(h2, h3)": true,
-		".page-body .ss-num":                                         false,
-		".slide-panelx:not(:where(.page-body *))":                    false,
+		".page-body .ss-num":                      false,
+		".slide-panelx:not(:where(.page-body *))": false,
 	} {
 		if guarded.MatchString(p) != want {
 			t.Errorf("guarded(%q) != %v", p, want)

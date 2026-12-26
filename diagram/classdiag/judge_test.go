@@ -10,7 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/itda-work/itda-doc/diagram"
+	"github.com/itda-work/itda-markdown/diagram"
 )
 
 // 독립 판정기(itda-hyve#409 ④-3 — er ④-1·state ④-2 judge_test.go 꼴). 허용 꼴과 원본 lexer·DB 의 함정을 이 파일 안에 따로 옮겨 적은

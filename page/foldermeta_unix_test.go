@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // FIFO 로 바뀐 폴더 메타 파일을 열 때 기다리지 않는다(Unix 의 비차단 열기 — 리뷰 2회차 [4] 반례 이전).

@@ -15,12 +15,12 @@ import (
 	"testing"
 )
 
-// 입구 안내서(spec/markdown.md)·발표 안내서(slides.md)·대시보드 안내서(dashboard.md)를
+// 입구 안내서(spec/markdown.md)·발표 안내서(slides.md)를
 // 코드와 맞춘다(itda-hyve#134) — 경고 코드 표는 코드의 경고 상수와, frontmatter 키 표는 meta.go 가 읽는 키와, slides 키 표는 parseSlides 와
 // 양방향으로. ```markdown 예제는 모두 그려 경고 0(경고 예제는 적은 코드 그대로). 상대 링크는 파일·제목이 있다.
 // 코드에 경고·키를 더하고 안내서를 안 고치면 여기서 실패한다.
 
-var entryGuides = []string{"markdown.md", "slides.md", "dashboard.md"}
+var entryGuides = []string{"markdown.md", "slides.md"}
 
 func readDoc(t *testing.T, name string) string {
 	t.Helper()
@@ -63,12 +63,17 @@ func sameSet(t *testing.T, what string, doc, code []string) {
 }
 
 // pkgFiles 는 이 패키지의 시험 아닌 Go 파일을 읽는다. go test -overlay 로 바꿔 끼운 파일은
-// ITDA_DOC_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 를 따른다(컴파일과 같은 소스를 본다 —
+// ITDA_MARKDOWN_TEST_OVERLAY 가 가리키는 overlay JSON 의 Replace 를 따른다(컴파일과 같은 소스를 본다 —
 // 뮤테이션 시험이 디스크의 옛 원문을 읽지 않게).
 func pkgFiles(t *testing.T) []*ast.File {
 	t.Helper()
+	return pkgFilesIn(t, token.NewFileSet())
+}
+
+// pkgFilesIn 은 pkgFiles 와 같되 자리를 fset 에 적는다.
+func pkgFilesIn(t *testing.T, fset *token.FileSet) []*ast.File {
+	t.Helper()
 	rep := overlayReplace(t)
-	fset := token.NewFileSet()
 	names, _ := filepath.Glob("*.go")
 	var out []*ast.File
 	for _, n := range names {
@@ -102,19 +107,19 @@ func pkgFiles(t *testing.T) []*ast.File {
 // 환경변수가 있는데 파일을 읽거나 풀지 못하면 죽인다 — 조용히 nil 을 돌려주면 컴파일 소스와 이 검사가
 // 읽는 소스가 어긋나 뮤티이션이 잡히지 않는다(리뷰 R1 검증 범위).
 func overlayReplace(t *testing.T) map[string]string {
-	p := os.Getenv("ITDA_DOC_TEST_OVERLAY")
+	p := os.Getenv("ITDA_MARKDOWN_TEST_OVERLAY")
 	if p == "" {
 		return nil
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 를 읽지 못함: %v", p, err)
 	}
 	var ov struct {
 		Replace map[string]string `json:"Replace"`
 	}
 	if json.Unmarshal(b, &ov) != nil {
-		t.Fatalf("ITDA_DOC_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
+		t.Fatalf("ITDA_MARKDOWN_TEST_OVERLAY=%s 가 overlay JSON 이 아님", p)
 	}
 	return ov.Replace
 }
@@ -282,22 +287,6 @@ func TestSlidesGuideKeys(t *testing.T) {
 	sameSet(t, "slides 키·별칭", doc, caseKeys(t, "parseSlides"))
 }
 
-// 대시보드 안내서의 dashboard 키 표(itda-work/itda-hyve#362): 꼴은 slides 키 표와 같다. 코드 쪽 목록(typo.go dashboardKeys —
-// 오타 짐작이 쓴다)도 파서의 case 와 같다.
-func TestDashboardGuideKeys(t *testing.T) {
-	row := regexp.MustCompile("(?m)^\\| `([^`]+)` \\| ([^|]+) \\|")
-	alias := regexp.MustCompile("`([^`]+)`")
-	var doc []string
-	for _, m := range row.FindAllStringSubmatch(marked(t, readDoc(t, "dashboard.md"), "dashboard-keys"), -1) {
-		doc = append(doc, m[1])
-		for _, a := range alias.FindAllStringSubmatch(m[2], -1) {
-			doc = append(doc, a[1])
-		}
-	}
-	sameSet(t, "dashboard 키·별칭", doc, caseKeys(t, "parseDashboard"))
-	sameSet(t, "dashboardKeys", dashboardKeys, caseKeys(t, "parseDashboard"))
-}
-
 // mdExample 은 ```markdown 예제 하나다. warn 이 있으면 정확히 그 경고 코드들만 난다(없으면 경고 0).
 type mdExample struct {
 	line int
@@ -413,7 +402,7 @@ func TestEntryGuideLinks(t *testing.T) {
 		}
 	}
 	// 설계·기능·README 에서 새 안내서로 가는 제목 조각 링크도 맞아야 한다
-	into := regexp.MustCompile(`\]\((?:spec/)?((?:markdown|slides|dashboard)\.md)#([^)\s]+)\)`)
+	into := regexp.MustCompile(`\]\((?:spec/)?((?:markdown|slides)\.md)#([^)\s]+)\)`)
 	for _, f := range []string{"../README.md"} {
 		for _, m := range into.FindAllStringSubmatch(readDoc(t, f), -1) {
 			if !slices.Contains(headingSlugs(dropFences(readDoc(t, m[1]))), m[2]) {
@@ -423,7 +412,7 @@ func TestEntryGuideLinks(t *testing.T) {
 	}
 	entry := readDoc(t, "markdown.md")
 	for _, f := range []string{"charts.md", "math.md", "diagrams.md",
-		"slides.md", "dashboard.md", "themes.md"} {
+		"slides.md", "themes.md"} {
 		if !strings.Contains(entry, "("+f+")") {
 			t.Errorf("입구 안내서에 %s 링크가 없음", f)
 		}
@@ -452,4 +441,37 @@ func dropFences(md string) string {
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// 발표 안내서 5장이 발표자 노트의 오타로 드는 이름은 본문을 닫고, 닫지 않는다고 드는 이름은 unknown-container 오류만 난다. 닫는 쪽에는 한 글자가
+// ASCII 가 아닌 이름이 있어야 한다(speakerexposed.go speakerWord).
+func TestSpeakerTypoGuide(t *testing.T) {
+	g := readDoc(t, "slides.md")
+	nameRe, foreignRe := regexp.MustCompile("`(:::[^`]+)`"), regexp.MustCompile(`^:::(?:[[:^ascii:]]peaker|speak[[:^ascii:]]r)$`)
+	for _, c := range []struct {
+		head string
+		held bool
+	}{{"- **이름을 잘못 적은 노트도 ", true}, {"  - 그보다 더 다르게 적은 이름", false}} {
+		_, line, ok := strings.Cut(g, "\n"+c.head)
+		line, _, _ = strings.Cut(line, "\n")
+		names := nameRe.FindAllStringSubmatch(line, -1)
+		if !ok || len(names) < 2 {
+			t.Fatalf("안내서에 %q 로 시작하는 줄이나 그 예가 없음", c.head)
+		}
+		foreign := false
+		for _, m := range names {
+			r := render(t, m[1]+"\n글\n:::\n", Options{ContainerNames: ContainerNames()})
+			code := WarnUnknownContainer
+			if c.held {
+				code = WarnSpeakerExposed
+			}
+			if withheld(r) != c.held || len(r.Warnings) != 1 || r.Warnings[0].Code != code {
+				t.Errorf("%s: 본문을 내지 않음=%v, 기대 %v %+v", m[1], withheld(r), c.held, r.Warnings)
+			}
+			foreign = foreign || foreignRe.MatchString(m[1])
+		}
+		if c.held && !foreign {
+			t.Errorf("안내서가 ASCII 아닌 글자 하나만 다른 이름을 들지 않음: %s", line)
+		}
+	}
 }

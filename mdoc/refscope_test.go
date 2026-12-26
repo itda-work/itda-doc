@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// 노트 안 참조 정의는 그 노트 안 참조에만 쓴다(itda-doc#89, refscope.go). 노트를 싣는 렌더와 빼는 렌더 모두에서 본다.
+// 노트 안 참조 정의는 그 노트 안 참조에만 쓴다(itda-markdown#89, refscope.go). 노트를 싣는 렌더와 빼는 렌더 모두에서 본다.
 
 // refRender 는 src 를 노트를 싣고(drop=false)·빼고(drop=true) 그린다.
 func refRender(t *testing.T, src string, drop bool) Result {

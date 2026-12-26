@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/mdsyntax/extract"
+	"github.com/itda-work/itda-markdown/mdsyntax/extract"
 )
 
 // 넣은 단일본은 안내서에서 다시 만든 것과 바이트까지 같다 — 안내서를 고치고 `just syntax`(go generate)를 잊으면 여기서 실패한다.

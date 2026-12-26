@@ -2,7 +2,7 @@ package mdoc
 
 import "strings"
 
-// frontmatter 모르는 키의 오타 짐작(itda-doc#14). 모르는 키가 아는 키(정본·별칭)와 아주 가까우면 최상위는
+// frontmatter 모르는 키의 오타 짐작(itda-markdown#14). 모르는 키가 아는 키(정본·별칭)와 아주 가까우면 최상위는
 // frontmatter-typo 경고를 새로 내고, slides.·code. 묶음 안은 기존 frontmatter-value 문구에 「X 의 오타?」를
 // 덧붙인다 — 값은 지금처럼 Extra 에 남고(최상위) 렌더는 그대로다.
 // 가까움은 오탐을 줄이는 쪽으로 좁게 잡는다:
@@ -17,7 +17,7 @@ func typoSuggest(group, key string) (string, bool) {
 	return typoSuggestIn(schemaNames(group), func(name string) string { return normalizeAlias(group, name) }, key)
 }
 
-// typoSuggestIn 은 names(정본·별칭) 가운데 key 와 가까운 이름의 정본(canon)을 돌려준다 — 스키마 표 밖의 묶음(dashboard)도 쓴다.
+// typoSuggestIn 은 names(정본·별칭) 가운데 key 와 가까운 이름의 정본(canon)을 돌려준다.
 func typoSuggestIn(names []string, canon func(string) string, key string) (string, bool) {
 	for i := 0; i < len(key); i++ {
 		if key[i] >= 0x80 {
@@ -102,25 +102,4 @@ func abs(n int) int {
 		return -n
 	}
 	return n
-}
-
-// dashboardKeys 는 dashboard: 아래 아는 키·별칭이다(parseDashboard 의 case 와 같다 — guidemd_test 가 명세 표와 맞춘다).
-// 스키마 표(FrontmatterSchema)에 두지 않는다: 이름이 slides 하위 키(ratio·level …)와 겹치고(TestSchemaKeysUnique), 폴더 기본값
-// 편집 화면이 다루지 않는다(폴더 파일에 적으면 slides: 와 같은 규칙으로 물려받는다 — frontmatterCore).
-var dashboardKeys = []string{"cols", "rows", "ratio", "aspect", "aspectratio", "level", "sources", "refresh"}
-
-// normalizeDashboardKey 는 dashboard 하위 키의 정규 이름이다(aspect·aspectratio → ratio).
-func normalizeDashboardKey(key string) string {
-	if key == "aspect" || key == "aspectratio" {
-		return "ratio"
-	}
-	return key
-}
-
-// dashboardTypoHint 는 dashboard 안 모르는 키 경고 문구에 넣는 덧말이다(typoHint 와 같은 꼴).
-func dashboardTypoHint(key string) string {
-	if s, ok := typoSuggestIn(dashboardKeys, normalizeDashboardKey, key); ok {
-		return " — " + s + " 의 오타?"
-	}
-	return ""
 }

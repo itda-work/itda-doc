@@ -36,7 +36,7 @@ const (
 
 // oldWebKitEnv 는 옛 WebKit 흉내 내기다(시험·검사용 숨은 환경변수). "scope"·"relcolor" 를 쉼표로, 또는 "all".
 // 제품 동작에는 이 변수를 줄 때만 영향이 있다. 옛 이름(ITDA_HYVE_DOCVIEW_OLD_WEBKIT)은 받지 않는다(itda-hyve#614).
-const oldWebKitEnv = "ITDA_DOC_OLD_WEBKIT"
+const oldWebKitEnv = "ITDA_MARKDOWN_OLD_WEBKIT"
 
 // OldWebKit 은 흉내 내는 옛 WebKit 의 모자란 기능이다(NoScope: @scope 없음, NoRelColor: 상대 색 없음).
 type OldWebKit struct{ NoScope, NoRelColor bool }

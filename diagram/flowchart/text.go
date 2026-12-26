@@ -3,8 +3,8 @@ package flowchart
 import (
 	"math"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 글자 폭 어림·줄바꿈은 공통 패키지(diagram)다 — 간트 차트가 함께 쓴다(itda-hyve#409). 여기는 흐름도 배치가

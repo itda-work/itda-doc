@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itda-work/itda-doc/mdoc"
+	"github.com/itda-work/itda-markdown/mdoc"
 )
 
 // 폴더 기본 frontmatter `_metadata.yml` 찾기·읽기(itda-hyve#474). 경로를 아는 쪽(호스트 앱)이 파일을 찾아 읽어

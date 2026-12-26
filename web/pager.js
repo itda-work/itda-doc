@@ -14,7 +14,7 @@
   const isHeading = n => n.nodeType === 1 && /^H[1-6]$/.test(n.tagName);
   // 다음 것과 함께 다녀야 하는 것: 제목, 정의 목록의 용어, 목차 제목, 제목 바로 앞의 머리표(leadIns)
   const keepWithNext = n => n.nodeType === 1 && (isHeading(n) || n.tagName === "DT" || n.classList.contains("toc-title") || leadIns.has(n));
-  // leadIn 은 n 이 제목 바로 앞 형제인 머리표(:::eyebrow — 테마 자기 어휘, 내장 graphite)인가다(itda-doc#92). 공통 코드가 머리표를 특별히 다루는 것은
+  // leadIn 은 n 이 제목 바로 앞 형제인 머리표(:::eyebrow — 테마 자기 어휘, 내장 graphite)인가다(itda-markdown#92). 공통 코드가 머리표를 특별히 다루는 것은
   // 이 꼴 하나다 — 제목 앞이 아닌 .eyebrow 는 보통 블록이다. 쪽 나눔은 블록을 흐름에서 쪽으로 옮기며 형제가 바뀌므로 paginate 가 시작할 때
   // 맨 위 흐름에서 한 번 골라 leadIns 에 담는다(컨테이너 안의 머리표는 고르지 않는다).
   function leadIn(n) {
@@ -28,7 +28,7 @@
     n.classList.contains("title-block") || n.tagName === "BLOCKQUOTE" || n.classList.contains("box") || n.classList.contains("columns"));
   // 나누지 않는 것(쪽에 안 들어가면 통째로 다음 쪽)
   // 수식(1.10)은 블록(.math-display)이든 <math> 하나든 나누지 않는다 — MathML 의 자식을 쪽마다 나누면 반쪽 수식이 된다
-  // 제목 앞 머리표(leadIns)도 나누지 않는다 — 나눈 사본은 leadIns 에 없어 제목과 함께 다니지 못한다(itda-doc#92). 쪽 맨 위에서도 안 들어가면 다른 atomic 블록과 같은 넘침 경로(forceFit)다
+  // 제목 앞 머리표(leadIns)도 나누지 않는다 — 나눈 사본은 leadIns 에 없어 제목과 함께 다니지 못한다(itda-markdown#92). 쪽 맨 위에서도 안 들어가면 다른 atomic 블록과 같은 넘침 경로(forceFit)다
   const atomic = n => n.nodeType !== 1 || isHeading(n) || leadIns.has(n) || ["FIGURE", "IMG", "HR", "TR", "SVG", "INPUT", "CAPTION"].includes(n.tagName) ||
     n.localName === "math" || n.classList.contains("math-display") ||
     n.classList.contains("columns") || n.classList.contains("approval") || n.classList.contains("signature") || n.classList.contains("cover");
@@ -84,12 +84,22 @@
 
   // mdoc 은 column·그림의 width 를 style="width:…" 로 낸다. 문서 창의 CSP(style-src 'self')는 style 속성을 막는다 —
   // 값을 data-w 로 옮겨 검사한 뒤 CSSOM 으로 다시 건다(스크립트가 거는 인라인 스타일은 CSP 가 막지 않는다).
-  const widthRe = /^\s*width\s*:\s*(\d+(?:\.\d+)?(?:%|mm|cm|in|pt|pc|px|em|rem|ch)?)\s*;?\s*$/i;
+  // 그림 여백(itda-markdown#180 — mdoc/imagebox.go)은 같은 style 에 --fig-mt·--fig-pl 같은 변수(정한 변만, % 없는 길이)로 온다 — width 와 함께 올 수
+  // 있다(가로 배치 그림). 선언을 하나씩 보고 width 는 data-w 로, 그림 여백 변수는 CSSOM 으로 다시 건다. 그 밖의 선언은 지금처럼 버린다.
+  const widthRe = /^\s*width\s*:\s*(\d+(?:\.\d+)?(?:%|mm|cm|in|pt|pc|px|em|rem|ch)?)\s*$/i;
+  const boxVarRe = /^\s*(--fig-[mp][trbl])\s*:\s*(\d+(?:\.\d+)?|\.\d+)(mm|cm|in|pt|pc|px|em|rem|ch)?\s*$/;
   function adoptWidths(rootEl) {
     for (const el of rootEl.querySelectorAll("[style]")) {
-      const m = widthRe.exec(el.getAttribute("style") || "");
+      const decls = (el.getAttribute("style") || "").split(";").filter(d => d.trim());
       el.removeAttribute("style");
-      if (m) { el.setAttribute("data-w", /\d$/.test(m[1]) ? m[1] + "px" : m[1]); }
+      const vars = [];
+      for (const d of decls) {
+        const m = widthRe.exec(d), v = boxVarRe.exec(d);
+        if (m) el.setAttribute("data-w", /\d$/.test(m[1]) ? m[1] + "px" : m[1]);
+        else if (v) vars.push(v[1] + ":" + v[2] + (v[3] || "px"));
+      }
+      // 사본(deepClone·shallow)에도 다시 걸리게 data-w 처럼 data-fig-box 에 둔다 — 검사를 마친 「이름:값」 을 ; 로 이은 글자
+      if (vars.length) { el.setAttribute("data-fig-box", vars.join(";")); applyBox(el); }
     }
     for (const el of rootEl.querySelectorAll("[data-w]")) applyWidth(el);
     sizeDiagrams(rootEl);
@@ -245,10 +255,19 @@
   }
   function applyWidth(el) {
     if (el.nodeType === 1 && el.hasAttribute("data-w")) el.style.width = el.getAttribute("data-w");
+    applyBox(el);
+  }
+  // applyBox 는 adoptWidths 가 data-fig-box 에 옮겨 둔 그림 여백 변수(itda-markdown#180)를 CSSOM 으로 건다.
+  function applyBox(el) {
+    if (el.nodeType !== 1 || !el.hasAttribute("data-fig-box")) return;
+    for (const d of el.getAttribute("data-fig-box").split(";")) {
+      const v = boxVarRe.exec(d);
+      if (v) el.style.setProperty(v[1], v[2] + (v[3] || "px"));
+    }
   }
   function deepClone(el) {
     const c = el.cloneNode(true);
-    if (c.nodeType === 1) { applyWidth(c); for (const x of c.querySelectorAll("[data-w]")) applyWidth(x); }
+    if (c.nodeType === 1) { applyWidth(c); for (const x of c.querySelectorAll("[data-w], [data-fig-box]")) applyWidth(x); }
     return c;
   }
 
@@ -496,7 +515,7 @@
         el.appendChild(document.createTextNode("\n"));
       }
     };
-    // 줄 번호가 없는 pre(인용·목록 안 — mdoc 은 문서 바로 아래 블록에만 data-line 을 단다)는 조각마다 블록 표지를 단다(itda-doc#160 — codecopy.js 가 잇는다):
+    // 줄 번호가 없는 pre(인용·목록 안 — mdoc 은 문서 바로 아래 블록에만 data-line 을 단다)는 조각마다 블록 표지를 단다(itda-markdown#160 — codecopy.js 가 잇는다):
     //   data-split-of = 원래 블록(언어 class + 글자)의 FNV-1a 32비트 지문(16진) — 같은 입력이면 예비 나눔·다시 나눔·전체 재생성에서도 같은 값,
     //   data-split-at = 이 조각의 첫 줄이 원래 블록에서 몇째 줄인가(0부터). 뒷조각을 다시 나누면 받은 두 값에서 이어 센다.
     // 잇기는 줄 번호 규칙과 같은 꼴이다(뒷조각 b 는 a 와 지문이 같고 b.at == a.at + a 의 줄 수) — 글자가 같은 두 블록도 한 블록의 끝 조각 바로 뒤에
@@ -717,7 +736,7 @@
   // 비율을 못 읽은 그림(아직 안 읽힘·깨짐)은 너비를 비워 두어(CSS width: auto) 나중에 읽히면 제 비율로 서고, 폭 계산에만 4:3 으로 친다. H 는 문단 높이 h 에서 캡션 줄(slides.js rowCaptions 가 단 span.fr-cap 가운데 가장 높은 것 + 줄 사이)을 뺀
   // 높이와, 문단 폭에서 그림 사이 틈을 빼고 비율 합으로 나눈 높이 가운데 작은 쪽이다 — 그래서 그림 줄은 본문 폭 안이다. 캡션은
   // 그림 폭으로 줄이 바뀌므로 그림을 맞춘 뒤 한 번 더 재어 맞춘다. 크기는 CSSOM(style 속성 아님 — CSP 와 무관)으로 건다.
-  // H 는 그림 내용 높이다. 그림마다 테두리(--img-border, itda-doc#97)·안쪽 여백(boxExtra)이 바깥에 붙으므로 폭 예산에서 그 합을, 높이 예산에서
+  // H 는 그림 내용 높이다. 그림마다 테두리(--img-border, itda-markdown#97)·안쪽 여백(boxExtra)이 바깥에 붙으므로 폭 예산에서 그 합을, 높이 예산에서
   // 그 가운데 가장 큰 세로 몫을 먼저 뺀다 — 바깥 상자 줄이 본문 폭·높이 안이다. border-box 테마면 건 크기에 그 몫을 더한다.
   function sizeRow(p, h) {
     const imgs = rowImages(p);
@@ -725,9 +744,10 @@
     const gap = parseFloat(cs.columnGap) || 0, rgap = parseFloat(cs.rowGap) || 0;
     const known = imgs.map(im => im.naturalWidth > 0 && im.naturalHeight > 0);
     const ratios = imgs.map((im, i) => known[i] ? im.naturalWidth / im.naturalHeight : 4 / 3);
-    const ext = imgs.map(boxExtra);
+    const ext = imgs.map(boxExtra), mar = imgs.map(boxMargin);
     const sum = ratios.reduce((a, r) => a + r, 0) || 1;
-    const exSum = ext.reduce((a, e) => a + e.x, 0), eyMax = ext.reduce((a, e) => Math.max(a, e.y), 0);
+    // 그림 여백(itda-markdown#180 — img 의 margin, base.css p.fit-row img)도 칸 바깥 몫이라 폭 예산에서 합을, 높이 예산에서 가장 큰 세로 몫을 함께 뺀다
+    const exSum = ext.reduce((a, e, i) => a + e.x + mar[i].x, 0), eyMax = ext.reduce((a, e, i) => Math.max(a, e.y + mar[i].y), 0);
     const wMax = Math.max(1, p.clientWidth - gap * Math.max(0, imgs.length - 1) - exSum);
     const caps = [...p.querySelectorAll(":scope > .fr-cap")];
     const capH = () => caps.length ? Math.max(...caps.map(c => c.getBoundingClientRect().height)) + rgap : 0;
@@ -756,6 +776,12 @@
       maxH: /^\d+(\.\d+)?(e[+-]?\d+)?px$/i.test(cs.maxHeight || "") ? parseFloat(cs.maxHeight) : NaN,
     };
   }
+  // boxMargin 은 img 의 바깥 여백 — 좌우(x)·위아래(y) margin 합(px)이다(가로 배치 그림의 여백, itda-markdown#180). auto·없음은 0 이다.
+  function boxMargin(im) {
+    const cs = getComputedStyle(im);
+    const px = k => parseFloat(cs[k]) || 0;
+    return { x: px("marginLeft") + px("marginRight"), y: px("marginTop") + px("marginBottom") };
+  }
   // availWidth 는 img 가 놓일 수 있는 폭이다 — 가장 가까운 인라인 아닌 조상(링크 a 가 인라인이면 그 위 문단)의 내용 폭. 못 재면 0.
   function availWidth(im) {
     let el = im.parentElement;
@@ -765,7 +791,7 @@
     return el.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   }
 
-  // ---- 그림 상자를 그림에 붙이기(itda-doc#97). 슬라이드에서 자리를 채우는 그림 — 분할 패널(.slide-panel, cover 인 img-fill 은 뺀다)과
+  // ---- 그림 상자를 그림에 붙이기(itda-markdown#97). 슬라이드에서 자리를 채우는 그림 — 분할 패널(.slide-panel, cover 인 img-fill 은 뺀다)과
   // .fit 그림(fit-sized figure·다단 칸·링크 단 줄. 가로 배치 p.fit-row 는 sizeRow 가 따로 맞춘다) — 은 base.css 가 상자를 자리만큼 잡고
   // object-fit: contain 으로 그림을 그 안에 그린다. 그 img 에 테두리(--img-border)를 두르면 선이 그림이 아니라 빈 띠를 포함한 상자를 감싼다.
   // fitImages 는 그런 img 마다 CSS 가 잡은 상자(내용 영역)를 재어 그림의 원래 비율(naturalWidth/naturalHeight)로 실제 그려질 크기(containSize)를
@@ -826,8 +852,8 @@
     return h;
   }
 
-  // fitMath 는 rootEl 안에서 본문보다 넓은 블록 수식을 그 너비에 맞춰 줄인다(itda-hyve#752) — 굴림 상자가 쪽 전체를 흐리게 하므로 쪽·슬라이드·보드는 굴리지 않는다.
-  // 다시 부르면 전에 건 값을 지우고 다시 잰다. 넘치지 않는 수식은 style 도 달지 않는다. 확대된 조상(보드 크게 보기 — #pages 의 transform) 안에서 불러도 된다:
+  // fitMath 는 rootEl 안에서 본문보다 넓은 블록 수식을 그 너비에 맞춰 줄인다(itda-hyve#752) — 굴림 상자가 쪽 전체를 흐리게 하므로 쪽·슬라이드는 굴리지 않는다.
+  // 다시 부르면 전에 건 값을 지우고 다시 잰다. 넘치지 않는 수식은 style 도 달지 않는다. 확대된 조상(#pages 의 transform) 안에서 불러도 된다:
   // rect 는 화면 px, clientWidth·scrollWidth 는 배치 px 라 rect 를 그 배율(z)로 나눠 배치 px 로 맞춘다.
   //   CSS zoom 을 쓰지 않는다: WebKit 최소 글자 크기(이 Mac 실측 9px) 밑으로 줄지 않아 넓은 수식이 그대로 넘친다.
   //   재는 값: 범위(Range) 너비와 scrollWidth 중 큰 쪽 — WebKit 의 넓은 block math 는 상자가 내용만큼 늘고, 엔진에 따라 상자는 본문 너비이고 내용만 넘칠 수 있다.
@@ -867,6 +893,39 @@
     for (const n of hosts) body.removeChild(n);
   }
 
+  // fitQueueWords 는 짧은 낱말을 지키는 표(table[data-words] — mdoc/tablewords.go 가 너비를 어림해 단다, 규칙은 base.css)를 첫 쪽 본문에 잠깐 넣어 재고,
+  // 지켜서 넘치는 표(표시가 없을 때보다 넓어지는 표)와 좁아진 글 열 때문에 한 쪽보다 높은 행이 생기는 표(그런 행은 잘린다 — splitTable)를 한 단계씩 물린다:
+  // 렌더가 자리 때문에 푼 칸(data-word-break="room")까지 지킴 → 렌더의 어림대로 → 줄바꿈 금지(data-word-nowrap)를 뗌 → 표시를 뗌(낱말이 어디서나 쪼개진다).
+  // 큰 표 글자·칸 여백의 테마, 좁은 다단·분할 패널 장은 어림으로 알 수 없다. 어림이 푼 칸은 글 열에 자리를 내주려던 것일 수도 있어, 되살릴 때는 행이 쪽의
+  // 0.4(20줄 안팎 — tablewords.go wordTextLines) 안일 때만이다. 단계마다 남은 표를 모두 바꾼 뒤 한 번에 잰다 — 표마다 배치를 다시 하지 않게. 나눈 조각은
+  // 행이 줄 뿐이라 전체 표보다 넓어지지 않는다. offsetWidth·offsetHeight 는 배치 px 라 확대와 무관하다.
+  function fitQueueWords(queue) {
+    const hosts = queue.filter(n => n.hasAttribute("data-words") || n.querySelector("table[data-words]"));
+    if (!hosts.length) return;
+    for (const n of hosts) body.appendChild(n);
+    let left = [...body.querySelectorAll("table[data-words]")].map(t => {
+      const freed = [...t.querySelectorAll('[data-word-break="room"]')], nowrap = [...t.querySelectorAll("[data-word-nowrap]")];
+      const x = { t, words: t.getAttribute("data-words"), share: freed.length ? 0.4 : 1, back: [] };
+      if (freed.length) x.back.push(() => { x.share = 1; for (const c of freed) c.setAttribute("data-word-break", "room"); });
+      if (nowrap.length) x.back.push(() => { for (const c of nowrap) c.removeAttribute("data-word-nowrap"); });
+      for (const c of freed) c.removeAttribute("data-word-break");
+      t.removeAttribute("data-words");
+      return x;
+    });
+    for (const x of left) x.width = x.t.offsetWidth;
+    while (left.length) {
+      for (const x of left) x.t.setAttribute("data-words", x.words);
+      left = left.filter(x => {
+        const head = x.t.querySelector("thead"), room = (bodyHeight - (head ? head.offsetHeight : 0)) * x.share;
+        return x.t.offsetWidth > x.width + 0.5 || [...x.t.querySelectorAll("tr")].some(r => r.offsetHeight > room);
+      });
+      for (const x of left) x.t.removeAttribute("data-words");
+      left = left.filter(x => x.back.length);
+      for (const x of left) x.back.shift()();
+    }
+    for (const n of hosts) body.removeChild(n);
+  }
+
   // paginate 는 flow 의 블록을 target 안의 쪽 상자로 나눠 담는다. flow 는 비워진다. o.splitTallRows 가 참이면 한 쪽보다 높은 표 행을 칸 글 단위로
   // 나눈다(splitTable·splitRow — itda-hyve#795, 공유 PDF 의 노트·메모 쪽만 켠다). 없으면 그런 행은 잘린 채 담긴다(forceFit, overflow 에 센다).
   function paginate(flow, target, o) {
@@ -879,6 +938,7 @@
     newPage(false);
     fitQueueMath(queue);
     fitQueueCode(queue);
+    fitQueueWords(queue);
     let guard = 0;
     while (queue.length && guard++ < 200000) {
       const n = queue.shift();
@@ -1104,7 +1164,7 @@
     return hit;
   }
   function pageBands(pageNodes, look) {
-    if (look === "flow" || look === "dashboard") return []; // 이어보기·보드(긴 한 장, itda-work/itda-hyve#362)는 쪽 띠가 없다
+    if (look === "flow") return []; // 이어보기는 쪽 띠가 없다
     const list = [...pageNodes];
     const total = list.filter(p => p.dataset.page !== "0").length;
     let lastLine = 0;

@@ -3,8 +3,8 @@ package state
 import (
 	"math"
 
-	"github.com/itda-work/itda-doc/diagram"
-	"github.com/itda-work/itda-doc/diagram/layered"
+	"github.com/itda-work/itda-markdown/diagram"
+	"github.com/itda-work/itda-markdown/diagram/layered"
 )
 
 // 배치 상수(viewBox 단위, 글자 14 기준). 모양 크기는 원본 v3 렌더의 꼴을 따른다 — 시작 원 지름 14(stateStart), 끝 이중 원

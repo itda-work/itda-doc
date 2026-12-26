@@ -286,7 +286,7 @@ func TestContainerCloseInnermost(t *testing.T) {
 			if r.HTML != c.want {
 				t.Errorf("HTML\n got %q\nwant %q", r.HTML, c.want)
 			}
-			if !reflect.DeepEqual(r.Warnings, c.warns) {
+			if !reflect.DeepEqual(r.Warnings, withSeverity(c.warns)) {
 				t.Errorf("경고 %+v, 기대 %+v", r.Warnings, c.warns)
 			}
 		})
@@ -322,7 +322,7 @@ func TestAlerts(t *testing.T) {
 	})
 }
 
-// 1.6 알림 제목 — 표시 뒤 같은 줄의 글(itda-doc#169)
+// 1.6 알림 제목 — 표시 뒤 같은 줄의 글(itda-markdown#169)
 func TestAlertHeading(t *testing.T) {
 	const title = `<p class="markdown-alert-title">`
 	runCases(t, []syntaxCase{
@@ -391,7 +391,7 @@ func TestFiguresAndCaptions(t *testing.T) {
 		{name: "길이 아닌 width", src: "![](a.png){width=\"1px;background:red\"}", not: []string{"style=", "background"}, warn: WarnBadAttribute},
 		{name: "띄어 쓴 중괄호는 글자", src: "![](a.png) {width=50%}", want: []string{"{width=50%}"}, not: []string{"style="}},
 		{name: "표 캡션 Table:", src: "| a |\n|---|\n| 1 |\n\nTable: 표 *캡션*",
-			want: []string{"<table data-line=\"1\" data-table-line=\"1\">\n<caption>표 <em>캡션</em></caption>\n<thead>"}, not: []string{"Table:"}},
+			want: []string{"<table data-line=\"1\" data-table-line=\"1\" data-words=\"s\">\n<caption>표 <em>캡션</em></caption>\n<thead>"}, not: []string{"Table:"}},
 		{name: "Figure: 문단 캡션", src: "![조직도](a.png)\n\nFigure: 2026년 **조직도**",
 			want: []string{"<figure data-line=\"1\">\n<img src=\"a.png\" alt=\"조직도\">\n<figcaption>2026년 <strong>조직도</strong></figcaption>\n</figure>"}, not: []string{"Figure:"}},
 		{name: "소문자 figure:", src: "![](a.png)\n\nfigure: 캡션", want: []string{"<figcaption>캡션</figcaption>"}},

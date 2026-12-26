@@ -14,7 +14,7 @@ func TestIndentedClose(t *testing.T) {
 	want := []Warning{{Line: 11, Code: WarnIndentedClose,
 		Message: "11줄의 `:::` 가 4칸 이상 들여써져 닫는 줄로 읽히지 않음 — 5줄의 :::notes 가 문서 끝까지 이어짐(뒤 제목 3개가 그 안에 들어감). 이 줄로 닫으려던 것이라면 「고치기」로 들여쓰기를 줄이고 앞에 빈 줄을 둔다",
 		Fix:     &Fix{Line: 11, Old: "    :::", New: "\n:::"}}}
-	if !reflect.DeepEqual(r.Warnings, want) {
+	if !reflect.DeepEqual(r.Warnings, withSeverity(want)) {
 		t.Fatalf("경고 %+v\n기대 %+v", r.Warnings, want)
 	}
 	// 고치기를 원문에 넣고 다시 그리면 경고가 없고 컨테이너가 닫혀 뒤 제목이 밖에 나온다
@@ -65,7 +65,7 @@ func TestIndentedCloseCases(t *testing.T) {
 			if len(got) == 0 {
 				got = nil
 			}
-			if !reflect.DeepEqual(got, c.want) {
+			if !reflect.DeepEqual(got, withSeverity(c.want)) {
 				t.Fatalf("경고 %+v\n기대 %+v", got, c.want)
 			}
 		})

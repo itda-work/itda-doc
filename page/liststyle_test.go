@@ -2,7 +2,7 @@ package page
 
 import (
 	"encoding/json"
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/web"
 	"regexp"
 	"strings"
 	"testing"

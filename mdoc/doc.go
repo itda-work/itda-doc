@@ -17,13 +17,13 @@ type Doc struct {
 	Result
 
 	root *ast.Document
-	body []byte // frontmatter 자리를 빈 줄로 채운 원문 — AST 의 Segment 가 가리키는 바이트
+	body []byte // frontmatter 자리와 발표자 노트의 안쪽 줄(speaker.go)을 빈 줄로 채운 원문 — AST 의 Segment 가 가리키는 바이트
 	st   *state
 
-	// 블록 중첩 상한을 넘어 AST 없이 원문 글자로 보인 문서(Root 가 nil)의 원문 줄 — rawSkip 은 frontmatter 자리 줄 수,
-	// withheld 는 DropNotes 라 원문 대신 안내만 보인 것이다(nesting.go renderRaw·withheldRaw)
+	// AST 없이 낸 문서(Root 가 nil) — rawSkip 은 원문 글자로 보인 문서의 frontmatter 자리 줄 수, withheld 는 본문 대신 낸 안내다("" 이면 원문
+	// 글자로 보인 것, nesting.go renderRaw·withheldDoc)
 	rawSkip  int
-	withheld bool
+	withheld string
 }
 
 // Parse 는 원문을 Render 와 같은 길로 파싱·변환·렌더하고 문서 모델을 돌려준다. 오류는 Render 와 같다.
@@ -32,20 +32,21 @@ func Parse(src []byte, opts Options) (*Doc, error) {
 	return parseLimit(src, opts, MaxNestingDepth)
 }
 
-// Root 는 변환된 문서 AST 다. 블록 중첩 상한을 넘어 원문 글자로 보인 문서면 nil 이다(RawLines 를 쓴다).
+// Root 는 변환된 문서 AST 다. 블록 중첩 상한을 넘어 원문 글자로 보인 문서와 본문 대신 안내만 낸 문서면 nil 이다(RawLines 를 쓴다).
 func (d *Doc) Root() *ast.Document { return d.root }
 
-// Source 는 AST 의 Segment 가 가리키는 원문이다(frontmatter 자리는 빈 줄).
+// Source 는 AST 의 Segment 가 가리키는 원문이다(frontmatter 자리와 발표자 노트의 안쪽 줄은 빈 줄 — 인용 안이면 > 만). 본문 대신 안내만 낸 문서면
+// nil 이다.
 func (d *Doc) Source() []byte { return d.body }
 
-// RawLines 는 Root 가 nil 인 문서의 본문 줄이다(frontmatter 자리 줄은 뺀다 — renderRaw 와 같다). DropNotes 로 원문을 낼 수 없으면
-// 안내 한 줄(WithheldNotice)이다.
+// RawLines 는 Root 가 nil 인 문서의 본문 줄이다(frontmatter 자리 줄은 뺀다 — renderRaw 와 같다). 노트를 빼야 해서 본문을 낼 수 없는 문서면
+// 안내 한 줄(WithheldNotice·ExposedNotice)이다.
 func (d *Doc) RawLines() []string {
 	if d.root != nil {
 		return nil
 	}
-	if d.withheld {
-		return []string{WithheldNotice}
+	if d.withheld != "" {
+		return []string{d.withheld}
 	}
 	lines := strings.Split(string(d.body), "\n")
 	if n := len(lines); n > 0 && lines[n-1] == "" {

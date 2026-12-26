@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/themes"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/themes"
 )
 
 func builtinFS(t *testing.T) fs.FS {
@@ -432,7 +432,7 @@ func TestSampleCompanyTheme(t *testing.T) {
 			t.Errorf("견본 %s: %s", i.Name, i.Error)
 		}
 		if i.Name == "acme" {
-			acmeInMenu = i.HasTemplate // 회사 테마의 서식은 「새 문서」 메뉴에 보인다(내장 중립 테마에는 없다 — itda-doc#28)
+			acmeInMenu = i.HasTemplate // 회사 테마의 서식은 「새 문서」 메뉴에 보인다(내장 중립 테마에는 없다 — itda-markdown#28)
 		}
 	}
 	if !acmeInMenu {
@@ -449,9 +449,9 @@ func TestSampleCompanyTheme(t *testing.T) {
 	if i := strings.Index(css, "@scope (.page) {"); i < 0 || !strings.Contains(css[i:], ".confidential {") {
 		t.Errorf("자기 어휘 confidential 이 @scope 안에 없음\n%s", css)
 	}
-	// 회사 테마는 바탕 테마(classic)의 보드 절을 물려받는다(itda-work/itda-hyve#362 — 새 코드 없이 extends 가 CSS 를 잇는다)
-	if i := strings.Index(css, "@scope (.page) {"); i < 0 || !strings.Contains(css[i:], ".board-deco::before") || !strings.Contains(css[i:], ".page-body.board-grid .tile {") {
-		t.Errorf("회사 테마가 바탕 테마의 보드 절을 물려받지 않음")
+	// 회사 테마는 바탕 테마(classic)의 슬라이드 절을 물려받는다(새 코드 없이 extends 가 CSS 를 잇는다)
+	if i := strings.Index(css, "@scope (.page) {"); i < 0 || !strings.Contains(css[i:], ".slide-deco::before {") {
+		t.Errorf("회사 테마가 바탕 테마의 슬라이드 절을 물려받지 않음")
 	}
 	if t2, _ := ts.Get("에이크미"); t2 != th {
 		t.Error("별칭 에이크미")

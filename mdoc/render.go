@@ -65,7 +65,7 @@ func dataAttrs(w util.BufWriter, n ast.Node) {
 }
 
 // userData 는 사용자가 적은 key=value 를 data-key 로 쓴다. line 은 쓰지 않는다 — data-line 은 렌더러가 계산한
-// 원문 줄(dataAttrs)만이다. 사용자 {line=…} 이 그 자리를 가로채면 목차 이동·편집기에서 이 줄로·보드 끌기가 다른 줄을
+// 원문 줄(dataAttrs)만이다. 사용자 {line=…} 이 그 자리를 가로채면 목차 이동·편집기에서 이 줄로 같은 기능이 다른 줄을
 // 가리킨다(itda-work/itda-hyve#1038). 원문 줄이 없는 요소(중첩 제목 등)에도 내지 않는다. 키는 parseAttrs 가 소문자로
 // 바꿔 두므로 LINE·Line 도 여기서 걸린다. 파싱한 line 값(차트의 line="계열")은 그대로 남는다.
 func userData(w util.BufWriter, data [][2]string) {
@@ -146,6 +146,7 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 		if entering {
 			if out, ok := r.st.math(rawLines(fc, src), true, r.st.lines.line(fc.Pos())); ok {
 				r.st.mathDone[fc] = true
+				r.st.codeMarkIgnored(fc, info) // 그림이 된 수식은 글자 강조를 쓰지 않는다(itda-hyve#1173)
 				r.st.mathOut[fc] = out
 				r.mathDiv(w, fc, out)
 				return ast.WalkSkipChildren, nil
@@ -160,6 +161,7 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 		if entering {
 			if out, ok := r.st.diagram(fc, src); ok {
 				r.st.diagramDone[fc] = true
+				r.st.codeMarkIgnored(fc, info) // 그림이 된 mermaid 는 글자 강조를 쓰지 않는다(itda-hyve#1173)
 				_, _ = w.WriteString(`<figure class="diagram"`)
 				dataAttrs(w, fc)
 				// 그림 자리(itda-hyve#475): 펜스 줄 ratio·width·height — 그림이 성공했을 때만 값과 경고를 낸다(diagramsize.go)
@@ -237,6 +239,22 @@ func (r *htmlRenderer) codeBlock(w util.BufWriter, src []byte, node ast.Node, en
 	}
 	if dim := r.codeDim(node, info, nLines, hl); dim != "" {
 		attr(w, "data-dim", dim) // 줄 흐리기(itda-hyve#1130) — 화면(codelines.js)이 줄 span 에 dim 클래스를 단다(codedim.go)
+	}
+	if info.hasMark {
+		// 글자 강조(itda-hyve#1173): 블록 코드 글자(src 블록은 불러온 글자)에 없는 값은 경고한다 — 화면(codelines.js)이 span.codemark 로 감싼다(codemark.go)
+		var text string
+		if cs != nil {
+			text = cs.text
+		} else {
+			var b strings.Builder
+			for i := 0; i < lines.Len(); i++ {
+				b.Write(segValue(lines.At(i), src))
+			}
+			text = b.String()
+		}
+		if marks := r.codeMarks(node, info, text); marks != "" {
+			attr(w, "data-mark", marks)
+		}
 	}
 	_, _ = w.WriteString("><code")
 	if lang != "" {
@@ -400,7 +418,13 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	} else {
 		attr(w, "alt", plainText(n, src))
 	}
-	if cls := info.classes(); cls != "" {
+	cls := info.classes()
+	if info.boxAt != "" && info.padding.set() && !r.ytPlaceholder(info) {
+		// 그림 안 여백(itda-markdown#180) — base.css 가 padding·종이색·border-box 를 건다. YouTube 자리표시는 img 가 숨고 링크가 상자를
+		// 그리므로 링크 쪽(yt-pad, ytOpen)에 건다
+		cls = strings.TrimSpace(cls + " img-pad")
+	}
+	if cls != "" {
 		attr(w, "class", cls)
 	}
 	if info.split != "" {
@@ -409,9 +433,18 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	if _, inFigure := n.Parent().(*Figure); n.Title != nil && !inFigure {
 		attr(w, "title", inlineValue(n.Title))
 	}
+	// cssLength·boxLength 를 통과한 숫자+단위뿐이다. 가로 배치 그림은 여백 변수를 img 에 단다(단독 그림은 figure 에 — imagebox.go)
+	style := ""
 	if info.width != "" {
-		// cssLength 를 통과한 숫자+단위뿐이다
-		attr(w, "style", "width:"+info.width)
+		style = "width:" + info.width
+	}
+	if info.boxAt == boxAtRow {
+		if bs := info.boxStyle(); bs != "" {
+			style = strings.TrimPrefix(style+";"+bs, ";")
+		}
+	}
+	if style != "" {
+		attr(w, "style", style)
 	}
 	_ = w.WriteByte('>')
 	if info.yt != nil {
@@ -420,18 +453,29 @@ func (r *htmlRenderer) image(w util.BufWriter, src []byte, node ast.Node, enteri
 	return ast.WalkSkipChildren, nil
 }
 
+// ytPlaceholder 는 YouTube 블록의 대표 그림을 불러오지 않아 링크가 자리표시(yt-ph)를 그리는지다 — poster 가 없고 원격 그림을 끈 문서.
+func (r *htmlRenderer) ytPlaceholder(info *imageInfo) bool {
+	return info.yt != nil && info.yt.poster == "" && !r.st.opts.AllowRemoteImages
+}
+
 // ytOpen 은 YouTube 블록(youtube.go)의 여는 링크다: <a class="yt" href="정규화한 watch 주소" data-yt-id data-yt-start>. 대표 그림이
 // 불러오지 않는 원격 그림이면 class 에 yt-ph(자리표시 — base.css 가 ▶·글자·주소를 그린다)를 더한다. 배치 class·data-split·width 는
 // 안의 img 에 보통 그림과 똑같이 단다(슬라이드 배치 itda-hyve#550 의 규칙이 그대로 고른다). 스크립트·iframe 은 내지 않는다 — 플레이어는 화면 JS 몫이다.
 //
 // 자리표시는 안의 img 를 그리지 않고 링크가 상자를 그리므로, 배치 class 가 없는 그림의 width 를 링크에도 같은 값으로 단다(style 은 여전히
 // width 에서만 — 슬라이드 배치 그림(.fit·.left·.right)은 원래 width 를 쓰지 않는다).
+//
+// 그림 안 여백(itda-markdown#180)을 정한 자리표시는 class yt-pad 를 더한다 — 보이는 상자가 링크라 base.css 가 링크에 padding·종이색을 건다
+// (안의 img 에는 img-pad 를 달지 않는다 — image).
 func (r *htmlRenderer) ytOpen(w util.BufWriter, info *imageInfo) {
 	v := info.yt
-	ph := v.poster == "" && !r.st.opts.AllowRemoteImages
+	ph := r.ytPlaceholder(info)
 	cls := "yt"
 	if ph {
 		cls = "yt yt-ph"
+		if info.boxAt != "" && info.padding.set() {
+			cls += " yt-pad"
+		}
 	}
 	_, _ = w.WriteString(`<a class="` + cls + `"`)
 	attr(w, "href", v.watchURL())
@@ -563,7 +607,7 @@ func (r *htmlRenderer) alert(w util.BufWriter, src []byte, node ast.Node, enteri
 	return ast.WalkContinue, nil
 }
 
-// alertHeading 은 제목이 있는 알림의 제목 줄이다(itda-doc#169):
+// alertHeading 은 제목이 있는 알림의 제목 줄이다(itda-markdown#169):
 // <p class="markdown-alert-title">참고 · <span class="markdown-alert-heading">제목</span></p>. 종류 이름은 지우지 않는다 —
 // 종류를 색과 이름으로만 가르므로 이름이 없으면 흑백 인쇄·단색 테마에서 참고와 경고가 같아 보인다.
 func (r *htmlRenderer) alertHeading(w util.BufWriter, src []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
@@ -584,6 +628,14 @@ func (r *htmlRenderer) figure(w util.BufWriter, src []byte, node ast.Node, enter
 	if entering {
 		_, _ = w.WriteString("<figure")
 		dataAttrs(w, n)
+		if img := figureImage(n); img != nil {
+			// 그림 여백(itda-markdown#180, imagebox.go) — 정한 변만 CSS 변수로. 값은 boxLength 를 통과한 숫자+단위뿐이다
+			if info := r.st.images[img]; info != nil && info.boxAt == boxAtFigure {
+				if bs := info.boxStyle(); bs != "" {
+					attr(w, "style", bs)
+				}
+			}
+		}
 		_, _ = w.WriteString(">\n")
 		return ast.WalkContinue, nil
 	}

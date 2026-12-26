@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/itda-work/itda-doc/diagram/classdiag"
-	"github.com/itda-work/itda-doc/diagram/er"
-	"github.com/itda-work/itda-doc/diagram/flowchart"
-	"github.com/itda-work/itda-doc/diagram/gantt"
-	"github.com/itda-work/itda-doc/diagram/sequence"
-	statediagram "github.com/itda-work/itda-doc/diagram/state"
-	"github.com/itda-work/itda-doc/diagram/timeline"
+	"github.com/itda-work/itda-markdown/diagram/classdiag"
+	"github.com/itda-work/itda-markdown/diagram/er"
+	"github.com/itda-work/itda-markdown/diagram/flowchart"
+	"github.com/itda-work/itda-markdown/diagram/gantt"
+	"github.com/itda-work/itda-markdown/diagram/sequence"
+	statediagram "github.com/itda-work/itda-markdown/diagram/state"
+	"github.com/itda-work/itda-markdown/diagram/timeline"
 )
 
 // 그림 안내서(spec/diagrams.md)를 코드와 맞춘다 — 상한 표는 상수와, 지원 문법 표의 표기는 경고 없이 그려지는지,

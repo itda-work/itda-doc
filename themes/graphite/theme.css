@@ -25,8 +25,7 @@
 .page-footer .slot.center { color: var(--ink); }
 
 /* ---- 제목: 장(h1)·절(h2) 위에 2pt 먹 선, 아래 선·왼쪽 막대·□ 기호는 걷는다. 번호는 --accent(기본 먹색).
-   표지·제목 블록·제목 장의 제목(h1)은 빼고, 목차 제목(h2)·구역 장 제목(h2)은 같은 선을 받는다.
-   보드 타일 머리·구역 줄의 제목은 base 의 보드 규칙(특이도가 더 높다)이 선을 지운다 */
+   표지·제목 블록·제목 장의 제목(h1)은 빼고, 목차 제목(h2)·구역 장 제목(h2)은 같은 선을 받는다. */
 .page-body :is(h1, h2):not(.cover-title, .title, .sc-title) { border-top: 2pt solid var(--ink); border-bottom: none; padding-top: 7pt; padding-bottom: 0; padding-left: 0; }
 .page-body h1 { letter-spacing: -0.025em; }
 .page-body h2 { letter-spacing: -0.015em; }
@@ -85,7 +84,7 @@ nav.toc > ul > li > a { color: var(--ink); }
 .slide-head > .eyebrow { margin: 0 0 4pt; padding-top: 8pt; font-size: calc(13pt * var(--slide-scale)); }
 .slide-head > .eyebrow + .slide-title { border-top: none; padding-top: 0; }
 .slide-section > .eyebrow { margin: 0; font-size: calc(14pt * var(--slide-scale)); }
-/* 위 선·padding 7pt 로 로고 있는 바닥글 윗끝이 약 31pt(bottom 8pt + 7pt + 로고 15pt) — 아래 여백을 34pt 로 잡는다(theme.json, itda-doc#128) */
+/* 위 선·padding 7pt 로 로고 있는 바닥글 윗끝이 약 31pt(bottom 8pt + 7pt + 로고 15pt) — 아래 여백을 34pt 로 잡는다(theme.json, itda-markdown#128) */
 .slide-foot { color: var(--muted); border-top: 0.5pt solid var(--rule); padding-top: 7pt; }
 .sf-num { color: var(--ink); }
 .page-body.k-content h2, .page-body.k-content h3 { color: var(--ink); }
@@ -101,11 +100,3 @@ nav.toc > ul > li > a { color: var(--ink); }
 .slide-deco.k-section ~ .page-body { left: var(--slide-pad-x); }
 .page-body .ss-num { color: var(--accent); }
 .page-body .ss-title { color: var(--ink); font-weight: 800; }
-
-/* ---- 보드: 위 띠·옅은 막대 대신 머리띠 아래 2pt 먹 선, 타일은 위 2pt 먹 선(네모), 타일 머리·구역 줄은 먹색 */
-.board-deco::before, .board-deco::after { content: none; }
-.board-head { border-bottom: 2pt solid var(--ink); }
-.bh-title { color: var(--ink); font-weight: 800; }
-.page-body.board-grid .tile { border-top: 2pt solid var(--ink); }
-.page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6) { color: var(--ink); }
-.page-body.board-grid .board-section { color: var(--ink); border-bottom: none; border-top: 2pt solid var(--ink); }

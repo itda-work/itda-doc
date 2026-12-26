@@ -3,7 +3,7 @@
 
 /* ==== 하이랄 테마 ====
    문서(A4)는 양피지, 슬라이드는 밤하늘 청록 바탕의 「고대 석판」 화면이다.
-   반투명 그라디언트는 슬라이드 PDF 에서 검게 찍히므로(itda-doc themes.md 토큰 표 --slide-scrim) 그라디언트는 모두 불투명 색끼리만 잇는다. */
+   반투명 그라디언트는 슬라이드 PDF 에서 검게 찍히므로(itda-markdown themes.md 토큰 표 --slide-scrim) 그라디언트는 모두 불투명 색끼리만 잇는다. */
 
 /* ---- 공통 어휘: 대사 상자(:::dialog)·챌린지 카드(:::quest) — 색은 아래 변수로, 슬라이드는 슬라이드 절에서 바꾼다 */
 .page-body {
@@ -33,14 +33,6 @@
 .cover { background: #f1e6c8; }
 .cover-title { color: #1f6f78; }
 
-/* ---- 보드(itda-work/itda-hyve#362): 양피지 위 청록 띠와 금빛 막대, 타일은 위에 청록 선, 구역 제목은 금빛 괘선 */
-.board-deco::before { left: 0; right: 0; width: auto; height: 5pt; background: #1f6f78; }
-.board-deco::after { content: ""; position: absolute; left: var(--board-pad); top: 5pt; width: 56pt; height: 2.5pt; background: #b8892e; }
-.bh-title { color: #1f6f78; font-family: var(--font-heading); }
-.page-body.board-grid .tile { border-top: 2.5pt solid #1f6f78; }
-.page-body.board-grid .tile-head > :is(h1, h2, h3, h4, h5, h6) { color: #1f6f78; }
-.page-body.board-grid .board-section { color: #6b4f1d; border-bottom: 1pt solid #b8892e; }
-
 /* ==== 슬라이드 ==== */
 /* 슬라이드 안 요소에서 색 토큰을 밤 화면 값으로 다시 정한다(문서 토큰은 쪽 상자에서 이미 계산돼 내려오므로 파생 토큰도 직접 준다) */
 .slide-head, .slide-foot, .page-body:is(.k-title, .k-section, .k-content, .k-single) {
@@ -50,7 +42,7 @@
   --slide-title-color: #ebc66f;
   --table-head-bg: #133944; --table-head-ink: #8fe9f4; --table-border: #24505a; --table-stripe: #0f2229;
   --code-bg: #0f2229; --code-kw: #ff9d42; --code-str: #7fdc8f; --code-com: #9db4b8; --code-num: #ebc66f; --code-fn: #8fe9f4; --code-type: #c9a5ff; --code-op: #f4a5a5;
-  --code-diff-add: #173d2c; --code-diff-del: #472029; --code-title-fg: #9db4b8; --code-title-line: #24505a; --code-hl-bg: #3a3418; --code-hl-bar: #ebc66f;
+  --code-diff-add: #173d2c; --code-diff-del: #472029; --code-title-fg: #9db4b8; --code-title-line: #24505a; --code-hl-bg: #3a3418; --code-hl-bar: #ebc66f; --code-mark-bg: #4d3f0e;
   --quote-bar: #ebc66f; --quote-bg: #11252e; --quote-border: #24505a; --quote-ink: #ece4cf;
   --box-bg: #11252e; --box-border: 1pt solid #24505a; --lead-bar: 3pt solid #ebc66f;
   --img-border: 1.5pt solid #2f6f7a; --caption-color: #9db4b8;

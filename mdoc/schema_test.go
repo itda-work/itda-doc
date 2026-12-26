@@ -252,8 +252,8 @@ func TestWarningKeyNotSerialized(t *testing.T) {
 	if _, ok := m["key"]; ok {
 		t.Errorf("경고 JSON 에 key 가 실림: %s", b)
 	}
-	// 34cd175 의 모양 — Line·Code·Message 만
-	if len(m) != 3 {
+	// Line·Code·Message·Severity 만
+	if len(m) != 4 || m["Severity"] != SeverityWarning {
 		t.Errorf("경고 JSON 필드 수: %v", m)
 	}
 }

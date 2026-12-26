@@ -1,4 +1,4 @@
-module github.com/itda-work/itda-doc
+module github.com/itda-work/itda-markdown
 
 go 1.27.0
 

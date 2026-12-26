@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/itda-work/itda-doc/internal/timingtest"
+	"github.com/itda-work/itda-markdown/internal/timingtest"
 )
 
 func mustParse(t *testing.T, src string) (*Graph, []Issue) {

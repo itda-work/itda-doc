@@ -1,4 +1,4 @@
-# itda-doc 개발 명령. `just` 또는 `just --list` 로 목록 확인.
+# itda-markdown 개발 명령. `just` 또는 `just --list` 로 목록 확인.
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
@@ -11,9 +11,9 @@ check:
     @fmt=$(gofmt -l .); if [ -n "$fmt" ]; then echo "gofmt 필요:"; echo "$fmt"; exit 1; fi
     go vet ./...
 
-# 단위 테스트 전체. ITDA_DOC_STRICT=1 — node(web 의 쪽 나눔 시험)·CommonMark 예제(spec.json)가 없으면 건너뛰지 않고 실패한다
+# 단위 테스트 전체. ITDA_MARKDOWN_STRICT=1 — node(web 의 쪽 나눔 시험)·CommonMark 예제(spec.json)가 없으면 건너뛰지 않고 실패한다
 test: node-check
-    ITDA_DOC_STRICT=1 go test ./...
+    ITDA_MARKDOWN_STRICT=1 go test ./...
 
 # test 의 선행 검사
 node-check:
@@ -24,7 +24,7 @@ node-check:
 syntax:
     go generate ./mdsyntax
 
-# 브라우저용 렌더 입구: build/web/ 에 itda-doc.wasm·.wasm.gz·wasm_exec.js·temml.min.js (scripts/build-wasm.sh)
+# 브라우저용 렌더 입구: build/web/ 에 itda-markdown.wasm·.wasm.gz·wasm_exec.js·temml.min.js (scripts/build-wasm.sh)
 wasm:
     scripts/build-wasm.sh
 

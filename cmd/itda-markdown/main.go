@@ -1,9 +1,9 @@
-// itda-doc 은 Itda Doc 문서를 HTML 로 그리고(render), 경고를 보고(check), 문법 안내(syntax)와 테마 목록(themes)을 보이는 명령이다.
+// itda-markdown 은 Itda Markdown 문서를 HTML 로 그리고(render), 경고를 보고(check), 문법 안내(syntax)와 테마 목록(themes)을 보이는 명령이다.
 //
-//	itda-doc render [-theme NAME] [-themes DIR] [-page] FILE
-//	itda-doc check [-themes DIR] FILE...
-//	itda-doc syntax [TOPIC]
-//	itda-doc themes [-themes DIR]
+//	itda-markdown render [-theme NAME] [-themes DIR] [-page] FILE
+//	itda-markdown check [-themes DIR] FILE...
+//	itda-markdown syntax [TOPIC]
+//	itda-markdown themes [-themes DIR]
 package main
 
 import (
@@ -16,10 +16,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/itda-work/itda-doc/mdoc"
-	"github.com/itda-work/itda-doc/mdsyntax"
-	"github.com/itda-work/itda-doc/page"
-	"github.com/itda-work/itda-doc/web"
+	"github.com/itda-work/itda-markdown/mdoc"
+	"github.com/itda-work/itda-markdown/mdsyntax"
+	"github.com/itda-work/itda-markdown/page"
+	"github.com/itda-work/itda-markdown/web"
 )
 
 // maxFileBytes 는 읽을 문서의 상한이다(page.MaxCheckBytes 와 같은 4MB).
@@ -28,13 +28,13 @@ const maxFileBytes = page.MaxCheckBytes
 // errWarnings 는 check 가 경고를 하나라도 찾았다는 뜻이다(종료 코드 1, 따로 알리지 않는다).
 var errWarnings = errors.New("경고 있음")
 
-const usage = `itda-doc — Itda Doc 마크다운 문서를 그리고 검사한다.
+const usage = `itda-markdown — Itda Markdown 마크다운 문서를 그리고 검사한다.
 
 쓰는 법:
-  itda-doc render [-theme NAME] [-themes DIR] [-page] FILE   HTML 을 stdout 에(-page 면 표지·차례·테마 CSS 까지 든 단일 HTML)
-  itda-doc check [-themes DIR] FILE...                       경고를 "파일:줄: 코드 메시지" 로, 하나라도 있으면 종료 코드 1
-  itda-doc syntax [TOPIC]                                    문법 안내 주제 목록, 또는 한 주제의 글(all 이면 모두)
-  itda-doc themes [-themes DIR]                              내장·사용자 테마 목록(쓸 수 없는 테마는 까닭과 함께)
+  itda-markdown render [-theme NAME] [-themes DIR] [-page] FILE   HTML 을 stdout 에(-page 면 표지·차례·테마 CSS 까지 든 단일 HTML)
+  itda-markdown check [-themes DIR] FILE...                       경고를 "파일:줄: 코드 [심각도] 메시지" 로, 하나라도 있으면 종료 코드 1
+  itda-markdown syntax [TOPIC]                                    문법 안내 주제 목록, 또는 한 주제의 글(all 이면 모두)
+  itda-markdown themes [-themes DIR]                              내장·사용자 테마 목록(쓸 수 없는 테마는 까닭과 함께)
 `
 
 func main() {
@@ -45,7 +45,7 @@ func main() {
 		os.Exit(1)
 	case errors.Is(err, flag.ErrHelp):
 	default:
-		fmt.Fprintln(os.Stderr, "itda-doc:", err)
+		fmt.Fprintln(os.Stderr, "itda-markdown:", err)
 		os.Exit(2)
 	}
 }
@@ -76,7 +76,7 @@ func newFlags(name, line string, stderr io.Writer) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, "itda-doc %s — %s\n", name, line)
+		fmt.Fprintf(stderr, "itda-markdown %s — %s\n", name, line)
 		fs.PrintDefaults()
 	}
 	return fs
@@ -101,7 +101,7 @@ func readDoc(p string) ([]byte, error) {
 func cmdRender(args []string, stdout, stderr io.Writer) error {
 	fs := newFlags("render", "문서를 HTML 로 그린다(기본은 본문 조각, -page 면 단일 HTML 문서)", stderr)
 	theme := fs.String("theme", "", "-page 에서 쓸 테마(비면 문서의 theme:, 그다음 classic)")
-	themesDir := fs.String("themes", "", "-page 에서 함께 읽을 사용자 테마 폴더")
+	themesDir := fs.String("themes", "", "함께 읽을 사용자 테마 폴더(-page 가 아니면 그 테마의 ::: 이름만 쓴다)")
 	full := fs.Bool("page", false, "표지·차례를 조립하고 base.css·테마 CSS 를 넣은 단일 HTML 로 낸다(JS 없음 — 쪽 나눔은 뷰어 몫)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -118,22 +118,20 @@ func cmdRender(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	ts, err := page.LoadCheckThemes(*themesDir)
+	if err != nil {
+		return err
+	}
 	if !*full {
-		themeSet := false
-		fs.Visit(func(f *flag.Flag) { themeSet = themeSet || f.Name == "theme" || f.Name == "themes" })
-		if themeSet {
-			fmt.Fprintln(stderr, "itda-doc: 조각 출력은 테마를 쓰지 않는다 — -page 와 함께 쓴다")
+		if *theme != "" {
+			fmt.Fprintln(stderr, "itda-markdown: 조각 출력은 테마를 쓰지 않는다 — -page 와 함께 쓴다")
 		}
-		// 폴더 기본값(_metadata.yml)은 -page·check 와 같게 읽는다
-		r, err := mdoc.Render(src, mdoc.Options{FolderMeta: page.FindFolderMetas(abs)})
+		// 폴더 기본값(_metadata.yml)과 아는 ::: 이름은 -page·check 와 같다 — 테마의 .speakers 상자가 조각에서만 닫히지 않는다
+		r, err := mdoc.Render(src, mdoc.Options{FolderMeta: page.FindFolderMetas(abs), ContainerNames: ts.ContainerNames()})
 		if err != nil {
 			return err
 		}
 		_, err = io.WriteString(stdout, r.HTML)
-		return err
-	}
-	ts, err := page.LoadCheckThemes(*themesDir)
-	if err != nil {
 		return err
 	}
 	if *theme != "" {
@@ -185,7 +183,7 @@ func pageHTML(v page.View, base string, t *page.Theme) string {
 }
 
 func cmdCheck(args []string, stdout, stderr io.Writer) error {
-	fs := newFlags("check", "문서의 경고를 \"파일:줄: 코드 메시지\" 로 보인다(경고가 있으면 종료 코드 1)", stderr)
+	fs := newFlags("check", "문서의 경고를 \"파일:줄: 코드 [심각도] 메시지\" 로 보인다(심각도는 error·warning·info, 경고가 있으면 종료 코드 1)", stderr)
 	themesDir := fs.String("themes", "", "함께 읽을 사용자 테마 폴더")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -214,7 +212,7 @@ func cmdCheck(args []string, stdout, stderr io.Writer) error {
 		}
 		for _, w := range res.Warnings {
 			warned = true
-			fmt.Fprintf(stdout, "%s:%d: %s %s\n", p, w.Line, w.Code, w.Message)
+			fmt.Fprintf(stdout, "%s:%d: %s [%s] %s\n", p, w.Line, w.Code, w.Severity, w.Message)
 		}
 	}
 	if warned {
@@ -274,7 +272,7 @@ func cmdThemes(args []string, stdout, stderr io.Writer) error {
 		if i.Description != "" {
 			line += " — " + i.Description
 		}
-		// 어휘 밖 group 은 테마를 막지 않으므로 줄 끝 경고로만 알린다(itda-doc#24)
+		// 어휘 밖 group 은 테마를 막지 않으므로 줄 끝 경고로만 알린다(itda-markdown#24)
 		if th, ok := ts.Get(i.Name); ok && th.GroupWarning() != "" {
 			line += "\t경고: " + th.GroupWarning()
 		}

@@ -147,7 +147,7 @@
 //   테마(「기본」 = 판을 따름)를 고른다. rich 의 글자 색은 조각 색 그대로 쓰되 뒤 바탕(조각 바탕, 없으면 판·panel 바탕)과의 대비가 CONTRAST_MIN(3) 아래면
 //   흰색·검정 쪽으로 섞어 그린다(wbcore fixContrast — 파일의 색은 바꾸지 않는다).
 // 글꼴: 조각의 f 는 글꼴 이름 문자열이다 — 그릴 때 CSS 목록(f, 그 뒤 본문 FONT_BODY 또는 고정폭 FONT_MONO)으로 쓰므로 그 기기에 없는 글꼴은 다음 것으로 그린다.
-//   본문 목록은 Pretendard(itda-doc web/fonts — 그 @font-face 를 실은 화면에서)가 먼저다.
+//   본문 목록은 Pretendard(itda-markdown web/fonts — 그 @font-face 를 실은 화면에서)가 먼저다.
 // 호스트 서식 함수(선택): ItdaWhiteboardHost.format({ kind: "code"|"md", lang, src }) → { lang?, spans: [{ n, k }] } (값이나 Promise). code·md 글상자를 넣거나
 //   고칠 때 부른다 — 원문 말고 경로·판 id 를 넘기지 않는다. 받은 조각은 wbcore checkSpans 로 검사하고(틀리면 버린다) 그사이 원문이 바뀌었거나 판을 떠났으면 버린다.
 //   없거나 실패·FORMAT_WAIT(3초)를 넘기면 칠하지 않은 채 둔다(판은 그대로 쓴다). 칠한 조각은 판 파일에 실린다(다른 호스트·뷰어도 같은 색 분류).
@@ -566,7 +566,7 @@
   };
   const THEME_IDS = Object.keys(THEMES);
   const BG_COLOR = { dark: "#000000", light: "#ffffff", grid: "#fbfbf7" }; // 판 바탕(whiteboard.css .bg-*) — 격자 판(옅은 흰 바탕)은 밝은 판 테마를 따른다
-  // 글꼴(머리 주석 「글꼴」) — CSS 목록 꼴이라 그 기기에 없는 글꼴은 다음 것으로 그린다. 본문은 itda-doc web/fonts 의 Pretendard 를 앞에 둔다
+  // 글꼴(머리 주석 「글꼴」) — CSS 목록 꼴이라 그 기기에 없는 글꼴은 다음 것으로 그린다. 본문은 itda-markdown web/fonts 의 Pretendard 를 앞에 둔다
   // (그 글꼴을 @font-face 로 싣지 않은 화면은 다음 글꼴이다).
   const FONT_BODY = 'Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif';
   const FONT_MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, "D2Coding", monospace';

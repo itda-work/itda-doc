@@ -567,7 +567,7 @@ func TestNestingSafeMode(t *testing.T) {
 		t.Fatalf("안전 모드 결과: %+v", r)
 	}
 	_, _, fw, _ := parseFrontmatter(normalize([]byte(src)), nil)
-	if want := append(fw, Warning{Line: 7, Code: WarnTooComplex, Message: r.Warnings[len(r.Warnings)-1].Message}); !reflect.DeepEqual(r.Warnings, want) {
+	if want := withSeverity(append(fw, Warning{Line: 7, Code: WarnTooComplex, Message: r.Warnings[len(r.Warnings)-1].Message})); !reflect.DeepEqual(r.Warnings, want) {
 		t.Errorf("경고 %+v, 기대 %+v", r.Warnings, want)
 	}
 	// 원문 글자: 줄마다 span 하나, 글자는 frontmatter 뒤 본문 줄 그대로(NUL 은 U+FFFD — goldmark 과 같다), data-line 은 원문 줄

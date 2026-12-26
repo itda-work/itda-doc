@@ -11,7 +11,7 @@ import (
 )
 
 // Topics 는 주제 이름이다. 차례는 "all" 로 이을 때의 차례다.
-var Topics = []string{"index", "core", "charts", "math", "diagrams", "slides", "dashboard"}
+var Topics = []string{"index", "core", "charts", "math", "diagrams", "slides"}
 
 // Sources 는 단일본을 모으는 안내서다(spec 아래). 이 차례로 읽고, 한 주제의 구간이 여럿이면 이 차례·문서 안 차례로 잇는다.
 var Sources = []string{
@@ -20,7 +20,6 @@ var Sources = []string{
 	"math.md",
 	"diagrams.md",
 	"slides.md",
-	"dashboard.md",
 }
 
 var (
@@ -115,7 +114,7 @@ func Build(docsDir string) (map[string][]byte, error) {
 		if body == nil || strings.TrimSpace(body.String()) == "" {
 			return nil, fmt.Errorf("주제 %s 의 구간이 없음", t)
 		}
-		head := fmt.Sprintf("<!-- Itda Doc 마크다운 문법 · 주제 %s · 자동 생성(spec/%s) — 손으로 고치지 않는다. 장 번호(\"3장\")는 이 주제 안의 번호다 -->\n\n",
+		head := fmt.Sprintf("<!-- Itda Markdown 마크다운 문법 · 주제 %s · 자동 생성(spec/%s) — 손으로 고치지 않는다. 장 번호(\"3장\")는 이 주제 안의 번호다 -->\n\n",
 			t, strings.Join(from[t], "·spec/"))
 		out[t] = []byte(head + collapseBlank(body.String()))
 	}
