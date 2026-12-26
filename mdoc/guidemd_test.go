@@ -442,3 +442,36 @@ func dropFences(md string) string {
 	}
 	return b.String()
 }
+
+// 발표 안내서 5장이 발표자 노트의 오타로 드는 이름은 본문을 닫고, 닫지 않는다고 드는 이름은 unknown-container 오류만 난다. 닫는 쪽에는 한 글자가
+// ASCII 가 아닌 이름이 있어야 한다(speakerexposed.go speakerWord).
+func TestSpeakerTypoGuide(t *testing.T) {
+	g := readDoc(t, "slides.md")
+	nameRe, foreignRe := regexp.MustCompile("`(:::[^`]+)`"), regexp.MustCompile(`^:::(?:[[:^ascii:]]peaker|speak[[:^ascii:]]r)$`)
+	for _, c := range []struct {
+		head string
+		held bool
+	}{{"- **이름을 잘못 적은 노트도 ", true}, {"  - 그보다 더 다르게 적은 이름", false}} {
+		_, line, ok := strings.Cut(g, "\n"+c.head)
+		line, _, _ = strings.Cut(line, "\n")
+		names := nameRe.FindAllStringSubmatch(line, -1)
+		if !ok || len(names) < 2 {
+			t.Fatalf("안내서에 %q 로 시작하는 줄이나 그 예가 없음", c.head)
+		}
+		foreign := false
+		for _, m := range names {
+			r := render(t, m[1]+"\n글\n:::\n", Options{ContainerNames: ContainerNames()})
+			code := WarnUnknownContainer
+			if c.held {
+				code = WarnSpeakerExposed
+			}
+			if withheld(r) != c.held || len(r.Warnings) != 1 || r.Warnings[0].Code != code {
+				t.Errorf("%s: 본문을 내지 않음=%v, 기대 %v %+v", m[1], withheld(r), c.held, r.Warnings)
+			}
+			foreign = foreign || foreignRe.MatchString(m[1])
+		}
+		if c.held && !foreign {
+			t.Errorf("안내서가 ASCII 아닌 글자 하나만 다른 이름을 들지 않음: %s", line)
+		}
+	}
+}

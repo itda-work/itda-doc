@@ -101,7 +101,7 @@ func readDoc(p string) ([]byte, error) {
 func cmdRender(args []string, stdout, stderr io.Writer) error {
 	fs := newFlags("render", "문서를 HTML 로 그린다(기본은 본문 조각, -page 면 단일 HTML 문서)", stderr)
 	theme := fs.String("theme", "", "-page 에서 쓸 테마(비면 문서의 theme:, 그다음 classic)")
-	themesDir := fs.String("themes", "", "-page 에서 함께 읽을 사용자 테마 폴더")
+	themesDir := fs.String("themes", "", "함께 읽을 사용자 테마 폴더(-page 가 아니면 그 테마의 ::: 이름만 쓴다)")
 	full := fs.Bool("page", false, "표지·차례를 조립하고 base.css·테마 CSS 를 넣은 단일 HTML 로 낸다(JS 없음 — 쪽 나눔은 뷰어 몫)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -118,22 +118,20 @@ func cmdRender(args []string, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	ts, err := page.LoadCheckThemes(*themesDir)
+	if err != nil {
+		return err
+	}
 	if !*full {
-		themeSet := false
-		fs.Visit(func(f *flag.Flag) { themeSet = themeSet || f.Name == "theme" || f.Name == "themes" })
-		if themeSet {
+		if *theme != "" {
 			fmt.Fprintln(stderr, "itda-doc: 조각 출력은 테마를 쓰지 않는다 — -page 와 함께 쓴다")
 		}
-		// 폴더 기본값(_metadata.yml)은 -page·check 와 같게 읽는다
-		r, err := mdoc.Render(src, mdoc.Options{FolderMeta: page.FindFolderMetas(abs)})
+		// 폴더 기본값(_metadata.yml)과 아는 ::: 이름은 -page·check 와 같다 — 테마의 .speakers 상자가 조각에서만 닫히지 않는다
+		r, err := mdoc.Render(src, mdoc.Options{FolderMeta: page.FindFolderMetas(abs), ContainerNames: ts.ContainerNames()})
 		if err != nil {
 			return err
 		}
 		_, err = io.WriteString(stdout, r.HTML)
-		return err
-	}
-	ts, err := page.LoadCheckThemes(*themesDir)
-	if err != nil {
 		return err
 	}
 	if *theme != "" {

@@ -2,6 +2,8 @@ package page
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +37,42 @@ func TestRenderViewOptsSpeaker(t *testing.T) {
 		v.Speaker = nil
 		if b, _ = json.Marshal(v); strings.Contains(string(b), "비밀") {
 			t.Errorf("Speaker=%v: speaker 밖 칸에 노트 글 %s", on, b)
+		}
+	}
+}
+
+// 사용자 테마의 CSS 가 쓰는 speaker 와 가까운 이름(.speakers)은 그 테마를 읽어 들인 묶음의 어느 렌더에서도 보통 상자다. 읽어 들이지 않은 묶음에서는
+// 발표자 노트의 오타라 Speaker 를 켜지 않은 렌더가 본문을 내지 않는다.
+func TestSpeakerNearThemeWord(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "acme"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for n, s := range map[string]string{"theme.json": `{"extends":"classic"}`, "theme.css": ".speakers { color: red }\n"} {
+		if err := os.WriteFile(filepath.Join(dir, "acme", n), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	with, err := LoadCheckThemes(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := []byte("# 가\n\n:::speakers\n연사 소개\n:::\n")
+	for _, c := range []struct {
+		ts    *Themes
+		known bool
+	}{{with, true}, {builtin(t), false}} {
+		for _, o := range []mdoc.Options{{}, {DropNotes: true}, {Speaker: true}} {
+			v := RenderViewOpts(src, "", c.ts, "", o)
+			if got := strings.Contains(v.HTML, `<div class="speakers"`); got != (c.known || o.Speaker) || got == strings.Contains(v.HTML, mdoc.ExposedNotice) {
+				t.Errorf("아는 이름=%v %+v: %s", c.known, o, v.HTML)
+			}
+			if bad := len(v.Warnings) == 1 && v.Warnings[0].Code == mdoc.WarnSpeakerExposed && v.Warnings[0].Line == 3; bad == c.known || c.known && len(v.Warnings) != 0 {
+				t.Errorf("아는 이름=%v %+v: 경고 %+v", c.known, o, v.Warnings)
+			}
+		}
+		if r, err := Check(src, "", c.ts); err != nil || (len(r.Warnings) == 0) != c.known {
+			t.Errorf("아는 이름=%v: 검사 %v %+v", c.known, err, r.Warnings)
 		}
 	}
 }

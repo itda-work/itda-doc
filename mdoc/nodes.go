@@ -43,12 +43,13 @@ func (n *Container) classes() []string {
 // headings.go inNotes·todos.go·refscope.go nearestNotes·notes_at.go). 둘이 겹치면 발표자 노트다(speaker 칸).
 func (n *Container) isNote() bool { return n.speaker || slices.Contains(n.classes(), "notes") }
 
-// label 은 경고 문구에 쓰는 이름이다. 발표자 노트의 여는 줄에 적은 다른 이름은 옮기지 않는다.
-func (n *Container) label() string {
+// label 은 컨테이너 n 을 경고 문구에 쓰는 이름이다. 발표자 노트의 여는 줄에 적은 다른 이름과, 노트의 이름을 잘못 적은 것(:::speaker첫말 — missedSpeaker)은
+// 옮기지 않는다.
+func (st *state) label(n *Container) string {
 	switch {
 	case n.speaker:
 		return "speaker"
-	case n.Name == "":
+	case n.Name == "", st.missedSpeaker(n):
 		return "{…}"
 	}
 	return n.Name

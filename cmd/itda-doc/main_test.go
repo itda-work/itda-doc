@@ -78,6 +78,33 @@ func TestRenderFolderMeta(t *testing.T) {
 	}
 }
 
+// 조각도 -themes 폴더의 ::: 이름을 안다 — speaker 와 가까운 이름의 상자가 check·-page 에서는 열리는데 조각에서만 닫히지 않는다.
+func TestRenderThemeWord(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "themes", "acme"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	doc := filepath.Join(dir, "a.md")
+	for p, s := range map[string]string{doc: ":::speakers\n연사 소개\n:::\n", filepath.Join(dir, "themes", "acme", "theme.json"): `{"extends":"classic"}`,
+		filepath.Join(dir, "themes", "acme", "theme.css"): ".speakers { color: red }\n"} {
+		if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	themes := []string{"-themes", filepath.Join(dir, "themes")}
+	for _, args := range [][]string{{"render"}, {"render", "-page"}} {
+		if out, err := runCLI(t, append(args, doc)...); err != nil || strings.Contains(out, "연사 소개") || !strings.Contains(out, mdoc.ExposedNotice) {
+			t.Errorf("%v 테마 없이: %v\n%s", args, err, out)
+		}
+		if out, err := runCLI(t, append(append(args, themes...), doc)...); err != nil || !strings.Contains(out, "연사 소개") {
+			t.Errorf("%v 테마와 함께: %v\n%s", args, err, out)
+		}
+	}
+	if out, err := runCLI(t, append(append([]string{"check"}, themes...), doc)...); err != nil || out != "" {
+		t.Errorf("check: %v\n%s", err, out)
+	}
+}
+
 // -page -theme 에 없는 테마를 주면 오류(종료 2)이고, 메시지에 쓸 수 있는 테마 목록이 한 줄로 실린다.
 func TestRenderPageUnknownTheme(t *testing.T) {
 	out, err := runCLI(t, "render", "-page", "-theme", "nope", report)
@@ -119,7 +146,8 @@ func TestCheck(t *testing.T) {
 	}
 	p := filepath.Join(t.TempDir(), "a.md")
 	for src, want := range map[string]string{
-		":::speakr\n가\n:::\n": p + ":1: unknown-container [error] :::speakr 는 모르는 컨테이너 이름 — speaker 의 오타?\n",
+		":::note\n가\n:::\n":   p + ":1: unknown-container [error] :::note 는 모르는 컨테이너 이름 — notes 의 오타?\n",
+		":::speakr\n가\n:::\n": p + ":1: speaker-exposed [error] ",
 		"> [!TODO]\n> 남은 일\n": p + ":1: todo-left [info] ",
 	} {
 		if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
